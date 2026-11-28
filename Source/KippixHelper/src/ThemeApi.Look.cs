@@ -53,7 +53,7 @@ namespace KippixHelper
             {
                 var button = PadButton(e);
                 if (button == ControllerInput.None) return;
-                if (!ambientOn) { padSeenBeforeAmbient = e; return; }
+                if (!ambientOn) { padSeenBeforeAmbient = e; if (!IsPadRelease(e)) lastInput = DateTime.Now; return; }   // (A / B / X / Y… count as input too: they never reach PreviewKeyDown)
                 if (ReferenceEquals(e, padSeenBeforeAmbient) || IsPadRelease(e) || !lookFullscreen || !InMainWindow(sender)) return;
                 e.Handled = true;
                 lastPadEvent = e;   // (the theme's early pad handler and the window's key handler leave it alone: B doesn't go back, A doesn't press)
@@ -624,13 +624,27 @@ namespace KippixHelper
             return padKind != 1 && NavKeys.Contains(e.Key);
         }
 
+        private DateTime lastAmbientTick = DateTime.MinValue;
+
         /// <summary>From the 2 second timer: time for ambient mode?</summary>
         private void AmbientTick()
         {
+            // a long gap since the last look (the timer runs every 2 s, put off up to 6 s while moving): the PC slept, hibernated,
+            // the clock was changed or Playnite was stuck, so the hours "idle" weren't spent in front of the home screen
+            var now = DateTime.Now;
+            double gap = (now - lastAmbientTick).TotalSeconds;
+            bool jumped = lastAmbientTick != DateTime.MinValue && (gap > 60 || gap < 0);
+            lastAmbientTick = now;
             if (!settings.AmbientMode || ambientOn || !IsFullscreen) return;
-            if (openPanel != null || detailsOpen || gameRunningNow) return;
+            if (jumped)
+            {
+                lastInput = now;
+                logger.Info("Kippix: screensaver: the clock jumped " + (gap < 0 ? "back " : "") + Math.Round(Math.Abs(gap) / 60, 1) + " min since the last look (sleep, hibernate, a clock change or a busy Playnite): idle time starts again");
+            }
+            // only time idle in front of the home screen counts: not over a game or another app, a menu or the game page
+            if (openPanel != null || detailsOpen || gameRunningNow) { lastInput = now; return; }
             var w = Application.Current != null ? Application.Current.MainWindow : null;
-            if (w == null || !w.IsActive) return;
+            if (w == null || !w.IsActive) { lastInput = now; return; }
             if ((DateTime.Now - lastInput).TotalMinutes < settings.AmbientMinutes) return;
             StartAmbient();
         }
