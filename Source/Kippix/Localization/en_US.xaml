@@ -5136,4 +5136,8 @@
     <sys:String x:Key="LOC_KX_LaunchCoverOn">The splash screen stays until the game is up (no taskbar or Steam box in between)</sys:String>
     <sys:String x:Key="LOC_KX_LaunchCoverWait">Wait for the game: up to {0} seconds</sys:String>
     <sys:String x:Key="LOC_KX_LaunchCoverWaitSub">For a slow emulator. A launcher or a game in a window shows after 2.5 seconds in front</sys:String>
+    <!-- Media settings › In the browser: Kippix's pointer mode, or the device's own controls -->
+    <sys:String x:Key="LOC_KX_StreamPad">In the browser</sys:String>
+    <sys:String x:Key="LOC_KX_StreamPadKippix">The controller moves the pointer</sys:String>
+    <sys:String x:Key="LOC_KX_StreamPadOwn">Your device's own controls: no pointer or hints bar from Kippix</sys:String>
 </ResourceDictionary>
