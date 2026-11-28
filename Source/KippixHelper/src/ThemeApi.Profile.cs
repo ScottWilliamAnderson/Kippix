@@ -211,6 +211,7 @@ namespace KippixHelper
                 LoadMediaIcon(svc, row);
             }
             AddStreamOpenRow();   // (1.0.4) Opens in: Automatic / full screen in your browser / a browser window (ThemeApi.StreamOpen.cs)
+            AddStreamPadRow();    // In the browser: the controller moves the pointer / your device's own controls
         }
 
         /// <summary>
