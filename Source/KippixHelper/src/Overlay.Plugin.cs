@@ -695,7 +695,11 @@ namespace KippixOverlay
                 Discord.Configure(Config.DiscordClientId, Config.DiscordClientSecret);
 
                 IntPtr fg = Native.GetForegroundWindow();
-                if (IsGameWindowCandidate(fg) || (GameWindow == IntPtr.Zero && Native.GetProcessId(fg) != ownPid && !DiscordHelper.IsDiscordPid(Native.GetProcessId(fg))))
+                // the streaming window Kippix opened, left to the device's own controls: no browser mode has said it's the
+                // window in front, so say it here (Close then closes just that window, not an earlier one's whole browser)
+                if (RunningGame == null && MediaWindow != IntPtr.Zero && fg == MediaWindow)
+                    GameWindow = fg;
+                else if (IsGameWindowCandidate(fg) || (GameWindow == IntPtr.Zero && Native.GetProcessId(fg) != ownPid && !DiscordHelper.IsDiscordPid(Native.GetProcessId(fg))))
                     GameWindow = fg;
 
                 // (0.99.56) the screen first (it's the moment you pressed), then the rest; the game's data from a minute ago is
