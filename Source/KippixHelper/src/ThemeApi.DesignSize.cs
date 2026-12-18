@@ -124,8 +124,32 @@ namespace KippixHelper
                     designChanged = false;
                     logger.Info("Kippix: screen shape " + aspect.ToString("0.###") + ": the theme is laid out " + Math.Round(1080 * aspect) + " × 1080");
                 }
+                if (ui != null) ui.BeginInvoke(new Action(PutTileCacheScale), DispatcherPriority.ContextIdle);   // (once the sizes above are laid out)
             }
             catch (Exception ex) { logger.Warn("Kippix: screen shape: " + ex.Message); }
+        }
+
+        private double tileCacheScale = 1;
+
+        /// <summary>The covers' kept pictures get the Viewbox's scale: a BitmapCache adds Windows' display scaling itself, but not that.</summary>
+        private void PutTileCacheScale()
+        {
+            try
+            {
+                var app = Application.Current;
+                var w = app != null ? app.MainWindow : null;
+                var host = designHost;
+                if (w == null || host == null || PresentationSource.FromVisual(host) == null) return;
+                var toWindow = host.TransformToAncestor(w);
+                double scale = Math.Abs(toWindow.Transform(new Point(1000, 0)).X - toWindow.Transform(new Point(0, 0)).X) / 1000;
+                if (double.IsNaN(scale) || scale <= 0) return;
+                scale = Math.Round(Math.Max(0.25, Math.Min(4, scale)), 4);
+                if (Math.Abs(scale - tileCacheScale) < 0.001) return;
+                tileCacheScale = scale;
+                app.Resources["KX_TileCacheScale"] = scale;
+                logger.Info("Kippix: covers are kept as pictures at " + scale.ToString("0.###") + " of the theme's size (the screen's scale)");
+            }
+            catch (Exception ex) { logger.Warn("Kippix: the covers' kept pictures: " + ex.Message); }
         }
     }
 }

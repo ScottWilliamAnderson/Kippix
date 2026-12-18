@@ -70,7 +70,12 @@
                                 </Path>
                             </Grid>
 
-                            <ContentPresenter />
+                            <!-- kept as a picture, or its rounded-corner mask is worked out again on every frame; the highlighted cover stays live -->
+                            <ContentPresenter x:Name="KX_TileContent">
+                                <ContentPresenter.CacheMode>
+                                    <BitmapCache RenderAtScale="{DynamicResource KX_TileCacheScale}" SnapsToDevicePixels="True" />
+                                </ContentPresenter.CacheMode>
+                            </ContentPresenter>
 
                             <!-- the highlight edge and glow: the look's (Look and feel › Theme Studio) through these keys; the helper
                                  keeps KX_CardRingBrush on the accent unless the look picks its own colour -->
@@ -91,8 +96,12 @@
                     </Grid>
 
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="KX_TileContent" Property="CacheMode" Value="{x:Null}" />
+                        </Trigger>
                         <Trigger Property="IsFocused" Value="True">
                             <Setter Property="Panel.ZIndex" Value="90" />
+                            <Setter TargetName="KX_TileContent" Property="CacheMode" Value="{x:Null}" />
                             <Trigger.EnterActions>
                                 <BeginStoryboard Storyboard="{StaticResource FocusedOn}" />
                             </Trigger.EnterActions>
