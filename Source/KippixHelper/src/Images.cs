@@ -18,8 +18,11 @@ namespace KippixHelper
     /// </summary>
     internal static class Images
     {
-        private static readonly Dictionary<string, ImageSource> cache = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
-        private const int MaxCache = 3000;
+        // kept by size, not by count: 3000 covers 400 pixels across are 3 GB, more than a 32-bit Playnite has
+        private sealed class Kept { public ImageSource Picture; public long Bytes; public long Used; }
+        private static readonly Dictionary<string, Kept> cache = new Dictionary<string, Kept>(StringComparer.OrdinalIgnoreCase);
+        private const long MaxCacheBytes = 384L * 1024 * 1024;
+        private static long cacheBytes, useClock;
         private const int MaxDiskFiles = 1500;
 
         /// <summary>Folder for downloaded pictures (set at start-up); null = don't keep them.</summary>
@@ -33,18 +36,49 @@ namespace KippixHelper
             string key = width + "|" + path;
             lock (cache)
             {
-                ImageSource hit;
-                if (cache.TryGetValue(key, out hit)) return hit;
+                Kept hit;
+                if (cache.TryGetValue(key, out hit)) { hit.Used = ++useClock; return hit.Picture; }
             }
             ImageSource img = Decode(path, width);
             // a download that failed may work next time (busy CDN, brief drop-out): only remember it when it worked
             if (img == null && IsWeb(path)) return null;
             lock (cache)
             {
-                if (cache.Count > MaxCache) cache.Clear();
-                cache[key] = img;
+                Kept old;
+                if (cache.TryGetValue(key, out old)) cacheBytes -= old.Bytes;   // (two threads decoded the same picture at once)
+                var kept = new Kept { Picture = img, Bytes = SizeOf(img), Used = ++useClock };
+                cache[key] = kept;
+                cacheBytes += kept.Bytes;
+                if (cacheBytes > MaxCacheBytes) Trim();
             }
             return img;
+        }
+
+        /// <summary>A kept picture's decoded pixels, plus its file (a BitmapImage keeps its stream).</summary>
+        private static long SizeOf(ImageSource img)
+        {
+            try
+            {
+                var bmp = img as BitmapSource;
+                if (bmp == null) return 64;   // (a file that couldn't be read is remembered too)
+                long bytes = (long)bmp.PixelWidth * bmp.PixelHeight * 4;
+                var bi = bmp as BitmapImage;
+                if (bi != null && bi.StreamSource != null) bytes += bi.StreamSource.Length;
+                return bytes;
+            }
+            catch (Exception) { return 1024 * 1024; }
+        }
+
+        /// <summary>Lets go of the pictures used longest ago, down to three quarters of the size (the caller holds the lock).</summary>
+        private static void Trim()
+        {
+            long target = MaxCacheBytes / 4 * 3;
+            foreach (var entry in cache.OrderBy(e => e.Value.Used).ToList())
+            {
+                if (cacheBytes <= target) break;
+                cacheBytes -= entry.Value.Bytes;
+                cache.Remove(entry.Key);
+            }
         }
 
         /// <summary>The picture if it's already decoded at this width (nothing is read); null otherwise.</summary>
@@ -53,8 +87,10 @@ namespace KippixHelper
             if (string.IsNullOrEmpty(path)) return null;
             lock (cache)
             {
-                ImageSource hit;
-                return cache.TryGetValue(width + "|" + path, out hit) ? hit : null;
+                Kept hit;
+                if (!cache.TryGetValue(width + "|" + path, out hit)) return null;
+                hit.Used = ++useClock;
+                return hit.Picture;
             }
         }
 

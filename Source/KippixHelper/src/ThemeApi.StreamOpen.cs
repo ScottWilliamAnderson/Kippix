@@ -65,10 +65,15 @@ namespace KippixHelper
             return true;
         }
 
-        /// <summary>(1.1.0) Media settings: Opens in, Tile names, Tile size, Add your own site, the hidden tiles.</summary>
+        /// <summary>(1.1.0) Media settings: Opens in, In the browser, Tile names, Tile size, Add your own site, the hidden tiles.</summary>
         private void BuildMediaSettingsRows()
         {
             AddStreamOpenRow();
+            ProfileRows.Add(new PickRow
+            {
+                Key = "streampad", Icon = "controller", Text = Loc("LOC_KX_StreamPad", "In the browser"), Sub = StreamPadText,
+                Command = new RelayCommand(_ => ToggleStreamOwnControls())
+            });
             ProfileRows.Add(new PickRow
             {
                 Key = "tilenames", Icon = "tag", Text = Loc("LOC_KX_MediaTileNames", "Tile names"), Sub = MediaTileNamesText,
@@ -140,6 +145,29 @@ namespace KippixHelper
                     }
                 })
             });
+        }
+
+        /// <summary>
+        /// Media's settings: In the browser (A switches). What drives the full-screen browser: Kippix (the stick moves the
+        /// pointer, with a hints bar), or nothing from Kippix, for a handheld whose own desktop mode already turns the
+        /// controller into a mouse and keyboard (Armoury Crate's Control Mode, Steam Input...): the two would fight.
+        /// </summary>
+        private void ToggleStreamOwnControls()
+        {
+            settings.StreamOwnControls = !settings.StreamOwnControls;
+            SaveSettings();
+            PlaySound("move");
+            var row = ProfileRows.FirstOrDefault(r => r.Key == "streampad");
+            if (row != null) row.SetSub(StreamPadText);
+        }
+
+        private string StreamPadText
+        {
+            get
+            {
+                return settings.StreamOwnControls ? Loc("LOC_KX_StreamPadOwn", "Your device's own controls: no pointer or hints bar from Kippix")
+                                                  : Loc("LOC_KX_StreamPadKippix", "The controller moves the pointer");
+            }
         }
 
         /// <summary>How a service opens with the setting: true when it was opened here (full screen or the built-in browser).</summary>
@@ -275,8 +303,14 @@ namespace KippixHelper
         {
             streamWindow = h;
             KippixOverlay.OverlayPlugin.MediaWindow = h;
-            // the controller drives the browser (the in-game overlay's controller mode: Overlay.BrowserMode.cs)
-            try { if (plugin.OverlayRunning) plugin.Overlay.BeginBrowserMode(h); else logger.Info("Kippix: media: the in-game overlay is off, so the controller can't drive the browser"); }
+            // the controller drives the browser (the in-game overlay's controller mode: Overlay.BrowserMode.cs), unless that is
+            // left to the device's own controls (Media settings › In the browser). The window is followed either way.
+            try
+            {
+                if (settings.StreamOwnControls) logger.Info("Kippix: media: the browser is left to the device's own controls");
+                else if (plugin.OverlayRunning) plugin.Overlay.BeginBrowserMode(h);
+                else logger.Info("Kippix: media: the in-game overlay is off, so the controller can't drive the browser");
+            }
             catch (Exception ex) { logger.Warn("Kippix: media: controller mode: " + ex.Message); }
             if (streamWatch == null)
             {

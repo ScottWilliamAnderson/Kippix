@@ -94,6 +94,9 @@
     <SolidColorBrush x:Key="KX_BgTintBrush" Color="#00000000" />
     <SolidColorBrush x:Key="KX_PillFocusBrush" Color="#FFFFFFFF" />
 
+    <!-- the scale of the pictures kept of the covers (ListGameItemStyle.xaml): the helper sets it to the screen's -->
+    <sys:Double x:Key="KX_TileCacheScale">1</sys:Double>
+
     <!-- Game list area: tile row height in the 1920x1080 design canvas -->
     <sys:Double x:Key="KX_CoverRowHeight">392</sys:Double>
 
