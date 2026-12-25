@@ -44,6 +44,9 @@ namespace KippixHelper
         /// <summary>The selected game has no background of its own (or one on the web): nothing wide to show.</summary>
         private void WideBgNone()
         {
+            CancelPreloadBackground();
+            backgroundRequest++;
+            bgLoadingPath = null;
             selectedBackgroundPath = null;   // (so coming back to the last game decodes its picture again)
             if (!selectedBgWide) return;
             selectedBgWide = false;

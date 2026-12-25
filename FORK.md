@@ -1,0 +1,25 @@
+# This fork
+
+`main` is the same as [Kipping0/Kippix](https://github.com/Kipping0/Kippix) `main`.
+
+`sax` is what runs on my ROG Xbox Ally X: upstream plus the branches below, merged. Each branch is one change on top of upstream, so it can be dropped as soon as upstream has it.
+
+| Branch | What it does | Upstream |
+|---|---|---|
+| `fix/switcher-shows-playnite` | The Xbox task switcher shows Playnite's screen, not a white window | not reported yet |
+| `fix/x-starts-from-rows` | X starts a game from the rows under the games | not reported yet |
+| `feat/browser-own-controls` | Media: the browser can be left to the device's own controls | not reported yet |
+| `perf/mosaic-queue-ahead-priority` | Mosaic builds off-screen buffer rows at ApplicationIdle so visible covers bind first | not reported yet |
+| `perf/bg-hidden-fade-gc` | Stops background FadeImages from forcing UI-thread GC pauses (keeping smooth crossfades) and debounces background preload | not reported yet |
+| `perf/cover-cache-and-ambient` | Decodes shuffled covers at physical screen width, binds cached covers before frame 1, keeps screensaver logos out of cache | not reported yet |
+| `perf/skip-idle-switch-stalls` | Skips unneeded extra-row rebuilds, closed game-page blank scans, and hidden home video behind Mosaic | not reported yet |
+| `feat/cast-screen` | Quick settings: Cast screen row opens the Windows wireless display flyout in Xbox FSE | not reported yet |
+| `feat/links-addon` | KippixLinks, a separate add-on that puts my own links in the top bar | stays here |
+
+Upstream v1.2.0 took `perf/tile-corners-cached` ([issue 86](https://github.com/Kipping0/Kippix/issues/86)), `fix/picture-cache-by-size` ([issue 87](https://github.com/Kipping0/Kippix/issues/87)) and `fix/play-sleep-other-game-running`, so those three are dropped from `sax`. Upstream's `v1.2.0` commit (`5b40411`) accidentally nested the files under `Source/Source/`, so `v1.2.0-unpacked` restores them to the repo root until upstream fixes the tree.
+
+When upstream releases a new version: move `main` to it, rebase each branch onto it, drop the ones upstream has taken, merge the rest into `sax` again, then build and deploy.
+
+Kippix's Help page offers to install upstream's next release. That would replace this build with plain upstream, so update through the steps above.
+
+The fork as it was before 28 Nov 2026, built on Kippix 1.0.2 to 1.0.5, is under the tags `scott` and `before-v1.1`.

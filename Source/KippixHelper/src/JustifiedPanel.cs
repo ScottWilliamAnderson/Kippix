@@ -34,6 +34,7 @@ namespace KippixHelper
 
         /// <summary>Called for every new panel (the list makes one from its template whenever it's rebuilt): the helper sets it up here.</summary>
         public static Action<JustifiedPanel> Setup;
+        internal static Action<ListBoxItem, double> CardPrepared;
 
         // the stopwatch (ThemeApi.JustifiedPerf.cs): off unless Perf is set
         public static bool Perf;
@@ -358,12 +359,13 @@ namespace KippixHelper
         {
             if (aheadQueued) return;
             aheadQueued = true;
+            // below ContextIdle (3), so async cover bindings land before off-screen buffer rows
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 aheadQueued = false;
                 aheadNow = true;
                 InvalidateMeasure();
-            }), DispatcherPriority.Background);
+            }), DispatcherPriority.ApplicationIdle);
         }
 
         /// <summary>Makes the tiles of a row that aren't there yet, <paramref name="budget"/> of them at most.</summary>
@@ -405,6 +407,12 @@ namespace KippixHelper
                         if (Perf) PerfMade++;
                     }
                     child.Measure(new Size(itemW[i], RowH));
+                    if (isNew || again)
+                    {
+                        var prep = CardPrepared;
+                        var lbi = child as ListBoxItem;
+                        if (prep != null && lbi != null) try { prep(lbi, itemW[i]); } catch (Exception) { }
+                    }
                 }
             }
             return made;

@@ -83,6 +83,7 @@ namespace KippixHelper
 
         private void ApplyDetBlanks()
         {
+            if (!detailsOpen && detBlankEls.Count == 0 && detBlankKeys.Count == 0) return;
             var win = Application.Current != null ? Application.Current.MainWindow : null;
             if (win == null) return;
             var details = UiTools.FindByName(win, "PART_ElemGameDetails");

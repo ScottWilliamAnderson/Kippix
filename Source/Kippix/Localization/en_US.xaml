@@ -1124,6 +1124,8 @@
     <sys:String x:Key="LOC_KX_QuickDisplay">Display</sys:String>
     <sys:String x:Key="LOC_KX_QuickDisplaySub">Brightness, night light and resolution</sys:String>
     <sys:String x:Key="LOC_KX_QuickWifi">Wi‑Fi</sys:String>
+    <sys:String x:Key="LOC_KX_QuickCast">Cast screen</sys:String>
+    <sys:String x:Key="LOC_KX_QuickCastSub">Connect to a TV or wireless display</sys:String>
     <sys:String x:Key="LOC_KX_QuickBluetooth">Bluetooth</sys:String>
     <sys:String x:Key="LOC_KX_QuickCtrlSub">Test buttons and sticks</sys:String>
     <sys:String x:Key="LOC_KX_WifiConnected">Connected</sys:String>
@@ -4506,4 +4508,9 @@
 
     <!-- 1.2.0: a game's art, your own music, the overlay's look, controller page -->
     <sys:String x:Key="LOC_KX_SkipGamePageSub">A starts the game straight from the home screen</sys:String>
+
+    <!-- Media settings › In the browser: Kippix's pointer mode, or the device's own controls -->
+    <sys:String x:Key="LOC_KX_StreamPad">In the browser</sys:String>
+    <sys:String x:Key="LOC_KX_StreamPadKippix">The controller moves the pointer</sys:String>
+    <sys:String x:Key="LOC_KX_StreamPadOwn">Your device's own controls: no pointer or hints bar from Kippix</sys:String>
 </ResourceDictionary>

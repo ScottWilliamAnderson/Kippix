@@ -219,6 +219,7 @@ namespace KippixHelper
         {
             if (shuffleCardsRegistered) return;
             shuffleCardsRegistered = true;
+            JustifiedPanel.CardPrepared = (item, width) => { if (ShuffleOn || shuffleWasOn) ShuffleHookCard(item, false, width); };
             EventManager.RegisterClassHandler(typeof(ListBoxItem), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) =>
             {
                 var item = s as ListBoxItem;
@@ -226,7 +227,7 @@ namespace KippixHelper
             }));
         }
 
-        private void ShuffleHookCard(ListBoxItem item, bool again = false)
+        private void ShuffleHookCard(ListBoxItem item, bool again = false, double slotWidth = 0)
         {
             try
             {
@@ -234,20 +235,20 @@ namespace KippixHelper
                 if (owner == null && again)
                 {
                     // (a panel that puts a card on screen before the list calls it its own: asked once more, after this pass)
-                    ui.BeginInvoke(new Action(() => ShuffleHookCard(item)), DispatcherPriority.Loaded);
+                    ui.BeginInvoke(new Action(() => ShuffleHookCard(item, false, slotWidth)), DispatcherPriority.Loaded);
                     return;
                 }
                 if (owner == null || owner.Name != "PART_ListGameItems") return;
-                ShuffleCard(item);
+                ShuffleCard(item, slotWidth);
                 if ((bool)item.GetValue(ShuffleHookedProperty)) return;
                 item.SetValue(ShuffleHookedProperty, true);
-                // reused for another game: its pick (or none) straight away, never the last game's
-                item.DataContextChanged += (s, a) => { try { if (ShuffleOn || shuffleWasOn) ShuffleCard(item); } catch (Exception) { } };
+                // reused for another game: its pick (or none) straight away, never the last game's (JustifiedPanel runs CardPrepared right after)
+                item.DataContextChanged += (s, a) => { try { if ((ShuffleOn || shuffleWasOn) && !(VisualTreeHelper.GetParent(item) is JustifiedPanel)) ShuffleCard(item); } catch (Exception) { } };
             }
             catch (Exception ex) { logger.Warn("Kippix: shuffle covers (card): " + ex.Message); }
         }
 
-        private void ShuffleCard(FrameworkElement card)
+        private void ShuffleCard(FrameworkElement card, double slotWidth = 0)
         {
             var img = UiTools.FindByName(card, "KX_ShuffleCover") as Image;
             if (img == null) return;
@@ -260,10 +261,10 @@ namespace KippixHelper
                 return;
             }
             shuffleWasOn = true;
-            if (img.Source != null && Equals(img.Tag, file)) return;
+            if (Equals(img.Tag, file)) return;
             img.Tag = file;
-            // decoded at about the card's size (a step of 100, so the cards share what's been decoded)
-            int px = (int)Math.Max(300, Math.Min(600, Math.Ceiling(card.ActualWidth * 1.5 / 100) * 100));
+            // decoded at physical screen width (100 px steps) so Row and Mosaic share cache entries
+            int px = ShuffleCoverPixels(card, slotWidth);
             ImageSource pic = Images.Peek(file, px);
             if (pic != null) { img.Source = pic; return; }
             if (img.Source != null) img.Source = null;   // (Playnite's cover shows until the pick is decoded)
@@ -272,6 +273,23 @@ namespace KippixHelper
                 var loaded = Images.Load(file, px);
                 if (loaded != null) OnUi(() => { if (Equals(img.Tag, file)) img.Source = loaded; });
             });
+        }
+
+        private int ShuffleCoverPixels(FrameworkElement card, double slotWidth = 0)
+        {
+            double w = slotWidth > 0 ? slotWidth : card.ActualWidth > 0 ? card.ActualWidth : card.DesiredSize.Width > 0 ? card.DesiredSize.Width : 280;
+            double scale = tileCacheScale;
+            double dpi = 1;
+            try
+            {
+                var win = Application.Current != null ? Application.Current.MainWindow : null;
+                var src = PresentationSource.FromVisual(card) ?? (win != null ? PresentationSource.FromVisual(win) : null);
+                if (src != null && src.CompositionTarget != null) dpi = src.CompositionTarget.TransformToDevice.M11;
+                if (win != null && win.ActualWidth > 100 && DesignWidth > 100) scale = win.ActualWidth / DesignWidth;
+            }
+            catch (Exception) { }
+            double phys = w * scale * dpi;
+            return (int)Math.Max(300, Math.Min(600, Math.Ceiling(phys / 100.0) * 100));
         }
 
         private ListBox shuffleList;
@@ -302,7 +320,7 @@ namespace KippixHelper
             {
                 shuffleSoon = false;
                 try { ShuffleCardsAgain(); } catch (Exception ex) { logger.Warn("Kippix: shuffle covers (cards): " + ex.Message); }
-            }), DispatcherPriority.Loaded);
+            }), DispatcherPriority.Render);
         }
 
         /// <summary>The cards on screen now, again.</summary>

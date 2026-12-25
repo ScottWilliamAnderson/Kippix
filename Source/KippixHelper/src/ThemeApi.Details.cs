@@ -393,15 +393,66 @@ namespace KippixHelper
 
         private ImageSource selectedBackground;
         private string selectedBackgroundPath;
+        private string bgLoadingPath;
         private int backgroundRequest;
+        private DispatcherTimer bgPreloadTimer;
+        private string bgPreloadPending;
 
         /// <summary>The selected game's background, already decoded, so the game page never flashes black while it loads.</summary>
         public ImageSource SelectedBackground { get { return selectedBackground; } }
 
+        private void CancelPreloadBackground()
+        {
+            bgPreloadPending = null;
+            if (bgPreloadTimer != null) bgPreloadTimer.Stop();
+        }
+
+        private void FlushPreloadBackground(bool clearStale = false)
+        {
+            string p = bgPreloadPending;
+            CancelPreloadBackground();
+            bool needLoad = !string.IsNullOrEmpty(p) && p != selectedBackgroundPath;
+            bool stale = needLoad || (!string.IsNullOrEmpty(bgLoadingPath) && bgLoadingPath != selectedBackgroundPath);
+            if (clearStale && stale && (selectedBackground != null || selectedBgWide))
+            {
+                selectedBackground = null;
+                selectedBackgroundPath = null;
+                selectedBgWide = false;
+                Notify("SelectedBackground");
+                NotifyWideBg();
+            }
+            if (needLoad && p != bgLoadingPath) StartPreloadBackground(p);
+        }
+
         private void PreloadSelectedBackground(string path)
         {
-            if (path == selectedBackgroundPath) return;
-            selectedBackgroundPath = path;
+            if (path == selectedBackgroundPath)
+            {
+                CancelPreloadBackground();
+                if (bgLoadingPath != null) { backgroundRequest++; bgLoadingPath = null; }
+                return;
+            }
+            if (path == bgLoadingPath) { CancelPreloadBackground(); return; }
+            if (detailsOpen || ui == null || settings.WideBgFit)
+            {
+                CancelPreloadBackground();
+                StartPreloadBackground(path);
+                return;
+            }
+            if (bgLoadingPath != null) { backgroundRequest++; bgLoadingPath = null; }
+            bgPreloadPending = path;
+            if (bgPreloadTimer == null)
+            {
+                bgPreloadTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(250) };
+                bgPreloadTimer.Tick += (s, e) => FlushPreloadBackground();
+            }
+            bgPreloadTimer.Stop();
+            bgPreloadTimer.Start();
+        }
+
+        private void StartPreloadBackground(string path)
+        {
+            bgLoadingPath = path;
             int request = ++backgroundRequest;
             KippixShared.SafeWork.Queue(_ =>
             {
@@ -409,6 +460,8 @@ namespace KippixHelper
                 OnUi(() =>
                 {
                     if (request != backgroundRequest) return;
+                    bgLoadingPath = null;
+                    selectedBackgroundPath = path;
                     selectedBackground = img;
                     Notify("SelectedBackground");
                     WideBgCheck(img);   // (1.0.7) a wide picture shown whole (ThemeApi.WideBg.cs)

@@ -532,7 +532,8 @@ namespace KippixHelper
                     {
                         if (appsRowFlipping) return;   // (the highlight going into or out of the Apps row: nothing to build again)
                         if (IsBoardMode) { BoardRefreshLater(); return; }   // the Board's "All games" follows Playnite's list
-                        if (!ExtraRowsWanted) return;
+                        if (!ExtraRowsWanted || (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset && !ExtraRowsNeedFilter())) return;
+                        if (LibraryOpen) return;
                         if (rowsChangeTimer == null)
                         {
                             rowsChangeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
@@ -548,6 +549,14 @@ namespace KippixHelper
         }
         private bool rowsListHooked;
         private DispatcherTimer rowsChangeTimer;
+
+        private bool ExtraRowsNeedFilter()
+        {
+            if (!settings.ExtraRows) return false;
+            foreach (string k in ExtraKeys())
+                if (k != "running" && k != "apps") return true;
+            return false;
+        }
 
         private void RebuildExtraRowsSoon()
         {
@@ -1039,6 +1048,27 @@ namespace KippixHelper
                 extraOpenedDetails = true;
                 RunMainCommand("ToggleGameDetailsCommand");
             }), DispatcherPriority.Loaded);
+        }
+
+        /// <summary>
+        /// X on the highlighted tile of a row under the games (Apps, Favourites...): it starts, as X does on the games row
+        /// (or comes to the front when it's already running). True: the press was ours, also the let-go.
+        /// </summary>
+        private bool ExtraRowX(bool pressed)
+        {
+            if (extraRowAt == 0) return false;
+            var f = Keyboard.FocusedElement as FrameworkElement;
+            var tile = f != null ? f.DataContext as RowTile : null;
+            if (tile == null || tile.RunRow || tile.GameId == Guid.Empty) return false;
+            if (!pressed) return true;
+            PlaySound("select");
+            extraFocused = tile;
+            Guid id = tile.GameId;
+            try { api.MainView.SelectGame(id); } catch (Exception) { }
+            if (TrySwitchInsteadOfPlay(id)) return true;
+            launchedDirectlyAt = DateTime.Now;
+            try { api.StartGame(id); } catch (Exception) { }
+            return true;
         }
 
         /// <summary>The game page closed after looking at More like this games: the game you first opened is selected again.</summary>

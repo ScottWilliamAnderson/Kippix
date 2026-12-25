@@ -216,8 +216,7 @@ namespace KippixHelper
             if (detailsOpen) return "the game page is open";
             if (openPanel != null) return "a panel is open";
             if (confirmOpen || kbOpen) return "a question or the keyboard is open";
-            // ---- THE LIBRARY VIEW (feat/justified-library, ThemeApi.Justified.cs): once both are merged, add this line here ----
-            //     if (LibraryOpen) return "the library view is open";
+            if (LibraryOpen) return "the library view is open";
             return null;
         }
 
