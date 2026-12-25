@@ -270,7 +270,7 @@ namespace KippixHelper
 
         /// <summary>Wide tiles, or the list: the tiles show their own art (and the list its words).</summary>
         private bool TileArtOn { get { return LayoutNow != 6 && (LayoutNow == 2 || settings.CardShape == 2 || CardShapes.IsTriangle(settings.CardShape)); } }   // (never in the mosaic: the covers themselves)
-        private readonly Dictionary<string, ImageSource> wideArt = new Dictionary<string, ImageSource>();
+        private readonly PictureStore wideArt = new PictureStore(192);
         private readonly HashSet<string> wideArtLoading = new HashSet<string>();
         private DispatcherTimer tileArtTimer;
         private ListBox tileArtList;
@@ -505,9 +505,8 @@ namespace KippixHelper
                 {
                     lock (wideArt)
                     {
-                        if (wideArt.Count > 600) { wideArt.Clear(); steamHeaderArt.Clear(); }
-                        wideArt[key] = pic;
-                        wideArt[key + "|logo"] = lg;
+                        wideArt.Put(key, pic);
+                        wideArt.Put(key + "|logo", lg);
                         if (header != null && pic != null) steamHeaderArt.Add(key);
                         wideArtLoading.Remove(key);
                     }

@@ -81,7 +81,7 @@ namespace KippixHelper
             PageTitle = ProfileName;
             var m = profileMonth;
             bool thisMonth = m.Year == DateTime.Now.Year && m.Month == DateTime.Now.Month;
-            PageSub = (thisMonth ? Loc("LOC_KX_ThisMonth", "This month") : m.ToString("MMMM yyyy", CultureInfo.CurrentCulture));
+            PageSub = (thisMonth ? Loc("LOC_KX_ThisMonthCap", "This month") : m.ToString("MMMM yyyy", CultureInfo.CurrentCulture));
             if (ProfilesOn)
                 AddPageChip(Loc("LOC_KX_SwitchProfile", "Switch profile"), "friends", () => { PlaySound("select"); ClosePanels(); ui.BeginInvoke(new Action(OpenWho), DispatcherPriority.Loaded); });
             AddPageChip(Loc("LOC_KX_HubEditMe", "Name and picture"), "profile", () =>
@@ -239,7 +239,7 @@ namespace KippixHelper
                 if (now >= 2 || best >= 3)
                 {
                     AddPageHeader(Loc("LOC_KX_Streaks", "PLAY STREAK"));
-                    if (now >= 2) PageRows.Add(new PageRow { Icon = "flag", Text = string.Format(Loc("LOC_KX_StreakNow", "{0} days in a row"), now), Sub = Loc("LOC_KX_StreakNowSub", "Days with some play, up to today") });
+                    if (now >= 2) PageRows.Add(new PageRow { Icon = "flag", Text = string.Format(Loc("LOC_KX_StreakNow", "{0} days in a row"), now), Sub = Loc("LOC_KX_StreakNowSub", "Days in a row with some play") });
                     if (best >= 3) PageRows.Add(new PageRow { Icon = "star", Text = string.Format(Loc("LOC_KX_StreakBest", "Longest: {0} days"), best), Sub = Loc("LOC_KX_StreakBestSub", "In the last year") });
                 }
             }

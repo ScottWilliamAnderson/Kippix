@@ -14,7 +14,7 @@ namespace KippixHelper
     /// <summary>
     /// (1.0.1) GitHub, for the Community gallery's Upload: signing in (GitHub's device sign-in: a code you enter at
     /// github.com/login/device, no password typed into Kippix) and sending an upload to the gallery as a pull request that the
-    /// gallery's owner approves (merges) or turns down (closes). Everything here runs off the screen's thread.
+    /// gallery's owner approves (the "approved" label) or turns down (closes). Everything here runs off the screen's thread.
     ///
     /// Safe by design: the app's Client ID is public (it's in every OAuth app's sign-in page), and the device sign-in needs no
     /// client secret, so there's none in Kippix. The sign-in's token is your own, stays on this PC encrypted for your Windows
@@ -88,6 +88,10 @@ namespace KippixHelper
             throw new Failure(status, "GitHub said " + status + (msg.Length > 0 ? ": " + msg : ""));
         }
 
+        /// <summary>A public thing, no sign-in needed.</summary>
+        internal static Dictionary<string, object> Get(string path) { return Call("GET", path, null, null); }
+        internal static string Text(Dictionary<string, object> d, string key) { return Str(d, key); }
+
         private static string Str(Dictionary<string, object> d, string key)
         {
             object v;
@@ -153,6 +157,7 @@ namespace KippixHelper
         {
             public int Number;
             public string Url, Id;
+            public string Login;   // your GitHub name today (it can change)
         }
 
         private static string Slug(string s)
@@ -209,6 +214,10 @@ namespace KippixHelper
         {
             if (string.IsNullOrEmpty(repo) || !repo.Contains("/")) throw new Failure(0, "no gallery");
             string owner = repo.Split('/')[0];
+            // your name today: it may have changed since you signed in, and your own gallery is known by it
+            Dictionary<string, object> me = null;
+            try { me = Call("GET", "/user", token, null); if (Str(me, "login").Length > 0) login = Str(me, "login"); }
+            catch (Failure f) { if (f.Status == 401) throw; }
             string sub = kind == "looks" ? "looks" : kind == "widgets" ? "widgets" : kind == "gamepages" ? "gamepages" : "layouts";
             string jsonPath = Path.Combine(folder, localId + ".json"), jpgPath = Path.Combine(folder, localId + ".jpg"), entryPath = Path.Combine(folder, localId + ".entry.json");
             if (!File.Exists(jsonPath) || !File.Exists(entryPath)) throw new Failure(0, "the shared files are missing");
@@ -239,15 +248,8 @@ namespace KippixHelper
 
             // (1.0.2) the files are saved under your GitHub name and GitHub's private address for you (id+name@users.noreply.github.com),
             // never your own email address: commits in a public repository show it to anyone
-            Dictionary<string, object> who = null;
-            try
-            {
-                var me = Call("GET", "/user", token, null);
-                string uidNum = Str(me, "id");
-                if (uidNum.Length > 0) who = new Dictionary<string, object> { { "name", login }, { "email", uidNum + "+" + login + "@users.noreply.github.com" } };
-            }
-            catch (Failure) { }
-            if (who == null) who = new Dictionary<string, object> { { "name", login }, { "email", login + "@users.noreply.github.com" } };
+            string number = Str(me, "id");
+            var who = new Dictionary<string, object> { { "name", login }, { "email", (number.Length > 0 ? number + "+" : "") + login + "@users.noreply.github.com" } };
 
             // where the branch goes: your fork, or (the owner) the gallery itself
             bool own = string.Equals(owner, login, StringComparison.OrdinalIgnoreCase);
@@ -322,7 +324,7 @@ namespace KippixHelper
                     sb.AppendLine("![Preview](https://raw.githubusercontent.com/" + target + "/" + branch + "/community/" + pv + ")");
             }
             sb.AppendLine();
-            sb.AppendLine("Merge to add it to the gallery (the list updates by itself a minute later), or close to turn it down.");
+            sb.AppendLine("Add the **approved** label to put it in the gallery (don't merge it), or close it to turn it down.");
             var pr = Call("POST", "/repos/" + repo + "/pulls", token, new Dictionary<string, object>
             {
                 { "title", "Community " + what + ": " + name },
@@ -331,9 +333,9 @@ namespace KippixHelper
                 { "body", sb.ToString() },
                 { "maintainer_can_modify", !own }
             });
-            int number;
-            int.TryParse(Str(pr, "number"), out number);
-            return new Sent { Number = number, Url = Str(pr, "html_url"), Id = uid };
+            int sentAs;
+            int.TryParse(Str(pr, "number"), out sentAs);
+            return new Sent { Number = sentAs, Url = Str(pr, "html_url"), Id = uid, Login = login };
         }
 
         /// <summary>What happened to a sent upload: "open" (waiting), "merged" (in the gallery) or "closed" (turned down).</summary>
@@ -342,7 +344,12 @@ namespace KippixHelper
             var pr = Call("GET", "/repos/" + repo + "/pulls/" + number.ToString(CultureInfo.InvariantCulture), token, null);
             object merged;
             if (pr.TryGetValue("merged", out merged) && merged is bool && (bool)merged) return "merged";
-            return Str(pr, "state") == "closed" ? "closed" : "open";
+            if (Str(pr, "state") != "closed") return "open";
+            // accepted uploads are closed too, with the "approved" label (their files are copied into the gallery, not merged)
+            object labels;
+            if (pr.TryGetValue("labels", out labels) && labels is object[]
+                && ((object[])labels).OfType<Dictionary<string, object>>().Any(l => string.Equals(Str(l, "name"), "approved", StringComparison.OrdinalIgnoreCase))) return "merged";
+            return "closed";
         }
 
         // ---------------- the gallery's download counts ----------------
@@ -390,7 +397,7 @@ namespace KippixHelper
                 foreach (var a in ((object[])assets).OfType<Dictionary<string, object>>())
                 {
                     string n = Str(a, "name"), u = Str(a, "browser_download_url");
-                    if (n.Length > 0 && u.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase)) rel.Assets[n] = u;
+                    if (n.Length > 0 && u.StartsWith("https://github.com/" + repo + "/releases/download/", StringComparison.OrdinalIgnoreCase)) rel.Assets[n] = u;
                 }
             return rel;
         }

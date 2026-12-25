@@ -117,10 +117,10 @@ Kippix is made for a controller, but a keyboard, a mouse and a touch screen all 
 | Back / View | Playnite's own menu |
 
 The hints along the bottom of the screen always show what each button does where you are. Button icons can be Xbox,
-PlayStation, Nintendo Switch or keyboard, or follow whatever you're using (Settings › General settings › Look and feel ›
+PlayStation, Nintendo Switch or keyboard, or follow whatever you're using (Settings › Look and feel ›
 Button icons).
 
-Almost any Kippix action can be moved to a different button: **Settings › General settings › Controller buttons**.
+Almost any Kippix action can be moved to a different button: **Settings › Controller › Controller buttons**.
 (Playnite's own A, B, D-pad and triggers stay where they are. To swap A and B, use Playnite's own input settings.)
 
 ### Steam Controller and Steam Deck
@@ -135,7 +135,7 @@ Arrow keys to move, **Enter** to choose, **Esc** or **Backspace** to go back.
 ### Mouse and touch
 
 Click or tap to choose; the mouse wheel scrolls; right-click is Back. On touch screens swipe to scroll, swipe in from the
-left edge to go back and long-press instead of hold A. Settings › General settings › Controller › *Handheld, touch and
+left edge to go back and long-press instead of hold A. Settings › Controller › *Handheld, touch and
 mouse* has the details, including where the mouse pointer goes when Playnite starts (out of sight, where it was, or the
 middle of the screen).
 
@@ -167,7 +167,7 @@ The top bar can hide itself until you move up to it (Settings › Top bar › Au
 Press the **⋯** icon in the top bar. Settings are grouped into:
 
 - **Look and screens**: Home settings, Game page, Top bar, Store settings
-- **Everywhere**: Audio, General settings, Notifications
+- **Everywhere**: Look and feel, Audio, Controller, General settings, Notifications
 - **Your setup**: Layouts & reset, Accessibility, Profiles
 - **Community**
 - **Help**
@@ -244,7 +244,7 @@ Moved something you shouldn't have? **Home settings › Put things back** puts p
   tile, your own picture or a plain colour; a fade to black (which edge and how far), its position, and motion (a slow zoom
   and depth).
 - **Effects**: seasonal effects, and weather effects that follow your real weather or a schedule.
-- **Look and feel** (General settings): look packs (complete colour, font, card and panel styles), **Theme Studio** to make
+- **Look and feel**: look packs (complete colour, font, card and panel styles), **Theme Studio** to make
   your own, the accent colour, night mode, screensaver, button icons, and an intro or outro video of your own.
 - **Accessibility**: bigger text, less motion and high contrast.
 

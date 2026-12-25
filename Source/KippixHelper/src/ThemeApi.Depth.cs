@@ -42,6 +42,22 @@ namespace KippixHelper
             }
         }
 
+        /// <summary>(1.2.0, issue #84) The background never moves by itself or with you: Background zoom and Depth are off (their
+        /// rows hidden) while this is on. Not part of a preset or a layout, so choosing one doesn't start it moving again.</summary>
+        public bool BackgroundStill
+        {
+            get { return settings.BackgroundStill; }
+            set
+            {
+                if (settings.BackgroundStill == value) return;
+                settings.BackgroundStill = value;
+                SaveSettings();
+                foreach (string n in new[] { "BackgroundStill", "DepthRowShown", "BgZoomShown", "HomeBgSummary" }) Notify(n);
+                ApplyBackgroundMotion();   // (Depth with it)
+            }
+        }
+        public bool DepthRowShown { get { return !settings.BackgroundStill; } }
+
         private void DepthChanged()
         {
             SaveSettings();
@@ -58,7 +74,7 @@ namespace KippixHelper
             try { ApplyHomeBgOffset(); } catch (Exception) { }   // (r15: Move the picture sits on KX_BgShift, around these layers: the two add up)
             var win = Application.Current != null ? Application.Current.MainWindow : null;
             var target = win != null ? UiTools.FindByName(win, "KX_BgLayers") : null;
-            bool on = target != null && settings.DepthMode > 0 && !settings.ReduceMotion && !gameRunningNow && !batterySaving;   // (r12 G: off while saving battery / safe mode, the setting kept)
+            bool on = target != null && settings.DepthMode > 0 && !settings.BackgroundStill && !settings.ReduceMotion && !gameRunningNow && !batterySaving;   // (r12 G: off while saving battery / safe mode, the setting kept)
             if (!on)
             {
                 if (depthOn && depthTarget != null)

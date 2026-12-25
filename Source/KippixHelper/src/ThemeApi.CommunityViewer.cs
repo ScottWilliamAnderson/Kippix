@@ -76,10 +76,6 @@ namespace KippixHelper
             return true;
         }
 
-        // ---------------- downloads ----------------
-
-        private Dictionary<string, int> communityDownloads;   // kind|id → downloads (null: not known)
-
         private string CommunityDownloadsText(CommunityItem c)
         {
             if (c.Downloads < 0) return "";

@@ -65,7 +65,6 @@ namespace KippixHelper
         public bool IsNotProfileHub { get { return !IsProfileHub; } }
         public bool IsHubLibrary { get { return IsProfileHub && hubTab == "library"; } }
         public bool IsNotHubLibrary { get { return !IsHubLibrary; } }
-        public bool HasHubHint { get { return IsProfileHub && !string.IsNullOrEmpty(PageHint); } }
 
         /// <summary>The page a tab is (the pages keep their own keys, so everything that checks pageKey still works).</summary>
         private static string HubTabOf(string key)
@@ -131,10 +130,10 @@ namespace KippixHelper
             switch (tab)
             {
                 case "library": return Loc("LOC_KX_HubLibBlurb", "Every game you own, whatever the home screen is showing");
-                case "upnext": return Loc("LOC_KX_PageUpNextSub", "The games you mean to play next, and ones you could finish soon");
+                case "upnext": return Loc("LOC_KX_PageUpNextSub", "Games to play next or finish soon");
                 case "friends": return Loc("LOC_KX_PageFriendsSub", "What your Steam friends are playing");
                 case "wishlist": return Loc("LOC_KX_HubWishBlurb", "Your wishlist with today's prices, and the release calendar");
-                case "collections": return Loc("LOC_KX_PageCollectionsSub", "Your own shelves of games, any of them can be a home row");
+                case "collections": return Loc("LOC_KX_PageCollectionsSub", "Your own shelves, each can be a home row");
                 case "year": return Loc("LOC_KX_PageYearSub", "Your gaming year: top games, hours, achievements");
             }
             return Loc("LOC_KX_HubOverviewBlurb", "This month, what you played last, achievements and captures");
@@ -203,7 +202,7 @@ namespace KippixHelper
                          : "";
             }
             if (tab != "library") ClearHubLibrary();
-            foreach (string n in new[] { "IsProfileHub", "IsNotProfileHub", "IsHubLibrary", "IsNotHubLibrary", "HasHubHint", "PageHint", "HasHubBanner", "HasHubStats", "HasHubNow" }) Notify(n);
+            foreach (string n in new[] { "IsProfileHub", "IsNotProfileHub", "IsHubLibrary", "IsNotHubLibrary", "PageHint", "HasHubBanner", "HasHubStats", "HasHubNow" }) Notify(n);
             SetHubTemplates(tab != null);
             NotifyHubShelves();
         }
@@ -213,7 +212,7 @@ namespace KippixHelper
             hubTab = null;
             ClearHubLibrary();
             if (hubTabDirty) { hubTabDirty = false; SaveSettings(); }
-            foreach (string n in new[] { "IsProfileHub", "IsNotProfileHub", "IsHubLibrary", "IsNotHubLibrary", "HasHubHint", "HasHubBanner", "HasHubStats", "HasHubNow" }) Notify(n);
+            foreach (string n in new[] { "IsProfileHub", "IsNotProfileHub", "IsHubLibrary", "IsNotHubLibrary", "HasHubBanner", "HasHubStats", "HasHubNow" }) Notify(n);
             SetHubTemplates(false);
             NotifyHubShelves();
         }
@@ -478,7 +477,6 @@ namespace KippixHelper
         private List<HubLibRow> hubLibRows = new List<HubLibRow>();
         public List<HubLibRow> HubLibRows { get { return hubLibRows; } }
         public string HubLibStatus { get; private set; }
-        public bool HasHubLibStatus { get { return !string.IsNullOrEmpty(HubLibStatus); } }
         private int hubLibGen;
         private readonly Stack<Tuple<HubTile, int>> hubCoverQueue = new Stack<Tuple<HubTile, int>>();
         private bool hubCoverBusy;
@@ -492,16 +490,6 @@ namespace KippixHelper
                 case 3: return Loc("LOC_KX_HubSortAdded", "Recently added");
             }
             return Loc("LOC_KX_HubSortName", "Name");
-        }
-
-        private string HubLibShowText()
-        {
-            switch (settings.ProfileLibShow)
-            {
-                case 1: return Loc("LOC_KX_HubShowInstalled", "Showing: installed");
-                case 2: return Loc("LOC_KX_HubShowNotInstalled", "Showing: not installed");
-            }
-            return Loc("LOC_KX_HubShowAll", "Showing: every game");
         }
 
         private void BuildHubLibrary()
@@ -646,26 +634,6 @@ namespace KippixHelper
         private string HubLibSortLabel()
         {
             return string.Format(Loc("LOC_KX_HubSortBy", "Sort: {0}"), HubLibSortText(settings.ProfileLibSort));
-        }
-
-        private void CycleHubLibSort()
-        {
-            settings.ProfileLibSort = ((settings.ProfileLibSort + 1) % 4 + 4) % 4;
-            hubTabDirty = true;
-            PlaySound("move");
-            var chip = PageChips.FirstOrDefault(c => c.Key == "sort");
-            if (chip != null) { chip.SetText(HubLibSortLabel()); chip.IsSelected = settings.ProfileLibSort != 0; }
-            ApplyHubLibrary();
-        }
-
-        private void CycleHubLibShow()
-        {
-            settings.ProfileLibShow = (settings.ProfileLibShow + 1) % 3;
-            hubTabDirty = true;
-            PlaySound("move");
-            var chip = PageChips.FirstOrDefault(c => c.Key == "show");
-            if (chip != null) { chip.SetText(HubLibShowText()); chip.IsSelected = settings.ProfileLibShow != 0; }
-            ApplyHubLibrary();
         }
 
         // ---------------- (0.99.17) the library's tabs and search ----------------
@@ -840,7 +808,6 @@ namespace KippixHelper
         {
             HubLibStatus = text ?? "";
             Notify("HubLibStatus");
-            Notify("HasHubLibStatus");
         }
 
         private void ClearHubLibrary()
@@ -1011,7 +978,7 @@ namespace KippixHelper
                 new PageStat { Value = coming.ToString(CultureInfo.CurrentCulture), Label = Loc("LOC_KX_HubWishComing", "not out yet") }
             };
             string status = wishes.Count == 0
-                ? Loc("LOC_KX_HubWishEmpty", "Your wishlist is empty. Wishlist games in the Store (the heart on a game's page), or bring in your Steam / GOG wishlist: Settings & Customisation › Store settings › Wishlists.")
+                ? Loc("LOC_KX_HubWishEmpty", "Your wishlist is empty. Wishlist games in the Store (the heart on a game's page), or bring in your Steam / GOG wishlist: Settings › Store settings › Wishlists.")
                 : "";
             if (wishImportProblem && !string.IsNullOrEmpty(WishImportText)) status = (status.Length > 0 ? status + "\n\n" : "") + WishImportText;
             SetPageStatus(status);
@@ -1032,7 +999,7 @@ namespace KippixHelper
         private void BuildHubTabsPage()
         {
             PageTitle = Loc("LOC_KX_HubTabsTitle", "Profile tabs");
-            PageSub = Loc("LOC_KX_HubTabsSub", "Choose the tabs along the top of your profile (LB / RB move between them)");
+            PageSub = Loc("LOC_KX_HubTabsSub", "Choose the tabs along the top of your profile");
             if (settings.ProfileHubHidden == null) settings.ProfileHubHidden = new List<string>();
             AddPageHeader(Loc("LOC_KX_HubTabsHeader", "TABS"));
             foreach (string k in HubTabKeys)
@@ -1081,7 +1048,7 @@ namespace KippixHelper
             PageRows.Add(new PageRow
             {
                 Key = "shareopen", Icon = "folder", Text = Loc("LOC_KX_SCardOpenFolder", "Open the folder afterwards"),
-                Sub = Loc("LOC_KX_SCardOpenFolderSub", "Cards are saved in Pictures\\Kippix. On: that folder opens on the desktop after each one"),
+                Sub = Loc("LOC_KX_SCardOpenFolderSub", "Opens Pictures\\Kippix after each card is saved"),
                 Right = settings.ShareOpenFolder ? Loc("LOC_KX_On", "On") : Loc("LOC_KX_Off", "Off"),
                 Command = new RelayCommand(_ =>
                 {
@@ -1095,7 +1062,7 @@ namespace KippixHelper
             PageRows.Add(new PageRow
             {
                 Key = "remember", Icon = "clock", Text = Loc("LOC_KX_HubRemember", "The tab you used last"),
-                Sub = Loc("LOC_KX_HubRememberSub", "Off: Profile in the menu always opens on Overview (shortcuts still open their own tab)"),
+                Sub = Loc("LOC_KX_HubRememberSub", "Off: Profile always opens on Overview"),
                 Right = settings.ProfileHubRemember ? Loc("LOC_KX_On", "On") : Loc("LOC_KX_Off", "Off"),
                 Command = new RelayCommand(_ =>
                 {
@@ -1128,11 +1095,11 @@ namespace KippixHelper
                 case "captures": return Loc("LOC_KX_HubSecCapturesSub", "Your newest screenshots and clips, A opens them in the gallery (Overview)");
                 case "achs": return Loc("LOC_KX_HubSecAchsSub", "The achievements you unlocked last, rare ones in gold (Overview)");
                 case "wish": return Loc("LOC_KX_HubSecWishSub", "Your wishlist, games on sale first (Overview)");
-                case "heat": return Loc("LOC_KX_HubSecHeatSub", "A square for every day of the last year, darker the more you played (Overview and Your year)");
-                case "finished": return Loc("LOC_KX_HubSecFinishedSub", "What you beat, finished at 100% or dropped this year (Overview and Your year)");
-                case "closest": return Loc("LOC_KX_HubSecClosestSub", "The achievements you're nearest to in the games you played lately (Overview)");
+                case "heat": return Loc("LOC_KX_HubSecHeatSub", "A square for each day you played this past year");
+                case "finished": return Loc("LOC_KX_HubSecFinishedSub", "Games you beat, completed or dropped this year");
+                case "closest": return Loc("LOC_KX_HubSecClosestSub", "Achievements you're closest to unlocking");
             }
-            return Loc("LOC_KX_HubSecShareSub", "Save a picture of your profile or your year to share (Overview and Your year)");
+            return Loc("LOC_KX_HubSecShareSub", "Save a picture of your profile or year to share");
         }
 
         private static string HubSectionIcon(string key)

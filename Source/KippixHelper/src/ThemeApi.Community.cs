@@ -62,8 +62,15 @@ namespace KippixHelper
             {
                 string r = (settings.CommunityRepo ?? "").Trim().Trim('/');
                 if (r.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase)) r = r.Substring(19).Trim('/');
-                return r.Length > 0 ? r : GitHubRepo;
+                return r.Length > 0 ? r : KippixHome.Repo;
             }
+        }
+
+        /// <summary>Worker thread. The same, checked with GitHub first, so a gallery that has moved is found where it is now.</summary>
+        private string CommunityRepoChecked()
+        {
+            if (string.IsNullOrWhiteSpace(settings.CommunityRepo)) KippixHome.FindOrLast();
+            return CommunityRepo;
         }
 
         private string CommunityRaw(string path)
@@ -92,17 +99,6 @@ namespace KippixHelper
             return Loc("LOC_KX_CommunityLayouts", "Community layouts");
         }
 
-        private string CommunityKindShort(string kind)
-        {
-            switch (kind)
-            {
-                case "looks": return Loc("LOC_KX_LookPacks", "Look packs");
-                case "widgets": return Loc("LOC_KX_Widgets", "Widgets");
-                case "gamepages": return Loc("LOC_KX_GamePagesShort", "Game pages");
-            }
-            return Loc("LOC_KX_LayoutsShort", "Layouts");
-        }
-
         /// <summary>One of a kind, for the badge on a picture (All tab) and the item page.</summary>
         private string CommunityKindOne(string kind)
         {
@@ -119,11 +115,6 @@ namespace KippixHelper
         {
             return kind == "looks" ? "palette" : kind == "widgets" ? "grid" : kind == "gamepages" ? "controller" : "layout";
         }
-
-        // ---------------- opening ----------------
-
-        /// <summary>Layouts &amp; reset's old entry point: the layouts in the gallery.</summary>
-        private void OpenCommunityLayouts() { OpenCommunity("layouts", null, false); }
 
         // ---------------- the index ----------------
 
@@ -411,10 +402,10 @@ namespace KippixHelper
                 if (!ApplyLayoutFile(target, "uploaded:" + name)) return Loc("LOC_KX_LayoutBad", "That layout file couldn't be read.");
                 communityUsedLayout = true;
                 RefreshLayoutProfiles();
-                return string.Format(Loc("LOC_KX_CommunityUsing3", "Using \"{0}\". Undo brings yours back (also Settings & Customisation › Layouts & reset › Undo the last reset)."), name);
+                return string.Format(Loc("LOC_KX_CommunityUsing3", "Using \"{0}\". Undo brings yours back (so does Settings › Layouts & reset › Undo the last reset)."), name);
             }
             RefreshLayoutProfiles();
-            return string.Format(Loc("LOC_KX_CommunitySaved2", "Saved as \"{0}\": it's in Settings & Customisation › Layouts & reset › Layout."), name);
+            return string.Format(Loc("LOC_KX_CommunitySaved2", "Saved as \"{0}\": it's in Settings › Layouts & reset › Layout."), name);
         }
 
         private string CommunityTakeLook(CommunityItem c, string text, string target, bool use)

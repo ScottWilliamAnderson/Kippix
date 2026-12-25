@@ -54,7 +54,7 @@ namespace KippixHelper
             GameMoreRows.Add(new PickRow
             {
                 Text = Loc("LOC_KX_SCardCard", "Share card"), Icon = "picture", Key = "share",
-                Sub = Loc("LOC_KX_SCardCardGameSub", "A picture of this game and your numbers for it, saved to Pictures\\Kippix"),
+                Sub = Loc("LOC_KX_SCardCardGameSub", "A picture of this game and your stats"),
                 Command = new RelayCommand(_ => { ClosePanels(); ShareGameCard(game.Id); })
             });
         }

@@ -58,7 +58,7 @@ namespace KippixHelper
             "SettingsVersion", "LastBackground", "SteamApiKey", "GitHubToken", "GitHubLogin", "CommunitySent", "SgdbApiKey", "ItadApiKey", "StoreWishlist", "WishReleaseNotices", "GameUpdateSeen", "StoreRecent", "GameInfoPosition", "DetFlip", "AchListLayout",
             "WeatherTown", "WeatherLat", "WeatherLon", "WeatherFahrenheit", "RecordSessions", "EditsMerged", "MasterHome", "MasterGame",
             "CurrentLayout", "GalleryFolders", "GalleryFavourites", "ArtSwaps", "PinnedGames", "ProfileNameOverride", "ProfilePicturePath", "RecentSearches", "WishImportAt", "WishDismissed", "Collections",
-            "GameReset094", "LookReset096", "Profiles", "CurrentProfile", "ProfilesEnabled", "AskWhoAtStart", "SyncLayouts", "ProfilesPin", "WelcomeDone", "WelcomeOnBoot", "WelcomeSkippable", "UpsMet", "BcBgModeWas", "BcOffOnce", "CommunityRepo", "CommunityBranch", "SlotPins",
+            "GameReset094", "LookReset096", "Profiles", "CurrentProfile", "ProfilesEnabled", "AskWhoAtStart", "SyncLayouts", "ProfilesPin", "WelcomeDone", "WelcomeOnBoot", "WelcomeSkippable", "UpsMet", "BcBgModeWas", "BcOffOnce", "CommunityRepo", "KippixRepo", "CommunityBranch", "SlotPins",
             "LayoutHasViews", "LayoutHasBackground", "CompletionBeaten", "Completion100", "CompletionDropped",
             "TipsSeen", "SafeMode", "SafeModeSaved", "HandheldSaved",   // (r12 G: state, not a layout)
             "Folders",  // your folders are your own things, like collections: a reset or a layout never takes them away
@@ -151,7 +151,7 @@ namespace KippixHelper
         public bool IsOptionsLayouts { get { return optionsPage == "layouts"; } }
         public bool IsOptionsLayoutEdit { get { return optionsPage == "layoutedit"; } }
         public string EditLayoutName { get { return editingLayout != null ? editingLayout.Name : ""; } }
-        public string LayoutsFolderText { get { return string.Format(Loc("LOC_KX_LayoutsFolder2", "Layouts are kept in {0}. To share one, send its .json file (or use Save a copy on it); Upload layout adds one you were sent."), LayoutsFolder); } }
+        public string LayoutsFolderText { get { return string.Format(Loc("LOC_KX_LayoutsFolder2", "Layouts are kept in {0}"), LayoutsFolder); } }
         public ICommand UploadLayoutCommand { get; private set; }
         public ICommand LayoutShareCommand { get; private set; }
         public bool IsOptionsLayoutPick { get { return optionsPage == "layoutpick"; } }
@@ -297,7 +297,7 @@ namespace KippixHelper
             NormalizeSettings();
             ApplyAllSettings();
             LayoutSound("select");
-            SetLayoutStatus(Loc("LOC_KX_LayoutDefaultDone", "Using the Kippix default layout. Undo last reset puts back what you had."));
+            SetLayoutStatus(Loc("LOC_KX_LayoutDefaultDone", "Using the Kippix default layout. Undo the last reset puts back what you had."));
             RefreshLayoutProfiles();
             if (optionsPage == "layoutpick") GoBackTo("layouts", "layoutpick");
         }
@@ -306,7 +306,7 @@ namespace KippixHelper
         private void UploadLayout()
         {
             string start = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-            OpenPicker(Loc("LOC_KX_UploadLayout", "Upload layout"), false, new[] { ".json" }, Directory.Exists(start) ? start : "", "layouts", file =>
+            OpenPicker(Loc("LOC_KX_UploadLayout", "Add a layout file"), false, new[] { ".json" }, Directory.Exists(start) ? start : "", "layouts", file =>
             {
                 try
                 {
@@ -420,7 +420,7 @@ namespace KippixHelper
             {
                 if (!ApplyLayoutFile(p.File, p.Id)) return;
                 LayoutSound("select");
-                SetLayoutStatus(string.Format(Loc("LOC_KX_LayoutLoaded", "Using \"{0}\". Undo last reset puts back what you had."), p.Name));
+                SetLayoutStatus(string.Format(Loc("LOC_KX_LayoutLoaded", "Using \"{0}\". Undo the last reset puts back what you had."), p.Name));
                 RefreshLayoutProfiles();
                 GoBackTo("layouts", optionsPage == "layoutpick" ? "layoutpick" : "layoutedit");
             }
@@ -448,11 +448,11 @@ namespace KippixHelper
             string what = ResetScopeName(scope);
             if (scope == "everything")
                 Confirm(Loc("LOC_KX_ResetEverythingAsk", "Reset everything?"),
-                        Loc("LOC_KX_ResetEverythingAskText", "This puts every layout and option back to how Kippix comes. You can undo it straight after with Undo reset."),
+                        Loc("LOC_KX_ResetEverythingAskText", "This puts every layout and option back to how Kippix comes. Undo the last reset brings yours back."),
                         Loc("LOC_KX_ResetEverythingYes", "Reset everything"), () => ResetLayout(scope));
             else
                 Confirm(string.Format(Loc("LOC_KX_ResetSectionAsk", "Reset {0}?"), what),
-                        string.Format(Loc("LOC_KX_ResetSectionAskText", "This puts {0} back to how Kippix comes. Everything else stays as it is, and Undo reset can bring it back."), what),
+                        string.Format(Loc("LOC_KX_ResetSectionAskText", "This puts {0} back to how Kippix comes. Everything else stays as it is, and Undo the last reset brings yours back."), what),
                         Loc("LOC_KX_Reset", "Reset"), () => ResetLayout(scope));
         }
 
@@ -519,7 +519,7 @@ namespace KippixHelper
             NormalizeSettings();
             ApplyAllSettings();
             LayoutSound("select");
-            SetLayoutStatus(Loc("LOC_KX_ResetDone", "Done. Undo last reset puts it back."));
+            SetLayoutStatus(Loc("LOC_KX_ResetDone", "Done. Undo the last reset puts it back."));
             RefreshLayoutProfiles();
         }
 
@@ -637,20 +637,6 @@ namespace KippixHelper
             return el != null && (Math.Abs(o[0]) >= 0.5 || Math.Abs(o[1]) >= 0.5);
         }
 
-        public bool MovedHomeCards { get { return Moved("home.cards"); } }
-        public bool MovedHomeLogo { get { return Moved("home.logo"); } }
-        public bool MovedHomeInfo { get { return Moved("home.info"); } }
-        public bool MovedHomeHints { get { return Moved("home.hints"); } }
-        public bool MovedHomeFilter { get { return Moved("home.filter"); } }
-        public bool MovedGameLogo { get { return Moved("game.logo"); } }
-        public bool MovedGameInfo { get { return Moved("game.stats") || Moved("game.buttons") || Moved("game.facts") || Moved("game.friends") || Moved("game.desc"); } }
-        public bool MovedGameMedia { get { return Moved("game.media"); } }
-
-        private void NotifyMoved()
-        {
-            foreach (string n in new[] { "MovedHomeCards", "MovedHomeLogo", "MovedHomeInfo", "MovedHomeHints", "MovedHomeFilter", "MovedGameLogo", "MovedGameInfo", "MovedGameMedia" }) Notify(n);
-        }
-
         private void ResetMasterElement(string key)
         {
             if (string.IsNullOrEmpty(key)) return;
@@ -669,7 +655,6 @@ namespace KippixHelper
             RefreshMasterItems();
             ApplyMasterOffsets();
             ApplyHomeLayoutSoon();
-            NotifyMoved();
             FocusOptionsSoon();   // the row you pressed has gone
         }
     }

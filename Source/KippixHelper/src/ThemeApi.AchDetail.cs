@@ -51,7 +51,6 @@ namespace KippixHelper
         public string AchGuideNote { get; private set; }
         public bool HasAchGuideNote { get { return !string.IsNullOrEmpty(AchGuideNote); } }
         public bool ShowAchGetTips { get; private set; }
-        public bool AchGuideBusy { get { return achGuideWriting; } }
 
         public ICommand AchPrevCommand { get; private set; }
         public ICommand AchNextCommand { get; private set; }
@@ -176,7 +175,7 @@ namespace KippixHelper
 
             if (!overlay.Available)
                 AchGuideNote = OldOverlayInstalled ? Loc("LOC_KX_GuideOldOverlay", "The overlay is built into Kippix Helper now: uninstall the separate KippixOverlay add-on and restart Playnite.")
-                                                   : Loc("LOC_KX_GuideNeedsOverlay", "Turn on the in-game overlay to get AI tips on how to unlock achievements.");
+                                                   : Loc("LOC_KX_GuideNeedsOverlay", "Turn on the in-game overlay (Playnite desktop › Add-ons › Extension settings › Kippix Helper › Overlay) to get AI tips on how to unlock achievements.");
             else if (OverlayVersion < 4)
                 AchGuideNote = Loc("LOC_KX_GuideUpdateOverlay", "Remove the old KippixOverlay add-on (it's built in now) to get AI tips here.");
             else
@@ -238,7 +237,7 @@ namespace KippixHelper
                                          "AchDetailDimmed", "AchDetailUnlocked", "AchDetailStatus", "AchDetailRarity", "HasAchDetailRarity",
                                          "AchDetailPosition", "ShowAchReveal", "HasAchDetailFacts", "HasAchDetailProgress", "AchDetailProgressText",
                                          "AchDetailProgressWidth", "AchGuideTip", "HasAchGuideTip", "AchGuideMissable", "AchGuideWhen", "HasAchGuideWhen",
-                                         "AchGuideNote", "HasAchGuideNote", "ShowAchGetTips", "AchGuideBusy" })
+                                         "AchGuideNote", "HasAchGuideNote", "ShowAchGetTips" })
                 Notify(n);
             NotifyAchDetailDesign();
         }

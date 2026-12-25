@@ -341,7 +341,6 @@ namespace KippixHelper
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32.dll")] private static extern int GetWindowTextLength(IntPtr h);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder text, int max);
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr h, int index);
         [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
 

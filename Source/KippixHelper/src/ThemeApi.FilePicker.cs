@@ -162,6 +162,7 @@ namespace KippixHelper
                 Tuple.Create(Loc("LOC_KX_PlaceDesktop", "Desktop"), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
                 Tuple.Create(Loc("LOC_KX_PlaceDocuments", "Documents"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
                 Tuple.Create(Loc("LOC_KX_PlaceDownloads", "Downloads"), Path.Combine(profile, "Downloads")),
+                Tuple.Create(Loc("LOC_KX_PlaceMusic", "Music"), Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)),
                 Tuple.Create(Loc("LOC_KX_PlacePictures", "Pictures"), Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)),
                 Tuple.Create(Loc("LOC_KX_PlaceVideos", "Videos"), Environment.GetFolderPath(Environment.SpecialFolder.MyVideos))
             };
@@ -231,7 +232,7 @@ namespace KippixHelper
                 }
             }
             if (dirs.Count == 0 && files.Count == 0)
-                PickerRows.Add(new PickRow { Text = pickerFolders ? Loc("LOC_KX_PickerNoFolders", "No folders in here.") : Loc("LOC_KX_PickerNoFiles", "No layout files in here."), Icon = "info", IsInfo = true });
+                PickerRows.Add(new PickRow { Text = pickerFolders ? Loc("LOC_KX_PickerNoFolders", "No folders in here.") : Loc("LOC_KX_PickerNoFiles", "Nothing here that can be used."), Icon = "info", IsInfo = true });
         }
 
         private void PickerOpen(string path)
@@ -278,9 +279,10 @@ namespace KippixHelper
 
         private string PickerReturnRow()
         {
-            if (pickerReturn == "layouts") return PickerTitle == Loc("LOC_KX_UploadLayout", "Upload layout") ? "upload" : "layouts";
+            if (pickerReturn == "layouts") return PickerTitle == Loc("LOC_KX_UploadLayout", "Add a layout file") ? "upload" : "layouts";
             if (pickerReturn == "galleryfolders") return "addfolder";
             if (pickerReturn == "folder") return "fphoto";   // Folder: a folder's photo
+            if (pickerReturn == "audio") return musicPicking;   // Audio: your own song or folder
             return pickerReturn;
         }
     }

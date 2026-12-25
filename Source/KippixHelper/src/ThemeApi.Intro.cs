@@ -206,7 +206,7 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "outro", Icon = "leave", Text = string.Format(Loc("LOC_KX_OutroRow", "Outro: {0}"), IntroModeName(settings.OutroMode)),
-                Sub = Loc("LOC_KX_OutroRowSub", "Before Exit, Desktop mode, Sleep, Hibernate, Restart or Shut down from the Power menu (6 seconds at most)"),
+                Sub = Loc("LOC_KX_OutroRowSub", "Plays when you exit or power off, up to 6 seconds"),
                 Command = new RelayCommand(_ => { settings.OutroMode = NextIntroMode(settings.OutroMode, 1); LookExtraChanged("outro"); })
             });
             if (settings.OutroMode == 2)
@@ -225,7 +225,7 @@ namespace KippixHelper
                     rows.Add(new PickRow { Key = "introtry", Icon = "play", Text = Loc("LOC_KX_IntroTry", "Watch the intro now"),
                                            Command = new RelayCommand(_ => { PlaySound("select"); ShowIntroOutro(false, null, true); }) });
                 if (settings.OutroMode != 0)
-                    rows.Add(new PickRow { Key = "outrotry", Icon = "play", Text = Loc("LOC_KX_OutroTry", "Watch the outro now"), Sub = Loc("LOC_KX_OutroTrySub", "Just to see it: nothing closes"),
+                    rows.Add(new PickRow { Key = "outrotry", Icon = "play", Text = Loc("LOC_KX_OutroTry", "Watch the outro now"), Sub = Loc("LOC_KX_OutroTrySub", "Preview it without closing anything"),
                                            Command = new RelayCommand(_ => { PlaySound("select"); ShowIntroOutro(true, null, true); }) });
                 if (settings.ReduceMotion && (settings.IntroMode == 1 || settings.OutroMode == 1))
                     rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "introrm", Text = Loc("LOC_KX_IntroReduceMotion", "Reduce motion is on: the logo shows still, without moving") });

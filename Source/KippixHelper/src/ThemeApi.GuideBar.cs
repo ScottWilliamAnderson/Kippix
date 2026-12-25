@@ -32,7 +32,6 @@ namespace KippixHelper
         private static readonly string[] GuideBarExtra = { "home", "profile", "library", "steamupdate" };
 
         private bool guideBarOpen;
-        private bool guideBarClosing;
         private Grid gbLayer;
         private Border gbDock, gbAddDock;
         private StackPanel gbRow, gbAddRow;
@@ -83,7 +82,6 @@ namespace KippixHelper
             if (gbItems.Count == 0) gbItems = GuideBarDefault.ToList();
             GbBuild(host);
             guideBarOpen = true;
-            guideBarClosing = false;
             gbEditing = gbAdding = false;
             gbOpenedAt = DateTime.Now;
             gbIndex = Math.Min(gbItems.Count - 1, gbItems.IndexOf("home") >= 0 && (openPanel != null || detailsOpen) ? gbItems.IndexOf("home") : (gbItems[0] == "home" && gbItems.Count > 1 && openPanel == null && !detailsOpen ? 1 : 0));
@@ -124,7 +122,6 @@ namespace KippixHelper
             if (!guideBarOpen) return;
             if (gbEditing || gbAdding) GbSave();
             guideBarOpen = false;
-            guideBarClosing = true;
             gbEditing = gbAdding = false;
             if (gbHoldTimer != null) gbHoldTimer.Stop();
             if (gbWatch != null) gbWatch.Stop();
@@ -133,7 +130,7 @@ namespace KippixHelper
             var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
             gbDockMove.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(gbDockMove.Y, 110, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
             var fade = new DoubleAnimation(layer.Opacity, 0, TimeSpan.FromMilliseconds(200));
-            fade.Completed += (s, e) => { if (!guideBarOpen) { layer.Visibility = Visibility.Collapsed; guideBarClosing = false; } };
+            fade.Completed += (s, e) => { if (!guideBarOpen) { layer.Visibility = Visibility.Collapsed; } };
             layer.BeginAnimation(UIElement.OpacityProperty, fade);
         }
 

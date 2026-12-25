@@ -53,7 +53,7 @@ namespace KippixHelper
             if (openPanel != "options") TogglePanel("options");
             if (openPanel != "options") return;   // (the profile's PIN was asked for instead)
             PlaySound("select");
-            if (collectionsShown) { collectionsShown = false; Notify("GameCollectionsShown"); Notify("GameMoreListShown"); }
+            if (collectionsShown) { collectionsShown = false; }
             moreSnapshot = null;
             gameEditLevel = null;
             gameAdd = null;

@@ -174,7 +174,7 @@ namespace KippixHelper
         public string AccentStrengthText { get { return settings.AccentStrength == 0 ? Loc("LOC_KX_Subtle", "Subtle") : settings.AccentStrength == 2 ? Loc("LOC_KX_Strong", "Strong") : Loc("LOC_KX_Normal", "Normal"); } }
         public string AmbientMinutesText { get { return string.Format(Loc("LOC_KX_AfterMinutes", "After {0} minutes"), settings.AmbientMinutes); } }
         public string ReminderText { get { return string.Format(Loc("LOC_KX_EveryMinutes", "Every {0}"), PlayLength(settings.SessionReminderMinutes)); } }
-        public string SlideSecondsText { get { return string.Format(Loc("LOC_KX_Seconds", "{0} seconds"), settings.GallerySlideSeconds); } }
+        public string SlideSecondsText { get { return string.Format(Loc("LOC_KX_NSeconds", "{0} seconds"), settings.GallerySlideSeconds); } }
         public string ButtonIconsText
         {
             get
@@ -242,7 +242,7 @@ namespace KippixHelper
             lastAccentPath = path;
             if (settings.AccentFromGame) { ApplyAccentFor(path, false); AccentWarmAround(); }
             // the zoom couldn't start yet (the background wasn't there) or the background was rebuilt: start it now
-            if (settings.BackgroundMotion && !gameRunningNow && (motionClock == null || motionTarget == null || !ReferenceEquals(motionTarget.RenderTransform, motionScale))) ApplyBackgroundMotion();
+            if (settings.BackgroundMotion && !settings.BackgroundStill && !gameRunningNow && (motionClock == null || motionTarget == null || !ReferenceEquals(motionTarget.RenderTransform, motionScale))) ApplyBackgroundMotion();
         }
 
         // 0.81: each picture's colour is worked out once (kept for the session), and the cards either side of the highlighted
@@ -403,14 +403,12 @@ namespace KippixHelper
         /// The accent: a new brush in the theme's resources each time (brushes kept in resources get frozen, so one can't
         /// be animated; swapping it updates every highlight that uses it). A short fade is done in a few steps.
         /// </summary>
-        private DispatcherTimer accentFade;
         private Color accentNow = Colors.White;
 
         private void SetAccent(Color c)
         {
             try
             {
-                if (accentFade != null) accentFade.Stop();
                 if (accentNow == c) return;   // same colour (e.g. the same game again): nothing to swap
                 PutAccent(c);   // (0.81: straight away; it used to fade over a third of a second)
             }
@@ -430,7 +428,6 @@ namespace KippixHelper
             try
             {
                 accentGen++;
-                if (accentFade != null) accentFade.Stop();
                 PutAccent(LookBaseAccent());   // the look pack's accent (white for Kippix's own)
             }
             catch (Exception) { }
@@ -478,7 +475,7 @@ namespace KippixHelper
                 var win = Application.Current != null ? Application.Current.MainWindow : null;
                 var bg = HomeBgVisual() ?? (win != null ? UiTools.FindByName(win, "PART_ImageBackground") : null);   // (0.99.21: Kippix's own picture when it's on)
                 if (bg == null && win != null) bg = FindByTypeName(win, "FadeImage");   // the theme's background by its kind
-                bool on = settings.BackgroundMotion && !gameRunningNow && !settings.ReduceMotion;
+                bool on = settings.BackgroundMotion && !settings.BackgroundStill && !gameRunningNow && !settings.ReduceMotion;
                 string why = bg == null ? "the background isn't on screen yet" : !settings.BackgroundMotion ? "" : gameRunningNow ? "a game is running" : null;
                 if (why != null && why.Length > 0 && why != motionWhy) logger.Info("Kippix: background zoom waiting: " + why);
                 motionWhy = why;
@@ -489,7 +486,7 @@ namespace KippixHelper
                     if (motionScale != null) { motionScale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null); motionScale.ApplyAnimationClock(ScaleTransform.ScaleYProperty, null); }
                     motionScale = null;
                     motionSig = null;
-                    if (!LivingOwnsBg(bg)) bg.RenderTransform = Transform.Identity;   // (r14: the living picture's drift is left alone: ThemeApi.LivingArt.cs)
+                    bg.RenderTransform = Transform.Identity;
                     BcMotion(win, null);
                     return;
                 }

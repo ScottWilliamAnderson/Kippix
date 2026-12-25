@@ -20,13 +20,13 @@ namespace KippixHelper
     {
         // "Classic" is Playnite's own sound from its Default theme; the rest ship with Kippix (Audio\Packs).
         private static readonly string[] SoundPacks = { "Classic", "Soft", "Pop", "Retro", "Glass" };
-        private static readonly double[] Volumes = { 0.25, 0.5, 0.75, 1.0 };
 
         public ICommand CycleSoundPackCommand { get; private set; }
         public ICommand CycleSoundVolumeCommand { get; private set; }
         public ICommand CycleMusicModeCommand { get; private set; }
         public ICommand CycleMusicVolumeCommand { get; private set; }
         public ICommand NextMusicCommand { get; private set; }
+        public ICommand PickMusicCommand { get; private set; }
         public ICommand ExitPlayniteCommand { get; private set; }
 
         private void InitSoundCommands()
@@ -44,6 +44,7 @@ namespace KippixHelper
             CycleMusicModeCommand = new RelayCommand(_ => { settings.MusicMode = NextMusicMode(settings.MusicMode, UpsInstalled); SaveSettings(); UpsQuietCheck(); NotifySound(); RestartMusic(); });
             CycleMusicVolumeCommand = new RelayCommand(_ => { });
             NextMusicCommand = new RelayCommand(_ => { if (MusicUps) UpsCommand("skip"); else if (settings.MusicMode != 0) NextTrack(); });
+            PickMusicCommand = new RelayCommand(p => PickMusic(p as string));
             ExitPlayniteCommand = new RelayCommand(_ => WithOutro("exit", AskExitPlaynite));   // (the outro first, when there is one)
         }
 
@@ -122,15 +123,22 @@ namespace KippixHelper
         }
         public bool MusicOn { get { return settings.MusicMode != 0 && (settings.MusicMode != 3 || UpsInstalled); } }
         public bool MusicMine { get { return settings.MusicMode == 2; } }
-        public string MusicFolderText { get { return string.Format(Loc("LOC_KX_MusicFolderHelp", "Put .mp3 files in: {0}"), MusicFolder); } }
+        /// <summary>A song or a folder of your own is chosen (else Kippix's Music folder).</summary>
+        public bool MusicPicked { get { return !string.IsNullOrEmpty(settings.MusicPath); } }
+        public string MusicFolderText
+        {
+            get
+            {
+                return MusicPicked ? string.Format(Loc("LOC_KX_MusicFrom", "Plays: {0}"), settings.MusicPath)
+                                   : string.Format(Loc("LOC_KX_MusicFolderHelp", "Plays every song in Kippix's music folder: {0}"), MusicFolder);
+            }
+        }
         public string NowPlayingText { get; private set; }
         public string UpsNowPlayingText { get { string np = MusicUps ? UpsNowPlaying : ""; return !string.IsNullOrEmpty(np) ? np : Loc("LOC_KX_UpsOptionsSub", "What it plays and when"); } }
 
-        private static int Clamp(int i) { return Math.Max(0, Math.Min(Volumes.Length - 1, i)); }
-
         private void NotifySound()
         {
-            foreach (string n in new[] { "SoundEffects", "SoundPackText", "SoundVolumeText", "MusicVolumeText", "MusicModeText", "MusicOn", "MusicMine", "MusicUps", "UpsNowPlayingText", "MusicFolderText", "NowPlayingText",
+            foreach (string n in new[] { "SoundEffects", "SoundPackText", "SoundVolumeText", "MusicVolumeText", "MusicModeText", "MusicOn", "MusicMine", "MusicUps", "UpsNowPlayingText", "MusicFolderText", "NowPlayingText", "MusicPicked",
                                          "SoundFillWidth", "SoundKnobMargin", "MusicFillWidth", "MusicKnobMargin" })
                 Notify(n);
         }
@@ -147,17 +155,14 @@ namespace KippixHelper
 
         private string themeDirFound;
 
-        /// <summary>The theme's folder: Themes\Fullscreen\Kippix_Kipping0 (its id since 1.0.0).</summary>
+        /// <summary>The theme's folder under Themes\Fullscreen (KippixHome knows its names).</summary>
         private string ThemeDir
         {
             get
             {
                 if (themeDirFound != null) return themeDirFound;
-                string root = Path.Combine(api.Paths.ConfigurationPath, "Themes", "Fullscreen");
-                string dir = Path.Combine(root, "Kippix_Kipping0");
-                try { if (File.Exists(Path.Combine(dir, "theme.yaml"))) themeDirFound = dir; }
-                catch (Exception) { }
-                return dir;
+                themeDirFound = KippixHome.ThemeFolder(api.Paths.ConfigurationPath);
+                return themeDirFound ?? KippixHome.ThemeFolderOrDefault(api.Paths.ConfigurationPath);
             }
         }
 
@@ -348,11 +353,11 @@ namespace KippixHelper
             {
                 try
                 {
-                    playlist = Directory.GetFiles(MusicFolder)
-                        .Where(f => new[] { ".mp3", ".wma", ".m4a", ".wav" }.Contains(Path.GetExtension(f).ToLowerInvariant()))
-                        .OrderBy(f => rng.Next()).ToList();
+                    string from = MusicPicked ? settings.MusicPath : MusicFolder;
+                    playlist = File.Exists(from) ? new List<string> { from }
+                             : Directory.GetFiles(from).Where(f => MusicExts.Contains(Path.GetExtension(f).ToLowerInvariant())).OrderBy(f => rng.Next()).ToList();
                 }
-                catch (Exception) { }
+                catch (Exception ex) { logger.Warn("Kippix: my music: " + ex.Message); }
             }
             track = -1;
             musicPlaying = false;
@@ -360,11 +365,39 @@ namespace KippixHelper
             QuietPlayniteMusic();
             if (playlist.Count == 0)
             {
-                NowPlayingText = settings.MusicMode == 2 ? Loc("LOC_KX_MusicEmpty", "No music in the folder yet") : "";
+                NowPlayingText = settings.MusicMode == 2 ? (MusicPicked && !File.Exists(settings.MusicPath) && !Directory.Exists(settings.MusicPath) ? Loc("LOC_KX_MusicGone", "It isn't there any more") : Loc("LOC_KX_MusicEmpty", "No music in the folder yet")) : "";
                 NotifySound();
                 return;
             }
             NextTrack();
+        }
+
+        private static readonly string[] MusicExts = { ".mp3", ".wma", ".m4a", ".wav" };   // (what Windows' own player can play)
+
+        /// <summary>(1.2.0, issue #84) Audio › My music: "song" and "songs" choose a file or a folder, "ownfolder" goes back to Kippix's.</summary>
+        private void PickMusic(string what)
+        {
+            if (what == "ownfolder") { UseMusic(""); PlaySound("select"); ui.BeginInvoke(new Action(() => UiTools.FocusCommandParameter("KX_OptionsPanel", "song")), DispatcherPriority.ContextIdle); return; }
+            bool folder = what == "songs";
+            string start = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
+            try { if (MusicPicked) start = Directory.Exists(settings.MusicPath) ? settings.MusicPath : Path.GetDirectoryName(settings.MusicPath); } catch (Exception) { }
+            PlaySound("select");
+            musicPicking = what;
+            OpenPicker(folder ? Loc("LOC_KX_MusicPickFolder", "Choose a folder") : Loc("LOC_KX_MusicPickSong", "Choose a song"), folder, folder ? null : MusicExts, start, "audio", path =>
+            {
+                UseMusic(path);
+                GoBackTo("audio", what);
+            });
+        }
+
+        private string musicPicking = "song";   // the row the chooser was opened from: B comes back to it
+
+        private void UseMusic(string path)
+        {
+            settings.MusicPath = path ?? "";
+            SaveSettings();
+            RestartMusic();
+            NotifySound();
         }
 
         private void NextTrack()

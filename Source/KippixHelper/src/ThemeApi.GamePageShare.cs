@@ -148,7 +148,7 @@ namespace KippixHelper
         private void BuildGamePageListPage()
         {
             PageTitle = Loc("LOC_KX_YourGamePages", "Your game page layouts");
-            PageSub = string.Format(Loc("LOC_KX_YourGamePagesSub", "Kept in {0}. A uses one (Undo puts yours back)."), GamePagesFolder);
+            PageSub = string.Format(Loc("LOC_KX_YourGamePagesSub", "Kept in {0}"), GamePagesFolder);
             AddPageChip(Loc("LOC_KX_SaveGamePage", "Save this game page layout"), "add", () => SaveGamePageAs(msg => { communityStatus = msg; ReopenGamePageList(); }));
             string[] files = new string[0];
             try { if (Directory.Exists(GamePagesFolder)) files = Directory.GetFiles(GamePagesFolder, "*.json").OrderByDescending(File.GetLastWriteTime).ToArray(); } catch (Exception) { }

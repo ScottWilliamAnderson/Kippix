@@ -45,8 +45,6 @@ namespace KippixHelper
         public ICommand OpenSteamDownloadsCommand { get; private set; }
 
         private int downloadCount;
-        public int DownloadCount { get { return downloadCount; } }
-        public bool HasDownloads { get { return downloadCount > 0; } }
 
         private string downloadsSummary = "";
         public string DownloadsSummary { get { return downloadsSummary; } }
@@ -225,22 +223,6 @@ namespace KippixHelper
             return from + " " + size;
         }
 
-        private string PixelSize(string file)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(file) || file.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return file ?? "none";
-                string path = api.Database.GetFullFilePath(file);
-                using (var fs = System.IO.File.OpenRead(path))
-                {
-                    var dec = System.Windows.Media.Imaging.BitmapDecoder.Create(fs, System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation, System.Windows.Media.Imaging.BitmapCacheOption.None);
-                    var f = dec.Frames[0];
-                    return f.PixelWidth + "x" + f.PixelHeight;
-                }
-            }
-            catch (Exception) { return "?"; }
-        }
-
         private bool SetLaunchImage(System.Windows.Controls.Image img, string file, int width)
         {
             if (img == null || string.IsNullOrEmpty(file)) return false;
@@ -356,8 +338,6 @@ namespace KippixHelper
             else if (active == 0) downloadsSummary = list.Count == 1 ? Loc("LOC_BBH_OnePaused", "1 download, not running right now.") : string.Format(Loc("LOC_BBH_NPaused", "{0} downloads, none running right now."), list.Count);
             else downloadsSummary = string.Format(Loc("LOC_BBH_NActive", "{0} of {1} running."), active, list.Count);
 
-            Notify("DownloadCount");
-            Notify("HasDownloads");
             if (Widgets != null) foreach (var w in Widgets.Where(x => x.Type == "downloads")) FillDownloads(w);
             Notify("DownloadsSummary");
             UpdateShortcutStatus();
@@ -379,7 +359,6 @@ namespace KippixHelper
         public bool HasBatteryText { get { return settings.ShowBatteryPercent && batteryText.Length > 0; } }
         public double BatteryFillWidth { get { return batteryFill; } }
         public Brush BatteryBrush { get { return batteryBrush; } }
-        public bool ShowBattery { get { return settings.PinBattery && hasController; } }
 
         // Which battery the top bar shows (Top bar settings): the controller's, or this device's own (a handheld, a laptop).
         private bool batteryCharging, batteryIsDevice;
@@ -521,7 +500,6 @@ namespace KippixHelper
                 Notify("BatteryFillWidth");
                 Notify("BatteryBrush");
                 Notify("BatteryCharging");
-                Notify("ShowBattery");
                 UpdateShortcutStatus();
             }
         }
@@ -589,7 +567,7 @@ namespace KippixHelper
             OpenQuickSettings(input ? "mic" : "audio");
             return true;
         }
-    
+
         /// <summary>
         /// (0.99.55) Back from a game on its page: its captures row read again (the shots and clips just taken), once now and once
         /// a few seconds on (a recorder can finish writing a clip after the game has closed).

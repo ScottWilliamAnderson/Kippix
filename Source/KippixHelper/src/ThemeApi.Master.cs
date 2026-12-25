@@ -90,13 +90,9 @@ namespace KippixHelper
 
         public string MasterGridText { get { return string.Format(Loc("LOC_KX_MePx", "{0} px"), settings.MasterGrid); } }
 
-        // greyed-out states for the set spots (only when the part itself is hidden)
-        public bool HomePlacementEnabled { get { return true; } }
-
         private void NotifyMaster()
         {
-            foreach (string n in new[] { "MasterSnap", "MasterGridText", "EditGridBrush", "HomePlacementEnabled",
-                                         "DetPlacementEnabled", "DetMediaPlacementEnabled", "DetLogoPositionEnabled" })
+            foreach (string n in new[] { "MasterSnap", "MasterGridText", "EditGridBrush" })
                 Notify(n);
             RefreshMasterItems();
         }
@@ -156,7 +152,6 @@ namespace KippixHelper
 
         private void RefreshMasterItems()
         {
-            NotifyMoved();
         }
 
         // ---------------- applying the offsets ----------------
@@ -366,7 +361,7 @@ namespace KippixHelper
             }
         }
         /// <summary>What LB / RB do: the step size (or grid) for parts of the screen, the size for widgets.</summary>
-        public string MasterStepLabel { get { return widgetMoving != null ? Loc("LOC_KX_MeSize", "Size") : Loc("LOC_KX_MeStep", "Step"); } }
+        public string MasterStepLabel { get { return widgetMoving != null ? Loc("LOC_KX_MeSize", "Size") : Loc("LOC_KX_MeStep", "Step size"); } }
         public string MasterMoveText
         {
             get

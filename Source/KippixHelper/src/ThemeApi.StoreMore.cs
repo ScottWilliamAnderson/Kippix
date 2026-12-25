@@ -58,12 +58,6 @@ namespace KippixHelper
             StoreDlcCommand = new RelayCommand(_ => OpenDlcList());
             StoreDescriptionCommand = new RelayCommand(_ => OpenDescriptionReader());
         }
-
-        // =====================================================================
-        // Wishlist page (the button at the bottom of the Store's first page)
-        // =====================================================================
-
-        public bool HasStoreWishButton { get { return HasItadKey; } }
         public string StoreWishButtonText
         {
             get
@@ -148,8 +142,8 @@ namespace KippixHelper
 
         private void NotifyStoreMore()
         {
-            foreach (string n in new[] { "HasStoreDlc", "StoreDlcText", "HasStoreEditions", "StoreEditionsText", "HasStoreWishButton", "StoreWishButtonText",
-                                         "HasStoreSimilar", "StoreAlertText", "StoreShowWishHint" }) Notify(n);
+            foreach (string n in new[] { "HasStoreDlc", "StoreDlcText", "HasStoreEditions", "StoreEditionsText", "StoreWishButtonText",
+                                         "HasStoreSimilar", "StoreAlertText" }) Notify(n);
         }
 
         private void OpenDlcList()
@@ -250,7 +244,7 @@ namespace KippixHelper
             StoreBadges.Clear();
             if (StoreGameOwned) StoreBadges.Add(new StoreBadge { Text = OwnedBadgeText(game), IsGood = true, IsOwned = true });
             foreach (var x in p.Badges.Where(b => !b.IsOwned)) StoreBadges.Add(x);
-            foreach (string n in new[] { "HasStoreBadges", "HasStoreRequirements", "StoreHighestText", "HasStoreHighest" }) Notify(n);
+            foreach (string n in new[] { "HasStoreBadges", "HasStoreRequirements", "StoreHighestText" }) Notify(n);
             UpdateWishState();
             ResetReviewRotation();
             NotifyStore();

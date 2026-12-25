@@ -58,7 +58,7 @@ namespace KippixHelper
         private void StartUpload(string kind, string folder, string id)
         {
             if (uploadBusy) return;
-            string token = GitHubToken, login = settings.GitHubLogin, repo = CommunityRepo;
+            string token = GitHubToken, login = settings.GitHubLogin;
             string branch = string.IsNullOrWhiteSpace(settings.CommunityBranch) ? "main" : settings.CommunityBranch.Trim();
             uploadBusy = true;
             SetUploadStatus(Loc("LOC_KX_UploadSending", "Sending it to the gallery…"));
@@ -69,7 +69,7 @@ namespace KippixHelper
                 bool signedOut = false;
                 try
                 {
-                    sent = GitHubApi.Upload(token, login, repo, branch, kind, folder, id, null, step => OnUi(() =>
+                    sent = GitHubApi.Upload(token, login, CommunityRepoChecked(), branch, kind, folder, id, null, step => OnUi(() =>
                     {
                         string s = step == "fork" ? Loc("LOC_KX_UploadStepFork", "Sending it to the gallery… (making your copy of the gallery, first time only)")
                                  : step == "files" ? Loc("LOC_KX_UploadStepFiles", "Sending it to the gallery… (the files)")
@@ -85,6 +85,7 @@ namespace KippixHelper
                     uploadBusy = false;
                     if (sent != null)
                     {
+                        if (!string.IsNullOrEmpty(sent.Login)) settings.GitHubLogin = sent.Login;
                         if (settings.CommunitySent == null) settings.CommunitySent = new List<CommunitySentItem>();
                         string name = id;
                         try
@@ -166,9 +167,10 @@ namespace KippixHelper
             var waiting = (settings.CommunitySent ?? new List<CommunitySentItem>()).Where(s => s.State == "open" && s.Number > 0).Take(10).ToList();
             if (waiting.Count == 0 || (DateTime.Now - uploadStatesAt).TotalSeconds < 60) return;
             uploadStatesAt = DateTime.Now;
-            string token = GitHubToken, repo = CommunityRepo;
+            string token = GitHubToken;
             KippixShared.SafeWork.Queue(_ =>
             {
+                string repo = CommunityRepoChecked();
                 var changed = new Dictionary<int, string>();
                 foreach (var s in waiting)
                 {

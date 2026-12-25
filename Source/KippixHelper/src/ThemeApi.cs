@@ -1102,7 +1102,6 @@ namespace KippixHelper
             movingList = list;
             movingListName = listName;
             item.IsMoving = true;
-            Notify("IsMovingShortcut");
         }
 
         private void StopMoving()
@@ -1113,10 +1112,7 @@ namespace KippixHelper
             movingList = null;
             movingListName = null;
             SaveSettings();
-            Notify("IsMovingShortcut");
         }
-
-        public bool IsMovingShortcut { get { return movingItem != null; } }
 
         private void MoveShortcut(int delta)
         {
@@ -1184,8 +1180,8 @@ namespace KippixHelper
                 case "playtime": return Loc("LOC_KX_InfoPlaytime", "Time played");
                 case "lastplayed": return Loc("LOC_KX_InfoLastPlayed", "Last played");
                 case "achievements": return Loc("LOC_KX_Achievements", "Achievements");
-                case "platform": return Loc("LOC_KX_InfoPlatform", "System / platform");
-                case "source": return Loc("LOC_KX_InfoSource", "Library (Steam, Epic...)");
+                case "platform": return Loc("LOC_KX_InfoPlatform", "Platform (PC, Switch…)");
+                case "source": return Loc("LOC_KX_InfoSource", "Library (Steam, Epic…)");
                 case "completion": return Loc("LOC_KX_InfoCompletion", "Completion status");
                 case "releaseyear": return Loc("LOC_KX_InfoReleaseYear", "Release year");
                 case "players": return Loc("LOC_KX_InfoPlayersHome", "Players online now (Steam)");
@@ -1233,7 +1229,7 @@ namespace KippixHelper
 
         private void NotifyInfoColumns()
         {
-            foreach (string n in new[] { "InfoColPlaytime", "InfoColLastPlayed", "InfoColAchievements", "InfoColPlatform", "InfoColSource", "InfoColCompletion", "InfoColReleaseYear", "InfoColPlayers", "InfoColFriends" })
+            foreach (string n in new[] { "InfoColPlaytime", "InfoColLastPlayed", "InfoColAchievements", "InfoColPlatform", "InfoColSource", "InfoColCompletion", "InfoColReleaseYear" })
                 Notify(n);
         }
 
@@ -1871,6 +1867,7 @@ namespace KippixHelper
         public bool IsOptionsGamePage { get { return optionsPage == "gamepage"; } }
         public bool IsOptionsGameMedia { get { return optionsPage == "gamemedia"; } }
         public bool IsOptionsAudio { get { return optionsPage == "audio"; } }
+        public bool IsOptionsController { get { return optionsPage == "controller"; } }
         public bool IsOptionsGeneral { get { return optionsPage == "general"; } }
         public bool IsOptionsPreview { get { return optionsPage == "preview"; } }
         public bool IsOptionsGameLayout { get { return optionsPage == "gamelayout"; } }
@@ -1912,6 +1909,7 @@ namespace KippixHelper
                 case "gamepage": return Loc("LOC_KX_CatGamePage", "Game page");
                 case "gamemedia": return Loc("LOC_KX_CatGameMedia", "Game media");
                 case "audio": return Loc("LOC_KX_CatAudio", "Audio");
+                case "controller": return Loc("LOC_KX_CatController", "Controller");
                 case "general": return Loc("LOC_KX_CatGeneral", "General settings");
                 case "notify": return Loc("LOC_KX_CatNotify", "Notifications");
                 case "picker": return PickerTitle ?? "";
@@ -1928,8 +1926,8 @@ namespace KippixHelper
                 case "access": return Loc("LOC_KX_CatAccess", "Accessibility");
                 case "language": return Loc("LOC_KX_Language", "Language");
                 case "settingssearch": return Loc("LOC_KX_SearchSettings", "Search settings");
-                case "seasonal": return Loc("LOC_KX_SeasonalOn", "Seasonal touches");
-                case "weatherfx": return Loc("LOC_KX_WeatherFxOn", "Weather touches");
+                case "seasonal": return Loc("LOC_KX_SeasonalOn", "Seasonal effects");
+                case "weatherfx": return Loc("LOC_KX_WeatherFxOn", "Weather effects");
                 case "slotpins": return Loc("LOC_KX_SlotPinsTitle", "Games kept in place");
                 case "slotpin": { Guid sid; Playnite.SDK.Models.Game sg = null; if (slotPinEditing != null && Guid.TryParse(slotPinEditing, out sid)) try { sg = api.Database.Games.Get(sid); } catch (Exception) { } return sg != null ? sg.Name : Loc("LOC_KX_SlotPinsTitle", "Games kept in place"); }
                 case "addons": return Loc("LOC_KX_OtherAddons", "Other add-ons");
@@ -1955,7 +1953,7 @@ namespace KippixHelper
                 case "background": return Loc("LOC_KX_BgTitle", "Background");
                 case "placehome":
                 case "placegame": return Loc("LOC_KX_PlaceTitle", "Put things back");
-                case "presets": return Loc("LOC_KX_PresetsTitle", "Presets");
+                case "presets": return Loc("LOC_KX_PresetsPageTitle", "Presets");
                 case "bringpart": return Loc("LOC_KX_BringTitle", "Bring a part into view");
                 case "gamesections": return Loc("LOC_KX_GameSectionsTitle", "Top and lower page");
                 case "detpart": return DetPartTitle;
@@ -2027,7 +2025,7 @@ namespace KippixHelper
                 case "folderpicks": return "folder";
                 case "boardpage": return "boardpages";
                 case "boardadd": return boardChangeKind != null ? "boardcard" : "board";
-                case "look": return "general";   // (0.86: its own section in General settings)
+                case "look": return "";   // (1.2.0: on the front page, it was inside General settings)
                 case "lookpacks":
                 case "studio": return "look";
                 case "lookpack": return "lookpacks";
@@ -2130,7 +2128,6 @@ namespace KippixHelper
             Notify("IsOptionsLayoutPick");
             Notify("IsOptionsPicker");
             Notify("IsOptionsGalleryFolders");
-            Notify("IsOptionsHomeRows");
             Notify("IsOptionsExtraRows");
             Notify("IsOptionsBadges");
             Notify("IsOptionsLook");
@@ -2153,6 +2150,7 @@ namespace KippixHelper
             Notify("IsOptionsGamePage");
             Notify("IsOptionsGameMedia");
             Notify("IsOptionsAudio");
+            Notify("IsOptionsController");
             Notify("IsOptionsGeneral");
             Notify("IsOptionsNotify");
             Notify("ShowPanelDim");
@@ -2219,11 +2217,6 @@ namespace KippixHelper
             return pos == 1 ? TextAlignment.Center : pos == 2 ? TextAlignment.Right : TextAlignment.Left;
         }
 
-        private string PositionText(int pos)
-        {
-            return pos == 1 ? Loc("LOC_KX_Center", "Centre") : pos == 2 ? Loc("LOC_KX_Right", "Right") : Loc("LOC_KX_Left", "Left");
-        }
-
         // with Master edit on for the home screen, the position settings are ignored (elements start from the default spot)
         private int HomePos(int pos) { return pos; }
         public HorizontalAlignment HintsAlignment { get { return Align(ListModePos(HomePos(settings.HintsPosition))); } }
@@ -2232,9 +2225,6 @@ namespace KippixHelper
         public HorizontalAlignment InfoAlignment { get { return Align(ListModePos(HomePos(settings.InfoPosition))); } }
         /// <summary>The list down one side: logo and info line up on the far side from the list (right when the list is on the left).</summary>
         private int ListModePos(int pos) { return LayoutNow == 2 ? (settings.ListSide == 0 ? 2 : 0) : pos; }
-        public string HintsPositionText { get { return PositionText(settings.HintsPosition); } }
-        public string LogoPositionText { get { return PositionText(settings.LogoPosition); } }
-        public string InfoPositionText { get { return PositionText(settings.InfoPosition); } }
 
         // Darker shade on whichever side the game's details sit
         private bool AnyOn(int pos)
@@ -2254,12 +2244,11 @@ namespace KippixHelper
             foreach (string n in new[] { "ShowButtonHints", "ShowLogo", "ShowGameInfo", "ShowNotificationIcon", "ShowBatteryPercent",
                                          "InfoPlaytime", "InfoLastPlayed", "InfoAchievements", "InfoPlatform", "InfoSource", "InfoCompletion", "InfoReleaseYear",
                                          "HintsAlignment", "LogoAlignment", "LogoTextAlignment", "InfoAlignment", "LogoAreaWidth", "LogoInnerAlignment", "LogoInnerTextAlignment",
-                                         "LogoAnchorText", "LogoAnchorSub", "HintsPositionText", "LogoPositionText", "InfoPositionText",
+                                         "LogoAnchorText", "LogoAnchorSub",
                                          "ShadeLeft", "ShadeCenter", "ShadeRight", "ClockModeText",
-                                         "HintsSizeText", "LogoSizeText", "InfoSizeText",
                                          "ShowFilterLabel", "FilterAbove", "FilterAlignment",
                                          "FilterAboveMargin",
-                                         "CardsMargin", "CardOffsetText", "CardKnobMargin", "CardFillWidth" })
+                                         "CardsMargin" })
                 Notify(n);
         }
 

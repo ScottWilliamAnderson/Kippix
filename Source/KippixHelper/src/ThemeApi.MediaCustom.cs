@@ -64,12 +64,6 @@ namespace KippixHelper
             return l != null && !string.IsNullOrEmpty(l.Name) ? l.Name : null;
         }
 
-        private bool MediaWebChanged(string key)
-        {
-            var l = IsCustomMediaKey(key) ? null : MediaLook(key, false);
-            return l != null && !string.IsNullOrEmpty(l.Web);
-        }
-
         private static readonly Color[] MediaTileColours =
         {
             Color.FromRgb(0x2D, 0x23, 0x42), Color.FromRgb(0x1F, 0x2A, 0x45), Color.FromRgb(0x1C, 0x35, 0x40), Color.FromRgb(0x3A, 0x2A, 0x1E),

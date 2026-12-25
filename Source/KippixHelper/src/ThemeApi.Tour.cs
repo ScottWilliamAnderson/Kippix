@@ -94,7 +94,7 @@ namespace KippixHelper
             {
                 case "home":
                     title = Loc("LOC_KX_FtHome", "Your home screen");
-                    text = Loc("LOC_KX_FtHomeText", "Hold A on a game to move or resize anything (Free edit). Y searches; ⋯ at the top has every setting.");
+                    text = Loc("LOC_KX_FtHomeText", "Hold A on a game to move or resize anything. Y searches, and ⋯ at the top has every setting.");
                     break;
                 case "gamepage":
                     title = Loc("LOC_KX_FtGame", "The game page");

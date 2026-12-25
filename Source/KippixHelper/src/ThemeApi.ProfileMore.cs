@@ -20,13 +20,13 @@ namespace KippixHelper
     {
         private void AddProfileExtraRows()
         {
-            ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_MorePages", "More pages"), Sub = Loc("LOC_KX_MorePagesSub3", "Pick for me, split screen, storage, game news, quick settings…"), Icon = "star", Key = "pages", Command = new RelayCommand(_ => SetProfilePage("pages")) });
+            ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_MorePages", "More pages"), Sub = Loc("LOC_KX_MorePagesSub3", "Pick for me, storage, game news and more"), Icon = "star", Key = "pages", Command = new RelayCommand(_ => SetProfilePage("pages")) });
             ProfileRows.Add(CommunityProfileRow());   // Community: layouts, look packs, widgets (Settings › Community, ThemeApi.CommunityHub.cs)
-            ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_ProfileSettings", "Your name and picture"), Sub = Loc("LOC_KX_ProfileSettingsSub", "Rename yourself, pick a picture, what the button shows"), Icon = "profile", Key = "me", Command = new RelayCommand(_ => SetProfilePage("me")) });
-            ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_Power", "Power"), Sub = Loc("LOC_KX_PowerSub", "Desktop mode, exit Playnite, sleep, restart, shut down"), Icon = "power", Key = "power", Command = new RelayCommand(_ => SetProfilePage("power")) });
+            ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_ProfileSettings", "Your name and picture"), Sub = Loc("LOC_KX_ProfileSettingsSub", "Your name, picture and what the button shows"), Icon = "profile", Key = "me", Command = new RelayCommand(_ => SetProfilePage("me")) });
+            ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_Power", "Power"), Sub = Loc("LOC_KX_PowerSub", "Desktop mode, exit, sleep, restart or shut down"), Icon = "power", Key = "power", Command = new RelayCommand(_ => SetProfilePage("power")) });
             // at the bottom, under Power (as its switch on Your name and picture says)
             if (settings.SettingsInProfileMenu)
-                ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_Options", "Settings & Customisation"), Sub = Loc("LOC_KX_OptionsMenuSub", "Every setting, the same as the ⋯ on the home screen"), Icon = "gear", Key = "settings", Command = new RelayCommand(_ => OpenSettingsFromProfile()) });
+                ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_Options", "Settings & Customisation"), Sub = Loc("LOC_KX_OptionsMenuSub", "Every setting in one place"), Icon = "gear", Key = "settings", Command = new RelayCommand(_ => OpenSettingsFromProfile()) });
         }
 
         /// <summary>The menu's Settings &amp; Customisation: the same menu as the ⋯, on the right.</summary>
@@ -43,7 +43,6 @@ namespace KippixHelper
 
         public bool ProfileShowName { get { return settings.ProfileShow != 2; } }
         public bool ProfileShowPicture { get { return settings.ProfileShow != 1; } }
-        public bool TopOptionsShown { get { return !settings.HideTopOptions; } }
 
         private string ProfileShowText
         {
@@ -61,7 +60,7 @@ namespace KippixHelper
             int avatars = AvatarFiles().Count;
             if (avatars > 0) ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_PicAvatar", "Choose an avatar"), Sub = string.Format(Loc("LOC_KX_PicAvatarSub", "{0} ready-made pictures"), avatars), Icon = "profile", Key = "picavatar", Command = new RelayCommand(_ => PickProfileAvatar()) });
             ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_PicFromFile", "Choose a picture file"), Sub = Loc("LOC_KX_PicFromFileSub2", "PNG, JPG, WebP or AVIF from your PC"), Icon = "file", Key = "picfile", Command = new RelayCommand(_ => PickProfilePictureFile()) });
-            ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_PicFromGallery", "Choose one of your screenshots"), Sub = Loc("LOC_KX_PicFromGallerySub", "Opens the Gallery: choose the one you want"), Icon = "gallery", Key = "picgallery", Command = new RelayCommand(_ => PickProfilePictureFromGallery()) });
+            ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_PicFromGallery", "Choose one of your screenshots"), Sub = Loc("LOC_KX_PicFromGallerySub", "Choose one from the Gallery"), Icon = "gallery", Key = "picgallery", Command = new RelayCommand(_ => PickProfilePictureFromGallery()) });
             if (ownPic) ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_ResetPicture", "Reset picture"), Sub = string.Format(Loc("LOC_KX_ResetPictureSub", "Just the first letter of your name: {0}"), ProfileInitial), Icon = "refresh", Key = "resetpic", Command = new RelayCommand(_ => { PlaySound("select"); SetProfilePicture(null); RebuildMe("picfile"); }) });
             ProfileRows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecProfileButton", "THE PROFILE BUTTON") });
             ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_ProfileShows", "Shows"), Sub = ProfileShowText, Icon = "layout", Key = "show", Command = new RelayCommand(_ => { settings.ProfileShow = (settings.ProfileShow + 1) % 3; SaveSettings(); PlaySound("move"); NotifyProfile(); RebuildMe("show"); }) });
@@ -79,7 +78,7 @@ namespace KippixHelper
             });
             ProfileRows.Add(new PickRow
             {
-                Text = Loc("LOC_KX_HideDots", "Hide the ⋯ on the home screen"), Sub = Loc("LOC_KX_HideDotsSub", "Settings & Customisation is then here, in this menu"),
+                Text = Loc("LOC_KX_HideDots", "Hide the ⋯ on the home screen"), Sub = Loc("LOC_KX_HideDotsSub", "Settings & Customisation moves into this menu"),
                 IsSelected = settings.HideTopOptions, IsSwitch = true, Icon = "hide", Key = "hidedots",
                 Command = new RelayCommand(_ =>
                 {
@@ -108,7 +107,7 @@ namespace KippixHelper
                 cp.Name = !string.IsNullOrWhiteSpace(settings.ProfileNameOverride) ? settings.ProfileNameOverride.Trim() : ProfileName;
                 cp.PicturePath = settings.ProfilePicturePath;
             }
-            foreach (string n in new[] { "ProfileName", "ProfileInitial", "ProfileShowName", "ProfileShowPicture", "TopOptionsShown", "ProfileMenuTitle", "ProfilePicture", "HasProfilePicture" }) Notify(n);
+            foreach (string n in new[] { "ProfileName", "ProfileInitial", "ProfileShowName", "ProfileShowPicture", "ProfileMenuTitle", "ProfilePicture", "HasProfilePicture" }) Notify(n);
             // the ⋯ is a top bar item: its tick follows the profile menu's switches
             var dots = Shortcuts != null ? Shortcuts.FirstOrDefault(x => x.IsOptions) : null;
             if (dots != null && dots.IsPinned == settings.HideTopOptions) { dots.SetPinnedSilently(!settings.HideTopOptions); UpdateShortcutStatus(); }
@@ -266,14 +265,12 @@ namespace KippixHelper
         // the Gallery opened to pick your picture: A on a photo takes it
         private bool galleryPickProfile;
         private int galleryShowBeforePick;   // your own Show choice, put back once the picture's picked
-        public bool IsGalleryPickingProfile { get { return galleryPickProfile; } }
 
         private void PickProfilePictureFromGallery()
         {
             ClosePanels();
             if (!galleryPickProfile) galleryShowBeforePick = settings.GalleryShow;
             galleryPickProfile = true;
-            Notify("IsGalleryPickingProfile");
             galleryView = "all";
             settings.GalleryShow = 1;   // photos only while picking
             OpenGallery();
@@ -285,7 +282,6 @@ namespace KippixHelper
             if (!galleryPickProfile || item == null || item.File == null) return false;
             if (item.File.IsVideo) { PlaySound("back"); return true; }
             galleryPickProfile = false;
-            Notify("IsGalleryPickingProfile");
             settings.GalleryShow = galleryShowBeforePick;
             SetProfilePicture(item.File.Path);
             ClosePanels();
@@ -298,7 +294,6 @@ namespace KippixHelper
             if (!galleryPickProfile) return;
             galleryPickProfile = false;
             settings.GalleryShow = galleryShowBeforePick;
-            Notify("IsGalleryPickingProfile");
         }
 
         // =====================================================================

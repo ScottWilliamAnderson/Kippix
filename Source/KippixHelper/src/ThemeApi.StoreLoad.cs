@@ -292,7 +292,7 @@ namespace KippixHelper
                         string steamApp = L.SteamId.Value;
                         foreach (var d in prices.Item1.OrderBy(x => x.Price)) page.Prices.Add(ItadPriceRow(d, item.Name, steamApp));
                         page.Lowest = lowest;
-                        page.Source = Loc("LOC_KX_StoreFromItad", "Prices from IsThereAnyDeal");
+                        page.Source = Loc("LOC_KX_StoreFromItad", "Official stores, prices from IsThereAnyDeal");
                     }
                 }
                 if (page.Prices.Count == 0)
@@ -313,7 +313,7 @@ namespace KippixHelper
                         }
                     }
                     catch (Exception) { }
-                    page.Source = Loc("LOC_KX_StoreFromStores", "Prices from the stores · Epic and lowest ever from CheapShark (US$)");
+                    page.Source = Loc("LOC_KX_StoreFromStores", "Prices from the stores · Epic and lowest ever from CheapShark (US$) · add an IsThereAnyDeal key in desktop settings for every store");
                 }
             }
             catch (Exception ex) { logger.Warn("Kippix: store prices failed: " + ex.Message); }

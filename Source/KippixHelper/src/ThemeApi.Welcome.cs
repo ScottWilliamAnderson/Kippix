@@ -46,7 +46,7 @@ namespace KippixHelper
     /// </summary>
     public partial class ThemeApi
     {
-        private const string GuideUrl = "https://github.com/Kipping0/Kippix/blob/main/docs/GUIDE.md";
+        private static string GuideUrl { get { return KippixHome.Url + "/blob/main/docs/GUIDE.md"; } }
 
         private static readonly string[] WelcomeSteps = { "hello", "look", "style", "colour", "gamepage", "stores", "profiles", "done" };   // (1.1.0: Colour, the theme colour)   // (0.87: no controller check; 0.89: + card glow & background, game page)
         private int welcomeStep;
@@ -55,9 +55,6 @@ namespace KippixHelper
         public string WelcomeTitle { get; private set; }
         public string WelcomeText { get; private set; }
         public string WelcomeStepText { get; private set; }
-        private ImageSource welcomeImage;
-        public ImageSource WelcomeImage { get { return welcomeImage; } }
-        public bool HasWelcomeImage { get { return welcomeImage != null; } }
         private ObservableCollection<PickRow> welcomeRows;
         public ObservableCollection<PickRow> WelcomeRows { get { return welcomeRows ?? (welcomeRows = new ObservableCollection<PickRow>()); } }
 
@@ -77,7 +74,6 @@ namespace KippixHelper
         public bool IsTourHello { get { return openPanel == "welcome" && WelcomeSteps[welcomeStep] == "hello"; } }
         public bool IsTourStep { get { return !IsTourHello; } }
         public string WelcomeKicker { get; private set; }
-        public string WelcomeHelloFoot { get { return Loc("LOC_KX_TourHelloFoot", "A few quick steps  ·  everything can be changed later in Settings & Customisation"); } }
         public List<TourTip> TourTips { get; private set; }
         public bool HasTourTips { get { return TourTips != null && TourTips.Count > 0 && !IsTourHello; } }   // (0.99.8: the Good to know box is back)
 
@@ -107,14 +103,6 @@ namespace KippixHelper
             ui.BeginInvoke(new Action(TourBgPut), DispatcherPriority.Loaded);
             int mm = m;
             ui.BeginInvoke(new Action(() => { if (tourBgMode == mm) TourBgMediaFor(mm); }), DispatcherPriority.Loaded);   // (0.99.17) trailer / slideshow
-        }
-
-        private void TourBgHide()
-        {
-            TourBgMediaStop();
-            if (tourBgMode < 0) return;
-            tourBgMode = -1;
-            Notify("IsTourBgShown");
         }
 
         private void TourBgPut()
@@ -341,7 +329,6 @@ namespace KippixHelper
         private ImageSource welcomeLogo, welcomeMark;
         private bool welcomeLogoTried;
         public ImageSource WelcomeLogo { get { LoadWelcomeLogos(); return welcomeLogo; } }
-        public ImageSource WelcomeMark { get { LoadWelcomeLogos(); return welcomeMark; } }
         public bool HasWelcomeLogo { get { LoadWelcomeLogos(); return welcomeLogo != null; } }
         public bool NoWelcomeLogo { get { return !HasWelcomeLogo; } }
 
@@ -624,9 +611,9 @@ namespace KippixHelper
 
         private void NotifyTour()
         {
-            foreach (string n in new[] { "WelcomeTitle", "WelcomeText", "WelcomeStepText", "WelcomeImage", "HasWelcomeImage", "TourDots", "HasTourBack", "HasTourSkip",
+            foreach (string n in new[] { "WelcomeTitle", "WelcomeText", "WelcomeStepText", "TourDots", "HasTourBack", "HasTourSkip",
                                          "TourNextText", "IsTourSeeThrough", "IsTourSolid", "IsTourController", "TourPadText", "TourHint",
-                                         "IsTourHello", "IsTourStep", "IsTourProfileOpen", "TourBoxKicker", "TourLookImage", "HasTourLookImage", "WelcomeKicker", "TourTips", "HasTourTips", "TourTipsHeader", "WelcomeLogo", "WelcomeMark", "HasWelcomeLogo", "NoWelcomeLogo", "WelcomeHelloFoot",
+                                         "IsTourHello", "IsTourStep", "IsTourProfileOpen", "TourBoxKicker", "TourLookImage", "HasTourLookImage", "WelcomeKicker", "TourTips", "HasTourTips", "TourTipsHeader", "WelcomeLogo", "HasWelcomeLogo", "NoWelcomeLogo",
                                          "IsTourTiles", "IsTourList", "IsTourCardShown", "TourCardName", "IsTourBgShown", "TourBgBadge", "HasTourBgBadge",
                                          "HasTourCol2", "HasTourCol3", "TourCol2Head", "IsTourZoom", "HasTourWarn", "TourWarn", "IsTourSplit", "IsNotTourSplit" }) Notify(n);
         }
@@ -637,7 +624,6 @@ namespace KippixHelper
             rows.Clear();
             string step = WelcomeSteps[welcomeStep];
             if (step != tourLoggedStep) { tourLoggedStep = step; logger.Info("Kippix: getting started: step " + (welcomeStep + 1) + " (" + step + "), " + TourLayoutNow()); }
-            welcomeImage = null;
             if (step != "controller") StopTourPad();
             WelcomeStepText = string.Format(Loc("LOC_KX_TourStep", "Step {0} of {1}"), welcomeStep + 1, WelcomeSteps.Length);
             TourDots = WelcomeSteps.Select((s, i) => new TourDot { IsCurrent = i == welcomeStep, IsDone = i < welcomeStep, Number = (i + 1).ToString(), Name = TourStepName(s) }).ToList();
@@ -774,7 +760,7 @@ namespace KippixHelper
             WelcomeTitle = Loc("LOC_KX_TourStyle", "Glow and background");
             WelcomeText = Loc("LOC_KX_TourStyleText2", "How the highlighted game stands out, and what's behind it.");
             Tips(Loc("LOC_KX_TourGoodToKnow", "GOOD TO KNOW"),
-                 "KX_IconPalette", Loc("LOC_KX_TourTipStyle1", "Much more in Theme Studio"), Loc("LOC_KX_TourTipStyle1Text", "Settings › General settings › Look and feel: look packs, glow size and colour, corners, fonts."),
+                 "KX_IconPalette", Loc("LOC_KX_TourTipStyle1", "Much more in Theme Studio"), Loc("LOC_KX_TourTipStyle1Text", "Settings › Look and feel: look packs, glow size and colour, corners, fonts."),
                  "KX_IconGallery", Loc("LOC_KX_TourTipStyle2", "Your own picture"), Loc("LOC_KX_TourTipStyle2Text", "Home settings › Background can use a picture of yours, move it, and fade it."));
             tourLookShown = null;
             ShowTourLook(TourPicNow());
@@ -797,7 +783,7 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "accent", Icon = "palette", IsSwitch = true, IsSelected = settings.AccentFromGame, Text = Loc("LOC_KX_TourAccent", "Colours from the game's art"),
-                Sub = Loc("LOC_KX_TourAccentSub", "The highlight takes a colour from the selected game"),
+                Sub = Loc("LOC_KX_TourAccentSub", "The highlight colour comes from the selected game"),
                 Command = new RelayCommand(_ => { AccentFromGame = !AccentFromGame; PlaySound("move"); TourRowsAgain("accent"); TourCardShow(Math.Max(0, Math.Min(3, LookNow.GlowStyle))); })
             });
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_TourSecBg", "BACKGROUND") });
@@ -946,7 +932,7 @@ namespace KippixHelper
                 rows.Add(new PickRow { Key = "noart", Icon = "info", IsInfo = true, Text = Loc("LOC_KX_TourNoArt", "Most of your games have no pictures yet"),
                                        Sub = Loc("LOC_KX_TourNoArtSub", "In desktop mode: Playnite's menu › Library › Download metadata. Covers, backgrounds and genres come from it (Kippix's layouts and More like this need them).") });
             if (tourStores != null && tourStores.Count == 0)
-                rows.Add(new PickRow { Key = "nostores", Icon = "info", IsInfo = true, Text = Loc("LOC_KX_TourNoStores", "No store add-ons yet"), Sub = Loc("LOC_KX_TourNoStoresSub", "Add them in desktop mode: Add-ons › Libraries (Steam, Epic, GOG, Xbox…)") });
+                rows.Add(new PickRow { Key = "nostores", Icon = "info", IsInfo = true, Text = Loc("LOC_KX_TourNoStores", "No store add-ons yet"), Sub = Loc("LOC_KX_TourNoStoresSub", "Add them in desktop mode under Add-ons › Libraries") });
             foreach (var s in tourStores ?? new List<TourStore>())
             {
                 string state = !s.Checked ? Loc("LOC_KX_TourChecking", "checking…")
@@ -964,11 +950,11 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "signin", Icon = "store", Text = Loc("LOC_KX_SteamSignInRow", "Sign in to the Steam store"),
-                Sub = Loc("LOC_KX_TourSteamStoreSub", "For the Store's wishlist (separate from the Steam library add-on)") + "   ·   " + SteamSignInStatus,
+                Sub = Loc("LOC_KX_TourSteamStoreSub", "For the Store's wishlist") + "   ·   " + SteamSignInStatus,
                 // (0.87) the browser opens over Getting started (and closes back onto it); already signed in: the line says so
                 Command = new RelayCommand(_ => { try { SteamSignInCommand.Execute(null); } catch (Exception) { } })
             });
-            rows.Add(new PickRow { Key = "desktop", Icon = "desktop", Text = Loc("LOC_KX_TourDesktop", "Set up stores in desktop mode"), Sub = Loc("LOC_KX_TourDesktopSub", "Switches to desktop mode; the tour comes back next time fullscreen starts"),
+            rows.Add(new PickRow { Key = "desktop", Icon = "desktop", Text = Loc("LOC_KX_TourDesktop", "Set up stores in desktop mode"), Sub = Loc("LOC_KX_TourDesktopSub", "Switches to desktop mode; the tour returns next time"),
                                    Command = new RelayCommand(_ => { ClosePanels(); RunMainCommand("SwitchToDesktopCommand"); }) });
         }
 
@@ -1349,106 +1335,6 @@ namespace KippixHelper
             return null;
         }
 
-        // (ShowCursor: declared in ThemeApi.Browser.cs)
-
-        /// <summary>
-        /// A library add-on's own settings (Playnite can't open them in fullscreen), in a plain window over Kippix: a mouse,
-        /// touch or keyboard is easiest there; with the controller LB / RB move between its controls, A presses, B closes.
-        /// </summary>
-        private void OpenLibrarySettings(TourStore st)
-        {
-            var lib = st.Plugin;
-            ISettings s = null;
-            UserControl view = null;
-            try { s = lib.GetSettings(false); view = lib.GetSettingsView(false); } catch (Exception ex) { logger.Warn("Kippix: tour: " + st.Name + " settings: " + ex.Message); }
-            if (s == null || view == null)
-            {
-                PlaySound("back");
-                ShowNotice(Loc("LOC_KX_TourStoresNotice", "STORES"), st.Name, Loc("LOC_KX_TourNoSettings", "This add-on's settings can only be opened in desktop mode."), "", null);
-                return;
-            }
-            PlaySound("select");
-            int shown = 0;
-            bool cursorUp = false;
-            try
-            {
-                s.BeginEdit();
-                view.DataContext = s;
-                var owner = Application.Current.MainWindow;
-                var win = new Window
-                {
-                    Title = st.Name, Owner = owner, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
-                    Width = Math.Min(1000, owner.ActualWidth * 0.8), Height = Math.Min(760, owner.ActualHeight * 0.85), ResizeMode = ResizeMode.NoResize, WindowStyle = WindowStyle.ToolWindow
-                };
-                var dock = new DockPanel { Margin = new Thickness(16) };
-                var hint = new TextBlock { Text = Loc("LOC_KX_TourSettingsHint", "Sign in here, then Save. With the controller: LB / RB move, A presses, B closes."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12), Opacity = 0.75 };
-                DockPanel.SetDock(hint, Dock.Top);
-                dock.Children.Add(hint);
-                var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-                var save = new Button { Content = Loc("LOC_KX_TourSave", "Save"), MinWidth = 110, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
-                var cancel = new Button { Content = Loc("LOC_KX_Cancel", "Cancel"), MinWidth = 110, Padding = new Thickness(12, 5, 12, 5), IsCancel = true };
-                bool saved = false;
-                save.Click += (a, b) =>
-                {
-                    List<string> errors;
-                    if (!s.VerifySettings(out errors) && errors != null && errors.Count > 0) { MessageBox.Show(win, string.Join("\n", errors), st.Name); return; }
-                    s.EndEdit();
-                    saved = true;
-                    win.Close();
-                };
-                cancel.Click += (a, b) => win.Close();
-                buttons.Children.Add(save);
-                buttons.Children.Add(cancel);
-                DockPanel.SetDock(buttons, Dock.Bottom);
-                dock.Children.Add(buttons);
-                dock.Children.Add(new ScrollViewer { Content = view, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-                win.Content = dock;
-                // the controller in this window: LB / RB move, A presses, B closes (its D-pad goes to Playnite's own window)
-                win.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((o, e) =>
-                {
-                    var b = PadButton(e);
-                    if (b == ControllerInput.None || IsPadRelease(e)) return;
-                    var f = Keyboard.FocusedElement as UIElement;
-                    if (b == ControllerInput.RightShoulder || b == ControllerInput.LeftShoulder)
-                    {
-                        if (f != null) f.MoveFocus(new TraversalRequest(b == ControllerInput.RightShoulder ? FocusNavigationDirection.Next : FocusNavigationDirection.Previous));
-                        else win.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-                        e.Handled = true;
-                    }
-                    else if (b == ControllerInput.A)
-                    {
-                        var bb = f as System.Windows.Controls.Primitives.ButtonBase;
-                        if (bb != null) { try { typeof(System.Windows.Controls.Primitives.ButtonBase).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(bb, null); } catch (Exception) { } }
-                        e.Handled = true;
-                    }
-                    else if (b == ControllerInput.B) { win.Close(); e.Handled = true; }
-                }), true);
-                win.Loaded += (a, b) => win.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-                // Playnite's "hide the mouse cursor" also hides it here: shown while this is open
-                while (ShowCursor(true) < 0 && shown < 20) shown++;
-                cursorUp = true;
-                win.ShowDialog();
-                if (!saved) { try { s.CancelEdit(); } catch (Exception) { } }
-            }
-            catch (Exception ex) { logger.Warn("Kippix: tour: " + st.Name + " settings window: " + ex.Message); }
-            finally
-            {
-                if (cursorUp) for (int i = 0; i <= shown; i++) ShowCursor(false);   // (every ShowCursor(true) above, taken back)
-            }
-            // signed in now? look again
-            st.Checked = false;
-            st.SignedIn = null;
-            if (openPanel == "welcome" && WelcomeSteps[welcomeStep] == "stores") TourStoreRowAgain(st);
-            var one = st;
-            KippixShared.SafeWork.Queue(_ =>
-            {
-                bool? r = null;
-                try { var task = Task.Factory.StartNew(() => LibrarySignedIn(one.Plugin)); if (task.Wait(8000)) r = task.Result; } catch (Exception) { }
-                OnUi(() => { one.SignedIn = r; one.Checked = true; if (openPanel == "welcome" && WelcomeSteps[welcomeStep] == "stores") TourStoreRowAgain(one); });
-            });
-            ui.BeginInvoke(new Action(() => { var row = WelcomeRows.FirstOrDefault(r => r.Key == "lib:" + one.Plugin.Id); if (row != null) TourFocusRow(row); }), DispatcherPriority.ContextIdle);
-        }
-
         // ---------------- 4. you and your profiles ----------------
 
         private void BuildTourProfiles(ObservableCollection<PickRow> rows)
@@ -1491,7 +1377,7 @@ namespace KippixHelper
             if (!settings.ProfilesEnabled)
             {
                 rows.Add(new PickRow { Key = "profoff", Icon = "friends", IsInfo = true, Text = Loc("LOC_KX_TourProfilesOff", "Profiles for everyone who plays"),
-                                       Sub = Loc("LOC_KX_TourProfilesOffSub", "Their own layout, favourites and Steam account, with Kids and Guest. Being tested: switch them on in the helper's settings (desktop mode) to try them.") });
+                                       Sub = Loc("LOC_KX_TourProfilesOffSub", "Each person's own layout and favourites (in testing)") });
                 return;
             }
             EnsureProfiles();
@@ -1516,7 +1402,7 @@ namespace KippixHelper
             }
             rows.Add(new PickRow
             {
-                Key = "addperson", Icon = "add", Text = Loc("LOC_KX_AddProfile", "Add a profile"), Sub = Loc("LOC_KX_TourAddSub", "Or skip: you can add people any time in Settings › Profiles"),
+                Key = "addperson", Icon = "add", Text = Loc("LOC_KX_AddProfile", "Add a profile"), Sub = Loc("LOC_KX_TourAddSub", "Or skip and add people later in Settings › Profiles"),
                 Command = new RelayCommand(_ => OpenKeyboard(Loc("LOC_KX_ProfileNameAsk", "Their name"), "", typed =>
                 {
                     string n = (typed ?? "").Trim();
@@ -1545,7 +1431,7 @@ namespace KippixHelper
             TourHint = Loc("LOC_KX_TourPadHint", "Menu  Next      B twice  Back");
             InitControllerPage();
             Notify("CtrlButtons");
-            rows.Add(new PickRow { Key = "padnext", Icon = "play", Text = Loc("LOC_KX_TourPadNext", "All good: next"), Sub = Loc("LOC_KX_TourPadNextSub", "Menu (Start) on the controller, or Enter"), Command = new RelayCommand(_ => WelcomeNext()) });
+            rows.Add(new PickRow { Key = "padnext", Icon = "play", Text = Loc("LOC_KX_TourPadNext", "All good: next"), Sub = Loc("LOC_KX_TourPadNextSub", "Go to the next step"), Command = new RelayCommand(_ => WelcomeNext()) });
             TourPadLine();
             if (tourPadTimer == null)
             {
@@ -1617,26 +1503,11 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "tips", Icon = "info", IsSwitch = true, IsSelected = settings.TipsOn, Text = Loc("LOC_KX_TipsOn", "First-time tips"),
-                Sub = Loc("LOC_KX_TipsOnSub", "A small card the first time a screen opens (Free edit, the Store, your profile, folders…)"),
+                Sub = Loc("LOC_KX_TipsOnSub", "A small tip the first time a screen opens"),
                 Command = new RelayCommand(_ => { TipsOn = !TipsOn; PlaySound("move"); TourRowsAgain("tips"); })
             });
-            if (!string.IsNullOrEmpty(GuideUrl)) rows.Add(new PickRow { Key = "guide", Icon = "link", Text = Loc("LOC_KX_OpenGuide", "Open the guide"), Command = new RelayCommand(_ => { welcomeResume = null; settings.WelcomeDone = true; SaveSettings(); ClosePanels(); OpenLink(GuideUrl); }) });
-            if (!string.IsNullOrEmpty(GitHubUrl)) rows.Add(new PickRow { Key = "github", Icon = "link", Text = "GitHub", Sub = GitHubUrl, Command = new RelayCommand(_ => { settings.WelcomeDone = true; SaveSettings(); ClosePanels(); OpenLink(GitHubUrl); }) });
-        }
-
-        /// <summary>A picture for a step, if the theme has one (Welcome\hello.png, Welcome\tips.png).</summary>
-        private void LoadWelcomeImage(string which)
-        {
-            string dir = Path.Combine(ThemeDir, "Welcome");
-            string file = new[] { which + ".png", which + ".jpg", which == "tips" ? "tip1.png" : null }.Where(f => f != null).Select(f => Path.Combine(dir, f)).FirstOrDefault(File.Exists);
-            if (file == null) return;
-            int at = welcomeStep;
-            KippixShared.SafeWork.Queue(_ =>
-            {
-                var img = Images.LoadUncached(file, 900);
-                // (only if that step is still showing)
-                if (img != null) OnUi(() => { if (openPanel != "welcome" || welcomeStep != at) return; welcomeImage = img; Notify("WelcomeImage"); Notify("HasWelcomeImage"); });
-            });
+            rows.Add(new PickRow { Key = "guide", Icon = "link", Text = Loc("LOC_KX_OpenGuide", "Open the guide"), Command = new RelayCommand(_ => { welcomeResume = null; settings.WelcomeDone = true; SaveSettings(); ClosePanels(); OpenLink(GuideUrl); }) });
+            rows.Add(new PickRow { Key = "github", Icon = "link", Text = "GitHub", Sub = KippixHome.Url, Command = new RelayCommand(_ => { settings.WelcomeDone = true; SaveSettings(); ClosePanels(); OpenLink(KippixHome.Url); }) });
         }
     }
 }

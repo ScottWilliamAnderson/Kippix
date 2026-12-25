@@ -386,8 +386,6 @@ namespace KippixHelper
             return Math.Round(n * k * full / (1 + n * k));
         }
 
-        public Thickness CardsLeftMargin { get { return new Thickness(cardsLeft, 0, 0, 0); } }
-
         private void SetCardsLeft(double x)
         {
             if (Math.Abs(x - cardsLeft) < 1) return;
@@ -529,23 +527,6 @@ namespace KippixHelper
                 try { n = EpicFree().Count(i => i.DiscountText == "-100%"); } catch (Exception) { }
                 OnUi(() => { freeThisWeek = n; if (n > 0 && !store.ShowDot) store.Sub = string.Format(Loc("LOC_KX_TileStoreFree", "{0} free games this week"), n); });
             });
-        }
-
-        /// <summary>Random game: picks one from the games on screen (your current filter) and highlights it.</summary>
-        private void PickRandomGame()
-        {
-            var list = UiTools.FindByName(Application.Current.MainWindow, "PART_ListGameItems") as ListBox;
-            if (list == null || list.Items.Count == 0) return;
-            PlaySound("select");
-            var pick = list.Items[Rand(list.Items.Count)];
-            if (!AlwaysTiles && !SideMode && TilesMode == 1) SetTilesShown(false, false);
-            list.SelectedItem = pick;
-            list.ScrollIntoView(pick);
-            ui.BeginInvoke(new Action(() =>
-            {
-                var c = list.ItemContainerGenerator.ContainerFromItem(pick) as UIElement;
-                if (c != null) Keyboard.Focus(c);
-            }), DispatcherPriority.Loaded);
         }
     }
 }

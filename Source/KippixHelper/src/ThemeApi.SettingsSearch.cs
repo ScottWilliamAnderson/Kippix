@@ -41,7 +41,7 @@ namespace KippixHelper
         {
             "home", "cards", "cardinfo", "infoitems", "preview", "listinfo", "extrarows", "homerows", "badges", "look", "background", "board", "boardpages",
             "widgets", "widgetadd", "topbar", "shortcuts", "gamepage", "gamelayout", "gamemedia", "gameextras", "gamefriends", "gamesections",
-            "audio", "general", "notify", "help", "layouts", "layoutpick", "placehome", "placegame",
+            "audio", "controller", "general", "notify", "help", "layouts", "layoutpick", "placehome", "placegame",
             "storeopts", "storecurrency", "storetiles", "storerows", "galleryfolders", "access", "language", "seasonal", "weatherfx", "slotpins", "addons", "ups", "bgc", "folders", "splash",
             "community", "profiles"
         };
@@ -81,7 +81,7 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "query", Icon = "search",
-                Text = settingsQuery.Length == 0 ? Loc("LOC_KX_SettingsSearchEmpty", "Type what you're looking for") : settingsQuery,
+                Text = settingsQuery.Length == 0 ? Loc("LOC_KX_SettingsSearchEmpty", "What are you looking for?") : settingsQuery,
                 Sub = Loc("LOC_KX_SettingsSearchSub", ""),
                 Command = new RelayCommand(_ => { PlaySound("select"); AskSettingsQuery(); })
             });

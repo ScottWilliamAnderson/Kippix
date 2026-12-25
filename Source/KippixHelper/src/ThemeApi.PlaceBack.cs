@@ -42,9 +42,9 @@ namespace KippixHelper
                 if (sized) return Loc("LOC_KX_PlaceSizedTurned", "Resized and rotated   ·   Put it back");
                 return Loc("LOC_KX_PlaceTurned", "Rotated   ·   Put it back");
             }
-            if (moved && sized) return Loc("LOC_KX_PlaceMovedSized", "Moved and resized   ·   A: put it back");
-            if (moved) return Loc("LOC_KX_PlaceMoved", "Moved   ·   A: put it back");
-            if (sized) return Loc("LOC_KX_PlaceSized", "Resized   ·   A: put it back");
+            if (moved && sized) return Loc("LOC_KX_PlaceMovedSized", "Moved and resized");
+            if (moved) return Loc("LOC_KX_PlaceMoved", "Moved");
+            if (sized) return Loc("LOC_KX_PlaceSized", "Resized");
             return Loc("LOC_KX_PlaceOwn", "Where it comes");
         }
 
@@ -75,7 +75,7 @@ namespace KippixHelper
             PlaceRows.Add(new PickRow
             {
                 Text = Loc("LOC_KX_PlaceAll", "Put everything back"),
-                Sub = Loc("LOC_KX_PlaceAllSub2", "Every part of this screen back where it comes, at its own size and straight"),
+                Sub = Loc("LOC_KX_PlaceAllSub2", "Puts every part of this screen back as it was"),
                 Icon = "refresh", Key = "all",
                 Command = new RelayCommand(_ =>
                 {
@@ -103,7 +103,6 @@ namespace KippixHelper
             ApplyMasterOffsets();
             ApplyHomeLayoutSoon();
             HomeModeChanged();
-            NotifyMoved();
         }
     }
 }

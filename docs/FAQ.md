@@ -122,11 +122,11 @@ request. Kippix uses it for nothing else, the sign-in stays on your PC (encrypte
 Kippix at github.com › Settings › Applications.
 
 ### Can I use my own intro video?
-Yes: Settings › General settings › Look and feel › Intro and outro › your own video (MP4, WMV or GIF). Kippix doesn't
+Yes: Settings › Look and feel › Intro and outro › your own video (MP4, WMV or GIF). Kippix doesn't
 include an intro of its own; it's off by default.
 
 ### Does Kippix have a screensaver / night mode?
-Both: Settings › General settings › Look and feel.
+Both: Settings › Look and feel.
 
 ### Can kids have their own profile with time limits?
 Yes, with **Profiles** (a preview feature, switched on in desktop mode › Add-ons › Kippix Helper › Testing). Each profile can
@@ -147,11 +147,11 @@ DualShock 4), plus the Steam Controller and Steam Deck, which Kippix supports sp
 too.
 
 ### The button icons show the wrong controller.
-Settings › General settings › Look and feel › **Button icons**: pick Xbox, PlayStation, Switch or keyboard, or leave it on
+Settings › Look and feel › **Button icons**: pick Xbox, PlayStation, Switch or keyboard, or leave it on
 automatic to follow what you're using.
 
 ### Can I change which button does what?
-Kippix's own actions, yes: Settings › General settings › **Controller buttons**. Playnite's A, B, D-pad and triggers are
+Kippix's own actions, yes: Settings › Controller › **Controller buttons**. Playnite's A, B, D-pad and triggers are
 fixed; you can swap A and B in Playnite's own input settings.
 
 ### My Steam Controller presses things twice.
@@ -159,7 +159,7 @@ Kippix filters Steam's duplicate key presses for you. If you still have the old 
 remove it: it's built into Kippix now, and the two together can clash.
 
 ### What does B do on the home screen?
-It takes you back to the first game (or the top bar, or nothing: Settings › General settings › Controller). **Holding B**
+It takes you back to the first game (or the top bar, or nothing: Settings › Controller). **Holding B**
 goes back to the home screen from anywhere.
 
 ### Does it work on a handheld (ROG Ally, Legion Go, Steam Deck with Windows…)?
@@ -280,7 +280,7 @@ Kippix is laid out for 16:9 and adjusts to other shapes (16:10, 4:3, ultrawide).
 to move it, or reset that page. Please [report it](../../../issues/new/choose) with a screenshot and your screen size.
 
 ### My settings disappeared.
-Desktop mode › Add-ons › Kippix Helper › Layouts › **Undo last reset**, if a reset did it. Kippix also keeps
+Desktop mode › Add-ons › Kippix Helper › Layouts › **Undo the last reset**, if a reset did it. Kippix also keeps
 `settings.before-reset.json` in its data folder.
 
 ### Something else is wrong.

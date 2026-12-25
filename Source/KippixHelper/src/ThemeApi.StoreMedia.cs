@@ -139,7 +139,6 @@ namespace KippixHelper
         public bool HasStoreViewerStatus { get { return !string.IsNullOrEmpty(StoreViewerStatus); } }
         public string StoreViewerActionText { get; private set; }
         public Uri StoreHeroVideo { get; private set; }
-        public bool ShowStoreHeroVideo { get { return StoreHeroVideo != null && storeHeroPlaying; } }
         public bool StoreVideoMuted { get { return !settings.StoreTrailerSound; } }
 
         /// <summary>A trailer or the browser makes the home screen music fade out.</summary>
@@ -152,7 +151,7 @@ namespace KippixHelper
         {
             foreach (string n in new[] { "IsStorePickerOpen", "StorePickerTitle", "IsStoreViewerOpen", "StoreViewerImage", "StoreViewerVideo", "StoreViewerShowVideo",
                                          "StoreViewerShowImage", "StoreViewerCounter", "StoreViewerStatus", "HasStoreViewerStatus", "StoreViewerActionText",
-                                         "StoreHeroVideo", "ShowStoreHeroVideo", "StoreVideoMuted", "StoreViewerIsTrailer" })
+                                         "StoreHeroVideo", "StoreVideoMuted", "StoreViewerIsTrailer" })
                 Notify(n);
         }
 

@@ -330,8 +330,6 @@ namespace KippixHelper
                      : Loc("LOC_KX_TriTurns", "Up, down, up… (they fit together)");
             }
         }
-        public bool IsTriangleShape { get { return CardShapes.IsTriangle(settings.CardShape); } }
-        public bool IsNotTriangleShape { get { return !CardShapes.IsTriangle(settings.CardShape); } }
         // the Game cards page: which rows show for the layout and shape (the Manual Board has its own per tile)
         // (what's chosen, not what's on screen: in Folder the folder tiles may be showing while the settings are about its games)
         public bool IsNotBoardMode { get { return !BoardSettingsShown; } }

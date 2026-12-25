@@ -40,16 +40,11 @@ namespace KippixHelper
             get { return StoreReviews != null && StoreReviews.Count > 0 ? StoreReviews[Math.Min(storeReviewIndex, StoreReviews.Count - 1)] : null; }
         }
         public bool HasStoreCurrentReview { get { return StoreCurrentReview != null; } }
-        public string StoreReviewCounter
-        {
-            get { return StoreReviews != null && StoreReviews.Count > 1 ? (Math.Min(storeReviewIndex, StoreReviews.Count - 1) + 1) + " / " + StoreReviews.Count : ""; }
-        }
 
         private void NotifyCurrentReview()
         {
             Notify("StoreCurrentReview");
             Notify("HasStoreCurrentReview");
-            Notify("StoreReviewCounter");
         }
 
         /// <summary>Called when a game page's reviews arrive (or are cleared).</summary>

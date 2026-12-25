@@ -26,7 +26,7 @@ namespace KippixHelper
             }
         }
         private const double BgChangeTrack = 480;
-        private bool bgDelayLogged, bgFoundLogged;
+        private bool bgDelayLogged;
         private DateTime bgFindAt = DateTime.MinValue;
         private object cfaSettings;        // Custom Fade Animations' own settings (CustomFadeAnimSettings), while it's installed
         private bool cfaLooked, cfaLogged;
@@ -91,26 +91,6 @@ namespace KippixHelper
             ApplyBgChangeDelay();
             return true;
         }
-
-        /// <summary>The idle screen's picture (Ambient mode) keeps its own timing.</summary>
-        private static bool InAmbient(DependencyObject d)
-        {
-            for (var p = d; p != null; p = System.Windows.Media.VisualTreeHelper.GetParent(p))
-            {
-                var fe = p as FrameworkElement;
-                if (fe != null && fe.Name == "KX_AmbientArt") return true;
-            }
-            return false;
-        }
-
-        private static bool InGameDetails(DependencyObject d)
-        {
-            for (var p = d; p != null; p = System.Windows.Media.VisualTreeHelper.GetParent(p))
-                if (p.GetType().Name.IndexOf("GameDetails", StringComparison.Ordinal) >= 0) return true;
-            return false;
-        }
-
-        private readonly System.Collections.Generic.List<WeakReference> bgFades = new System.Collections.Generic.List<WeakReference>();
 
         // (0.99.21) The home background with a wait. Playnite's own picture (PART_ImageBackground) stays exactly as Playnite runs
         // it (bound to the selected game; never touched now: 0.99.19-0.99.20 moved its binding and that broke it), but out of

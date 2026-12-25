@@ -108,14 +108,14 @@ namespace KippixHelper
                 rows.Add(new PickRow
                 {
                     Key = "setpin", Icon = "lock", Text = string.IsNullOrEmpty(settings.ProfilesPin) ? Loc("LOC_KX_SetPin", "Set the grown-ups' PIN") : Loc("LOC_KX_ChangePin", "Change the grown-ups' PIN"),
-                    Sub = Loc("LOC_KX_SetPinHereSub", "The one PIN for every locked profile, the Store and settings"),
+                    Sub = Loc("LOC_KX_SetPinHereSub", "One PIN for locked profiles, the Store and settings"),
                     Command = new RelayCommand(_ => SetGrownUpsPin(() => again("setpin")))
                 });
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_AgeHeader", "AGE RATINGS") });
             rows.Add(new PickRow
             {
                 Key = "age", Icon = "flag", Text = p.MaxAge > 0 ? string.Format(Loc("LOC_KX_MaxAge", "Games rated up to age {0}"), p.MaxAge) : Loc("LOC_KX_MaxAgeNone", "Any age rating"),
-                Sub = Loc("LOC_KX_MaxAgeSub", "Any, 3, 7, 12, 16, 18. From the games' PEGI / ESRB ratings in Playnite"),
+                Sub = Loc("LOC_KX_MaxAgeSub", "Any, 3, 7, 12, 16 or 18 (PEGI / ESRB ratings)"),
                 Command = new RelayCommand(_ => { int[] steps = { 0, 3, 7, 12, 16, 18 }; int i = Array.IndexOf(steps, p.MaxAge); p.MaxAge = steps[(i + 1) % steps.Length]; changed(); again("age"); })
             });
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_WhatTheyCanDo", "WHAT THEY CAN OPEN") });

@@ -51,6 +51,7 @@ Xbox, emulators and anything else Playnite knows about. It comes in two parts th
 - Ready-made presets for every layout
 - Widgets (weather, clock, PC stats, friends online, wishlist deals, free games this week, latest capture and more),
   extra rows (favourites, recently added, installed, never played…) and home tiles.
+- Choose any game's background, cover and logo from a grid of SteamGridDB art, without leaving fullscreen
 - Backgrounds from the game's art, a muted trailer, a slideshow, your own picture or a plain colour, with zoom, depth and
   seasonal or live-weather effects.
 - Community layouts, download and apply custom layouts created from the community
@@ -65,6 +66,7 @@ Xbox, emulators and anything else Playnite knows about. It comes in two parts th
   support, remappable buttons, touch and mouse support, and a handheld mode for small screens.
 
 **In-game overlay**
+- Two looks: a side panel from the left, or a bar with tiles from the bottom of the screen
 - Press the Guide / PS button in a game: achievements with guides, screenshots and clips, sound output and volume,
   Discord chat and voice, HDR on / off, Bluetooth, PC stats, downloads, and power options. [More about the overlay →](docs/OVERLAY.md)
 

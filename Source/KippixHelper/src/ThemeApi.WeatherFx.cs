@@ -326,10 +326,6 @@ namespace KippixHelper
             stormFlash.Opacity = stormGlow;
         }
 
-        // ---------------- the settings (on the Seasonal touches page) ----------------
-
-        private static readonly string[] DayShort = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
-
         private string DaysText()
         {
             int d = settings.WeatherFxDays & 127;
@@ -386,8 +382,8 @@ namespace KippixHelper
         {
             Action again = () => BuildWeatherFxRows();
             Action changed = () => { SaveSettings(); PlaySound("move"); seasonalBuiltFor = null; Notify("SeasonalShown"); Notify("SeasonalSummary"); Notify("WeatherFxSummary"); UpdateSeasonal(); };
-            rows.Add(BoardSwitch("cloud", "wxon", Loc("LOC_KX_WeatherFxOn", "Weather touches"), settings.WeatherFxOn,
-                                 Loc("LOC_KX_WeatherFxOnSub", "Rain, storms, snow, fog or sunshine on the home screen"), Loc("LOC_KX_Off", "Off"),
+            rows.Add(BoardSwitch("cloud", "wxon", Loc("LOC_KX_WeatherFxOn", "Weather effects"), settings.WeatherFxOn,
+                                 Loc("LOC_KX_WeatherFxOnSub", "Rain, snow, fog or sun on the home screen"), Loc("LOC_KX_Off", "Off"),
                                  () => { settings.WeatherFxOn = !settings.WeatherFxOn; wxLiveAt = DateTime.MinValue; changed(); BoardRowsAgain(again, "wxon"); }));
             if (!settings.WeatherFxOn) return;
             NormalizeWeatherFx();
@@ -401,9 +397,9 @@ namespace KippixHelper
                      : when == 2 ? Loc("LOC_KX_WxWhenSet", "When: on set days and times") : Loc("LOC_KX_WxWhenAlways2", "When: always on"),
                 Sub = follow ? (string.IsNullOrEmpty(settings.WeatherTown) ? Loc("LOC_KX_WxNoTown", "Set your town below first")
                                : string.Format(Loc("LOC_KX_WxNow", "{0}: {1} now"), settings.WeatherTown, wxLiveWord.Length > 0 ? wxLiveWord : Loc("LOC_KX_WxChecking", "checking…")))
-                     : when == 1 ? Loc("LOC_KX_WxWhenDatesSub2", "Like Seasonal touches: each one shows between its dates")
+                     : when == 1 ? Loc("LOC_KX_WxWhenDatesSub2", "Each one shows between its dates")
                      : when == 2 ? string.Format("{0}, {1:00}:00–{2:00}:00", DaysText(), settings.WeatherFxFrom, settings.WeatherFxTo)
-                     : Loc("LOC_KX_WxWhenAlwaysSub3", "Every one switched on below shows all the time"),
+                     : Loc("LOC_KX_WxWhenAlwaysSub3", "Each one switched on shows all the time"),
                 Command = new RelayCommand(_ => WeatherNudge("wxwhen", 1))
             });
             if (follow)
@@ -440,15 +436,15 @@ namespace KippixHelper
                     string k = WeatherFxKinds[i];
                     string fromKey = "wxdfrom:" + k, toKey = "wxdto:" + k;
                     rows.Add(new PickRow { Key = fromKey, Icon = "calendar", Text = string.Format(Loc("LOC_KX_WxFromDate", "{0} from {1}"), WeatherFxName(k), MonthDayText(WxFromOf(i))),
-                                           Sub = Loc("LOC_KX_WxDateSub", "Left / Right: a day earlier or later"), Command = new RelayCommand(_ => WeatherNudge(fromKey, 1)) });
+                                           Sub = Loc("LOC_KX_WxDateSub", "Changes the date"), Command = new RelayCommand(_ => WeatherNudge(fromKey, 1)) });
                     rows.Add(new PickRow { Key = toKey, Icon = "calendar", Text = string.Format(Loc("LOC_KX_WxToDate", "{0} until {1}"), WeatherFxName(k), MonthDayText(WxToOf(i))),
-                                           Sub = Loc("LOC_KX_WxDateSub", "Left / Right: a day earlier or later"), Command = new RelayCommand(_ => WeatherNudge(toKey, 1)) });
+                                           Sub = Loc("LOC_KX_WxDateSub", "Changes the date"), Command = new RelayCommand(_ => WeatherNudge(toKey, 1)) });
                 }
                 if (!any) rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "wxnodates", Text = Loc("LOC_KX_WxNoneOn", "Switch a weather on above to set its dates") });
                 rows.Add(new PickRow
                 {
                     Key = "wxdreset", Icon = "refresh", Text = Loc("LOC_KX_WxDatesReset", "Dates back to how they came"),
-                    Sub = Loc("LOC_KX_WxDatesResetSub", "Rain October to March, storms and sunshine in summer, snow December to February, fog mid-October to November"),
+                    Sub = Loc("LOC_KX_WxDatesResetSub", "Back to the default dates for each kind of weather"),
                     Command = new RelayCommand(_ => { settings.WeatherFxDates = new List<int>(WxDefaultDates); WeatherFxChanged("wxdreset"); })
                 });
                 return;

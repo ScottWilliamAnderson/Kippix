@@ -77,7 +77,7 @@ namespace KippixHelper
         /// <summary>Top bar › Keep the clock visible: auto-hide on and the clock in the top bar.</summary>
         public bool TopBarKeepClockShown { get { return settings.AutoHideTopBar && settings.PinClock; } }
         /// <summary>Look and feel › MOTION (background zoom): not with Reduce motion, and only over the game's art (not a plain colour or your own picture).</summary>
-        public bool BgZoomShown { get { return !settings.ReduceMotion && settings.HomeBgMode != 1 && !(settings.HomeBgMode == 3 && HomeCustomShown); } }
+        public bool BgZoomShown { get { return !settings.ReduceMotion && !settings.BackgroundStill && settings.HomeBgMode != 1 && !(settings.HomeBgMode == 3 && HomeCustomShown); } }
         /// <summary>Widgets › WEATHER: only with a weather widget (Weather touches set the town on their own page).</summary>
         public bool WeatherSectionShown { get { return Widgets != null && Widgets.Any(w => w != null && w.Config != null && w.Config.Type == "weather"); } }
         /// <summary>Keep a record of my play sessions: GameActivity keeps them instead, except for other profiles.</summary>

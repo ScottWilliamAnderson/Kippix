@@ -95,8 +95,6 @@ namespace KippixHelper
         public string HomeFriendsText { get { return homeFriendsText; } }
         public bool HomeShowPlayers { get { return settings.InfoPlayers && homePlayersText.Length > 0; } }
         public bool HomeShowFriends { get { return settings.InfoFriends && homeFriendsText.Length > 0; } }
-        public int InfoColPlayers { get { return InfoCol("players"); } }
-        public int InfoColFriends { get { return InfoCol("friends"); } }
 
         /// <summary>Switched on or off (the Logo page's switch, or the Game info details list): the other place follows, and it's looked up now.</summary>
         private void HomeExtrasSwitched(string key)

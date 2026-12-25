@@ -2,13 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
 using Playnite.SDK.Models;
 
 namespace KippixHelper
 {
     /// <summary>
-    /// (1.0.7) Edit this game › STEAMGRIDDB: Next background / Next cover. Each press swaps the game's picture for the next
+    /// (1.0.7) Edit this game › STEAMGRIDDB: Choose the art (ThemeApi.GameArt.cs), Next background / cover / logo. Each press swaps the game's picture for the next
     /// one SteamGridDB has for it (round to the first after the last), with your own free key (desktop settings › SteamGridDB).
     /// Only still pictures (PNG / JPEG: WPF can't show WebP without a codec Windows may not have). A picture the same size as
     /// the one the game already has is taken as that one and skipped, so the first press always shows something new. Where
@@ -16,8 +15,6 @@ namespace KippixHelper
     /// </summary>
     public partial class ThemeApi
     {
-        private readonly Dictionary<string, List<string>> sgdbArtLists = new Dictionary<string, List<string>>();   // "id|hero": the pictures' addresses
-
         private Dictionary<string, int> SgdbArtAt { get { return settings.SgdbArtAt ?? (settings.SgdbArtAt = new Dictionary<string, int>()); } }
 
         /// <summary>From GameEditRows: the rows (or, with no key, where to add one).</summary>
@@ -29,8 +26,10 @@ namespace KippixHelper
                 rows.Add(new PickRow { IsInfo = true, Icon = "info", Text = Loc("LOC_KX_SgdbNoKey", "Add your free SteamGridDB key in Playnite's add-on settings for Kippix (desktop mode) to swap this game's art here") });
                 return;
             }
+            rows.Add(new PickRow { Key = "sgdb:choose", Icon = "grid", Text = Loc("LOC_KX_ArtChoose", "Choose the art"), Sub = Loc("LOC_KX_ArtChooseSub", "See every background, cover and logo, and pick one"), Command = new RelayCommand(_ => { PlaySound("select"); OpenGameArt(gameEditId, "hero"); }) });
             rows.Add(new PickRow { Key = "sgdb:hero", Icon = "picture", Text = Loc("LOC_KX_SgdbNextBg", "Next background"), Sub = Loc("LOC_KX_SgdbNextBgSub", "Swaps it for the next one on SteamGridDB"), Command = new RelayCommand(_ => SgdbNextPress("hero")) });
             rows.Add(new PickRow { Key = "sgdb:grid", Icon = "gallery", Text = Loc("LOC_KX_SgdbNextCover", "Next cover"), Sub = Loc("LOC_KX_SgdbNextCoverSub", "Swaps it for the next one on SteamGridDB"), Command = new RelayCommand(_ => SgdbNextPress("grid")) });
+            rows.Add(new PickRow { Key = "sgdb:logo", Icon = "star", Text = Loc("LOC_KX_SgdbNextLogo", "Next logo"), Sub = Loc("LOC_KX_SgdbNextLogoSub", "Swaps it for the next one on SteamGridDB"), Command = new RelayCommand(_ => SgdbNextPress("logo")) });
         }
 
         private void SgdbNextPress(string kind)
@@ -70,49 +69,23 @@ namespace KippixHelper
             if (sid == 0) return Loc("LOC_KX_SgdbNotFound", "SteamGridDB doesn't know this game by its name");
 
             string listKey = id + "|" + kind;
-            List<string> urls;
-            lock (sgdbArtLists) sgdbArtLists.TryGetValue(listKey, out urls);
-            if (urls == null)
-            {
-                string q = kind == "hero" ? "heroes/game/" + sid + "?types=static&mimes=image/png,image/jpeg&nsfw=false&humor=false"
-                                          : "grids/game/" + sid + "?types=static&mimes=image/png,image/jpeg&nsfw=false&humor=false&dimensions=600x900,342x482,660x930";
-                var res = SgdbGet(key, q) as Dictionary<string, object>;
-                var items = res != null && res.ContainsKey("data") ? res["data"] as object[] : null;
-                urls = (items ?? new object[0]).OfType<Dictionary<string, object>>()
-                                               .Select(o => o.ContainsKey("url") ? Convert.ToString(o["url"]) : "")
-                                               .Where(u => u.StartsWith("https://", StringComparison.OrdinalIgnoreCase)).ToList();
-                lock (sgdbArtLists) sgdbArtLists[listKey] = urls;
-            }
-            if (urls.Count == 0) return kind == "hero" ? Loc("LOC_KX_SgdbNoBg", "SteamGridDB has no backgrounds for this game") : Loc("LOC_KX_SgdbNoCover", "SteamGridDB has no covers for this game");
+            var urls = SgdbPicturesFor(id, sid, kind, key).Select(p => p.Url).ToList();
+            if (urls.Count == 0) return Loc("LOC_KX_ArtNone", "SteamGridDB has none for this game yet.");
 
             // the picture the game has now (its size, to tell it apart)
             long nowLen = -1;
-            try
-            {
-                string cur = kind == "hero" ? g.BackgroundImage : g.CoverImage;
-                if (!string.IsNullOrEmpty(cur) && !cur.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                {
-                    string full = api.Database.GetFullFilePath(cur);
-                    if (File.Exists(full)) nowLen = new FileInfo(full).Length;
-                }
-            }
-            catch (Exception) { }
+            try { string cur = GameArtNow(g, kind); if (cur != null) nowLen = new FileInfo(cur).Length; } catch (Exception) { }
 
             int at;
-            lock (sgdbArtLists) { if (!SgdbArtAt.TryGetValue(listKey, out at)) at = -1; }
+            lock (sgdbPictures) { if (!SgdbArtAt.TryGetValue(listKey, out at)) at = -1; }
             byte[] data = null;
             string url = null;
             for (int tries = 0; tries < Math.Min(urls.Count, 3) && data == null; tries++)
             {
                 at = (at + 1) % urls.Count;
                 url = urls[at];
-                byte[] b;
-                using (var web = new WebClient())
-                {
-                    web.Headers[HttpRequestHeader.UserAgent] = "Kippix";
-                    b = web.DownloadData(url);
-                }
-                if (b == null || b.Length == 0 || b.Length > 40 * 1024 * 1024) continue;
+                byte[] b = SgdbDownload(url);
+                if (b == null) continue;
                 if (b.Length == nowLen && urls.Count > 1) continue;   // (the one it already has)
                 data = b;
             }
@@ -120,31 +93,12 @@ namespace KippixHelper
 
             string ext = ".png";
             try { string e = Path.GetExtension(new Uri(url).AbsolutePath).ToLowerInvariant(); if (e == ".jpg" || e == ".jpeg" || e == ".png") ext = e; } catch (Exception) { }
-            string temp = Path.Combine(Path.GetTempPath(), "kippix_" + Guid.NewGuid().ToString("N") + ext);
-            string fileId;
-            try
-            {
-                File.WriteAllBytes(temp, data);
-                fileId = api.Database.AddFile(temp, id);
-            }
-            finally { try { if (File.Exists(temp)) File.Delete(temp); } catch (Exception) { } }
-            if (string.IsNullOrEmpty(fileId)) return Loc("LOC_KX_EditMetaNothing", "Nothing new was found");
-
+            if (!UseGameArt(id, kind, data, ext)) return Loc("LOC_KX_EditMetaNothing", "Nothing new was found");
             int shown = at;
             OnUiSync(() =>
             {
-                var game = api.Database.Games.Get(id);
-                if (game == null) return;
-                string old = kind == "hero" ? game.BackgroundImage : game.CoverImage;
-                if (kind == "hero") game.BackgroundImage = fileId; else game.CoverImage = fileId;
-                api.Database.Games.Update(game);
-                // the picture it replaces (Playnite's own file only, and never one that's still in use)
-                if (!string.IsNullOrEmpty(old) && !old.StartsWith("http", StringComparison.OrdinalIgnoreCase) && old != game.CoverImage && old != game.BackgroundImage && old != game.Icon)
-                    try { api.Database.RemoveFile(old); } catch (Exception) { }
-                lock (sgdbArtLists) SgdbArtAt[listKey] = shown;
+                lock (sgdbPictures) SgdbArtAt[listKey] = shown;
                 SaveSettings();
-                if (kind == "hero")
-                    try { PreloadSelectedBackground(api.Database.GetFullFilePath(fileId)); } catch (Exception) { }   // (the game page's own copy, and Show wide backgrounds whole)
             });
             return string.Format(Loc("LOC_KX_SgdbShowing", "{0} of {1} from SteamGridDB"), shown + 1, urls.Count);
         }

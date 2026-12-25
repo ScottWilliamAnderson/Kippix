@@ -40,7 +40,6 @@ namespace KippixHelper
 
         /// <summary>The old viewer's bars (Default): only when the Console design isn't on.</summary>
         public bool GalleryControlsShownV1 { get { return galleryControlsShown && !Gallery2; } }
-        public bool GalleryViewer2 { get { return galleryViewerOpen && Gallery2; } }
         public bool GalleryViewer2Bars { get { return galleryViewerOpen && Gallery2 && galleryControlsShown; } }
         /// <summary>The picture sits between the bars while they show, and fills the screen when they're hidden.</summary>
         public Thickness GalleryImageMargin { get { return Gallery2 && galleryControlsShown ? new Thickness(0, 112, 0, 190) : new Thickness(0); } }
@@ -65,7 +64,7 @@ namespace KippixHelper
 
         private void NotifyViewer2()
         {
-            foreach (string n in new[] { "GalleryControlsShownV1", "GalleryViewer2", "GalleryViewer2Bars", "GalleryImageMargin", "GalleryViewer2Sub", "GalleryViewer2FavText" }) Notify(n);
+            foreach (string n in new[] { "GalleryControlsShownV1", "GalleryViewer2Bars", "GalleryImageMargin", "GalleryViewer2Sub", "GalleryViewer2FavText" }) Notify(n);
             if (galleryViewerOpen && Gallery2 && stripFor != galleryIndex) UpdateGalleryStrip();
         }
 
@@ -84,7 +83,6 @@ namespace KippixHelper
             galleryControlsShown = !galleryControlsShown;
             if (galleryHideTimer != null) galleryHideTimer.Stop();
             PlaySound("move");
-            Notify("GalleryControlsShown");
             NotifyViewer2();
             if (!galleryControlsShown) UiTools.FocusByName("KX_GallerySurface");
         }
@@ -113,7 +111,7 @@ namespace KippixHelper
                     var item = new GalleryStripItem { Path = f.Path, Index = i, IsCurrent = i == galleryIndex };
                     item.Command = new RelayCommand(_ => { if (at != galleryIndex) { PlaySound("move"); ShowGalleryItem(at); } });
                     ImageSource hit;
-                    lock (galleryThumbs) galleryThumbs.TryGetValue(f.Path, out hit);
+                    galleryThumbs.TryGetValue(f.Path, out hit);
                     if (hit != null) item.Thumb = hit;
                     else
                     {
@@ -124,7 +122,7 @@ namespace KippixHelper
                         {
                             ImageSource img = ShellMedia.Thumbnail(path, 320);
                             if (img == null && !video) img = Images.LoadUncached(path, 320);
-                            if (img != null) OnUi(() => { lock (galleryThumbs) galleryThumbs[path] = img; it.Thumb = img; });
+                            if (img != null) OnUi(() => { galleryThumbs.Put(path, img); it.Thumb = img; });
                         });
                     }
                     GalleryStrip.Add(item);

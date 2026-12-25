@@ -178,7 +178,7 @@ namespace KippixHelper
         {
             return new PickRow
             {
-                Text = Loc("LOC_KX_CatCommunity", "Community"), Sub = Loc("LOC_KX_CatCommunitySub2", "Layouts, game pages, look packs and widgets: get other people's, share yours"),
+                Text = Loc("LOC_KX_CatCommunity", "Community"), Sub = Loc("LOC_KX_CatCommunitySub2", "Get and share layouts, game pages, look packs and widgets"),
                 Icon = "globe", Key = "community", Command = new RelayCommand(_ => OpenCommunity("all", null, true))
             };
         }
@@ -337,13 +337,12 @@ namespace KippixHelper
             SetPageStatus(note != null ? note + "\n\n" + Loc("LOC_KX_Loading", "Loading…") : Loc("LOC_KX_Loading", "Loading…"));
             CommunityFocusSoon();
             int gen = pageGen;
-            string url = CommunityRaw("index.json");
-            string repo = CommunityRepo;
             KippixShared.SafeWork.Queue(_ =>
             {
                 Dictionary<string, List<CommunityItem>> lists = null;
                 string error = null;
-                try { lists = ReadCommunityIndex(url); }
+                string repo = CommunityRepoChecked();
+                try { lists = ReadCommunityIndex(CommunityRaw("index.json")); }
                 catch (Exception ex) { error = ex.Message; logger.Warn("Kippix: community gallery: " + ex.Message); }
                 // (1.0.4) how many times each has been downloaded (GitHub counts the release's files); the gallery works without
                 if (lists != null)
@@ -430,15 +429,15 @@ namespace KippixHelper
         {
             // UPLOAD: share yours (saved with a picture and its gallery entry, ready to post)
             AddPageHeader(Loc("LOC_KX_SecUpload", "UPLOAD"));
-            AddMineRow("u:layouts", "upload", Loc("LOC_KX_UploadLayout", "Upload your layout"), Loc("LOC_KX_ShareLayoutSub2", "Your home screen layout, saved with a picture of it, ready to post"),
+            AddMineRow("u:layouts", "upload", Loc("LOC_KX_UploadYourLayout", "Upload your layout"), Loc("LOC_KX_ShareLayoutSub2", "Your home screen layout, with a picture"),
                        () => ShareToCommunity("layouts", null));
-            AddMineRow("u:gamepages", "upload", Loc("LOC_KX_UploadGamePage", "Upload your game page"), Loc("LOC_KX_ShareGamePageSub", "Your game page layout (its design, what's on it and where): for a picture of it, upload it from a game's page"),
+            AddMineRow("u:gamepages", "upload", Loc("LOC_KX_UploadGamePage", "Upload your game page"), Loc("LOC_KX_ShareGamePageSub", "Your game page layout and what's on it"),
                        () => ShareToCommunity("gamepages", null));
-            AddMineRow("u:looks", "upload", Loc("LOC_KX_UploadLook", "Upload your look"), string.Format(Loc("LOC_KX_ShareLookSub", "The look you're using, with a picture of it. Now: {0}"), LookPackText),
+            AddMineRow("u:looks", "upload", Loc("LOC_KX_UploadLook", "Upload your look"), string.Format(Loc("LOC_KX_ShareLookSub", "Your current look, {0}, with a picture"), LookPackText),
                        () => ShareToCommunity("looks", null));
             bool anyWidget = Widgets != null && Widgets.Any(w => w.Config != null);
             AddMineRow("u:widgets", "upload", Loc("LOC_KX_UploadWidget", "Upload a widget"),
-                       anyWidget ? Loc("LOC_KX_ShareWidgetSub2", "One of your widgets or tiles (text, pictures too): you choose which next") : Loc("LOC_KX_NoWidgetsToShare", "No widgets yet: add one in Home settings › Widgets"),
+                       anyWidget ? Loc("LOC_KX_ShareWidgetSub2", "One of your widgets or tiles") : Loc("LOC_KX_NoWidgetsToShare", "No widgets yet: add one in Home settings › Widgets"),
                        () => { if (anyWidget) { communityFocusKey = "u:widgets"; OpenPage("communityshare", "widgets", true); } else PlaySound("back"); });
 
             AddCommunityGitHubRows();   // (1.0.1) signed in to GitHub, and your uploads
@@ -448,9 +447,9 @@ namespace KippixHelper
             if (communityUsedLayout && HasUndoReset)
                 AddMineRow("m:undolayout", "refresh", Loc("LOC_KX_UndoLayoutRow", "Put your own layout back"), Loc("LOC_KX_UndoLayoutRowSub", "Undoes the community layout you used"),
                            () => { communityStatus = CommunityUndo("layouts"); PlaySound("select"); ShowCommunityPage("mine", "m:layouts"); });
-            AddMineRow("m:layouts", "layout", Loc("LOC_KX_YourLayouts", "Your layouts"), Loc("LOC_KX_YourLayoutsSub", "Save, load and send layout files: Layouts & reset"),
+            AddMineRow("m:layouts", "layout", Loc("LOC_KX_YourLayouts", "Your layouts"), Loc("LOC_KX_YourLayoutsSub", "Save, load and send layout files"),
                        () => CommunityToSettings("layouts"));
-            AddMineRow("m:layoutfile", "download", Loc("LOC_KX_CommunityLayoutFile", "Add a layout from a file…"), Loc("LOC_KX_CommunityLayoutFileSub", "A layout someone sent you (.json, from Downloads, a USB stick…)"),
+            AddMineRow("m:layoutfile", "download", Loc("LOC_KX_CommunityLayoutFile", "Add a layout from a file…"), Loc("LOC_KX_CommunityLayoutFileSub", "A layout file someone sent you"),
                        () => CommunityAddFromFile("layouts"));
 
             // GAME PAGES (0.89)
@@ -458,9 +457,9 @@ namespace KippixHelper
             if (CommunityCanUndo("gamepages"))
                 AddMineRow("m:undogamepage", "refresh", Loc("LOC_KX_UndoGamePageRow", "Put your own game page back"), Loc("LOC_KX_UndoGamePageRowSub", "Undoes the game page layout you used"),
                            () => { communityStatus = CommunityUndo("gamepages"); PlaySound("select"); ShowCommunityPage("mine", "m:gamepages"); });
-            AddMineRow("m:gamepages", "controller", Loc("LOC_KX_YourGamePages", "Your game page layouts"), Loc("LOC_KX_YourGamePagesRowSub", "Save the one you have, use or delete saved ones"),
+            AddMineRow("m:gamepages", "controller", Loc("LOC_KX_YourGamePages", "Your game page layouts"), Loc("LOC_KX_YourGamePagesRowSub", "Save, use or delete game page layouts"),
                        () => { communityFocusKey = "m:gamepages"; OpenPage("gamepagelist", "", true); });
-            AddMineRow("m:gamepagefile", "download", Loc("LOC_KX_CommunityGamePageFile", "Add a game page from a file…"), Loc("LOC_KX_CommunityGamePageFileSub", "A game page layout someone sent you (.json; a whole layout works too: its game page)"),
+            AddMineRow("m:gamepagefile", "download", Loc("LOC_KX_CommunityGamePageFile", "Add a game page from a file…"), Loc("LOC_KX_CommunityGamePageFileSub", "A game page layout someone sent you"),
                        () => CommunityAddFromFile("gamepages"));
 
             // LOOK PACKS
@@ -471,7 +470,7 @@ namespace KippixHelper
                            () => { communityStatus = CommunityUndo("looks"); PlaySound("select"); ShowCommunityPage("mine", "m:looks"); });
             AddMineRow("m:looks", "sliders", Loc("LOC_KX_YourLookPacks", "Your look packs and Theme Studio"), Loc("LOC_KX_YourLookPacksSub", "Look and feel › Look packs"),
                        () => { lookStatus = null; CommunityToSettings("lookpacks"); });
-            AddMineRow("m:lookfile", "download", Loc("LOC_KX_CommunityLookFile", "Add a look pack from a file…"), Loc("LOC_KX_LookImportSub2", "A .json look pack (or a saved layout: its look) from Downloads, a USB stick..."),
+            AddMineRow("m:lookfile", "download", Loc("LOC_KX_CommunityLookFile", "Add a look pack from a file…"), Loc("LOC_KX_LookImportSub2", "Add a .json look pack from a file"),
                        () => CommunityAddFromFile("looks"));
 
             // WIDGETS
@@ -486,11 +485,11 @@ namespace KippixHelper
             });
             if (settings.CommunityWidgetsOn)
             {
-                AddMineRow("m:web", "globe", WidgetTypeName("web"), Loc("LOC_KX_WgWebSub", "A picture of a web page, taken again every so often"), () => CommunityAddWidget("web"));
+                AddMineRow("m:web", "globe", WidgetTypeName("web"), Loc("LOC_KX_WgWebSub", "A picture of a web page, updated every so often"), () => CommunityAddWidget("web"));
                 AddMineRow("m:feed", "news", WidgetTypeName("feed"), Loc("LOC_KX_WgFeedSub", "Headlines from an RSS or Atom feed"), () => CommunityAddWidget("feed"));
-                AddMineRow("m:data", "chart", WidgetTypeName("data"), Loc("LOC_KX_WgDataSub", "Values from an address that gives JSON, in words of your own"), () => CommunityAddWidget("data"));
+                AddMineRow("m:data", "chart", WidgetTypeName("data"), Loc("LOC_KX_WgDataSub", "Values from a JSON address, in your own words"), () => CommunityAddWidget("data"));
             }
-            AddMineRow("m:widgetfile", "download", Loc("LOC_KX_WidgetImport", "Add from a widget file…"), string.Format(Loc("LOC_KX_WidgetImportSub", "A widget someone shared (.json, from {0})"), WidgetFilesFolder),
+            AddMineRow("m:widgetfile", "download", Loc("LOC_KX_WidgetImport", "Add from a widget file…"), string.Format(Loc("LOC_KX_WidgetImportSub", "A widget someone shared, from {0}"), WidgetFilesFolder),
                        () => CommunityAddFromFile("widgets"));
             if (CommunityCanUndo("widgets"))
                 AddMineRow("m:undowidget", "remove", Loc("LOC_KX_UndoWidgetRow", "Take off the widget you just added"), Loc("LOC_KX_UndoWidgetRowSub", "From the community gallery or a widget file"),
@@ -501,7 +500,7 @@ namespace KippixHelper
             if (postAll != null)
             {
                 AddPageHeader(Loc("LOC_KX_SecSharing", "SHARING"));
-                AddMineRow("m:post", "link", Loc("LOC_KX_OpenSharePage", "Open the sharing page"), Loc("LOC_KX_OpenSharePageSub", "Kippix's GitHub page: post the files you saved, with a line about them"),
+                AddMineRow("m:post", "link", Loc("LOC_KX_OpenSharePage", "Open the sharing page"), Loc("LOC_KX_OpenSharePageSub", "Post your saved files on Kippix's GitHub page"),
                            () => { PlaySound("select"); OpenLink(postAll); });
             }
             NotifyPageLists();
@@ -521,13 +520,6 @@ namespace KippixHelper
         // =====================================================================
 
         private bool communityChooserFresh;   // Upload / Download just opened (not come back to): the highlight on the kind of the tab you were on
-
-        private void OpenCommunityChooser(string page, string chipKey)
-        {
-            communityFocusKey = chipKey;   // (B comes back on the button)
-            communityChooserFresh = true;
-            OpenPage(page, "", true);
-        }
 
         /// <summary>After the pages' own first highlight: on this row (only when the chooser has just been opened).</summary>
         private void CommunityChooserFocus(string key)
@@ -552,23 +544,23 @@ namespace KippixHelper
             PageSub = Loc("LOC_KX_CommunityUploadSub", "What do you want to share?");
             bool anyWidget = Widgets != null && Widgets.Any(w => w.Config != null);
             AddPageHeader(Loc("LOC_KX_CommunityShareWhat", "SHARE"));
-            PageRows.Add(new PageRow { Key = "u:layouts", Icon = "layout", Text = Loc("LOC_KX_CommunityKindLayout", "Layout"), Sub = Loc("LOC_KX_ShareLayoutSub2", "Your home screen layout, saved with a picture of it, ready to post"),
+            PageRows.Add(new PageRow { Key = "u:layouts", Icon = "layout", Text = Loc("LOC_KX_CommunityKindLayout", "Layout"), Sub = Loc("LOC_KX_ShareLayoutSub2", "Your home screen layout, with a picture"),
                                        Command = new RelayCommand(_ => ShareToCommunity("layouts", null)) });
-            PageRows.Add(new PageRow { Key = "u:gamepages", Icon = "controller", Text = Loc("LOC_KX_CommunityKindGamePage", "Game page layout"), Sub = Loc("LOC_KX_ShareGamePageSub", "Your game page layout (its design, what's on it and where): for a picture of it, upload it from a game's page"),
+            PageRows.Add(new PageRow { Key = "u:gamepages", Icon = "controller", Text = Loc("LOC_KX_CommunityKindGamePage", "Game page layout"), Sub = Loc("LOC_KX_ShareGamePageSub", "Your game page layout and what's on it"),
                                        Command = new RelayCommand(_ => ShareToCommunity("gamepages", null)) });
-            PageRows.Add(new PageRow { Key = "u:looks", Icon = "palette", Text = Loc("LOC_KX_CommunityKindLook", "Look pack"), Sub = string.Format(Loc("LOC_KX_ShareLookSub", "The look you're using, with a picture of it. Now: {0}"), LookPackText),
+            PageRows.Add(new PageRow { Key = "u:looks", Icon = "palette", Text = Loc("LOC_KX_CommunityKindLook", "Look pack"), Sub = string.Format(Loc("LOC_KX_ShareLookSub", "Your current look, {0}, with a picture"), LookPackText),
                                        Command = new RelayCommand(_ => ShareToCommunity("looks", null)) });
             PageRows.Add(new PageRow
             {
                 Key = "u:widgets", Icon = "grid", Text = Loc("LOC_KX_CommunityKindWidget", "Widget"),
-                Sub = anyWidget ? Loc("LOC_KX_ShareWidgetSub2", "One of your widgets or tiles (text, pictures too): you choose which next") : Loc("LOC_KX_NoWidgetsToShare", "No widgets yet: add one in Home settings › Widgets"),
+                Sub = anyWidget ? Loc("LOC_KX_ShareWidgetSub2", "One of your widgets or tiles") : Loc("LOC_KX_NoWidgetsToShare", "No widgets yet: add one in Home settings › Widgets"),
                 Command = new RelayCommand(_ => { if (anyWidget) OpenPage("communityshare", "widgets", true); else PlaySound("back"); })
             });
             string post = CommunityPostUrl(null);
             if (post != null)
             {
                 AddPageHeader(Loc("LOC_KX_SecSharing", "SHARING"));
-                PageRows.Add(new PageRow { Key = "u:post", Icon = "link", Text = Loc("LOC_KX_OpenSharePage", "Open the sharing page"), Sub = Loc("LOC_KX_OpenSharePageSub", "Kippix's GitHub page: post the files you saved, with a line about them"),
+                PageRows.Add(new PageRow { Key = "u:post", Icon = "link", Text = Loc("LOC_KX_OpenSharePage", "Open the sharing page"), Sub = Loc("LOC_KX_OpenSharePageSub", "Post your saved files on Kippix's GitHub page"),
                                            Command = new RelayCommand(_ => { PlaySound("select"); OpenLink(post); }) });
             }
             SetPageStatus(string.Format(Loc("LOC_KX_CommunityUploadNote", "Nothing is uploaded from here: it's saved in {0} with a picture and its gallery entry, ready for you to post. Every one is checked before it goes in the gallery."), ShareFolder));
@@ -613,13 +605,13 @@ namespace KippixHelper
                 });
             }
             AddPageHeader(Loc("LOC_KX_CommunityFromFile", "FROM A FILE"));
-            PageRows.Add(new PageRow { Key = "f:layouts", Icon = "layout", Text = Loc("LOC_KX_CommunityLayoutFile", "Add a layout from a file…"), Sub = Loc("LOC_KX_CommunityLayoutFileSub", "A layout someone sent you (.json, from Downloads, a USB stick…)"),
+            PageRows.Add(new PageRow { Key = "f:layouts", Icon = "layout", Text = Loc("LOC_KX_CommunityLayoutFile", "Add a layout from a file…"), Sub = Loc("LOC_KX_CommunityLayoutFileSub", "A layout file someone sent you"),
                                        Command = new RelayCommand(_ => CommunityAddFromFile("layouts")) });
-            PageRows.Add(new PageRow { Key = "f:gamepages", Icon = "controller", Text = Loc("LOC_KX_CommunityGamePageFile", "Add a game page from a file…"), Sub = Loc("LOC_KX_CommunityGamePageFileSub", "A game page layout someone sent you (.json; a whole layout works too: its game page)"),
+            PageRows.Add(new PageRow { Key = "f:gamepages", Icon = "controller", Text = Loc("LOC_KX_CommunityGamePageFile", "Add a game page from a file…"), Sub = Loc("LOC_KX_CommunityGamePageFileSub", "A game page layout someone sent you"),
                                        Command = new RelayCommand(_ => CommunityAddFromFile("gamepages")) });
-            PageRows.Add(new PageRow { Key = "f:looks", Icon = "palette", Text = Loc("LOC_KX_CommunityLookFile", "Add a look pack from a file…"), Sub = Loc("LOC_KX_LookImportSub2", "A .json look pack (or a saved layout: its look) from Downloads, a USB stick..."),
+            PageRows.Add(new PageRow { Key = "f:looks", Icon = "palette", Text = Loc("LOC_KX_CommunityLookFile", "Add a look pack from a file…"), Sub = Loc("LOC_KX_LookImportSub2", "Add a .json look pack from a file"),
                                        Command = new RelayCommand(_ => CommunityAddFromFile("looks")) });
-            PageRows.Add(new PageRow { Key = "f:widgets", Icon = "grid", Text = Loc("LOC_KX_WidgetImport", "Add from a widget file…"), Sub = string.Format(Loc("LOC_KX_WidgetImportSub", "A widget someone shared (.json, from {0})"), WidgetFilesFolder),
+            PageRows.Add(new PageRow { Key = "f:widgets", Icon = "grid", Text = Loc("LOC_KX_WidgetImport", "Add from a widget file…"), Sub = string.Format(Loc("LOC_KX_WidgetImportSub", "A widget someone shared, from {0}"), WidgetFilesFolder),
                                        Command = new RelayCommand(_ => CommunityAddFromFile("widgets")) });
             if (!repo) SetPageStatus(Loc("LOC_KX_CommunityGetNoRepo", "The gallery needs Kippix's community page, which isn't set up yet, so there's nothing to browse. Adding one from a file works already."));
             CommunityChooserFocus(communityTab == "mine" ? "f:layouts" : "d:" + communityTab);
@@ -790,7 +782,7 @@ namespace KippixHelper
             hits.Add(new SettingHit
             {
                 Page = "community", Title = Loc("LOC_KX_CatCommunity", "Community"),
-                Sub = "community share upload download gallery github layouts game pages game page layouts look packs widgets themes " + Loc("LOC_KX_CatCommunitySub", "Layouts, look packs and widgets: get other people's, share yours"),
+                Sub = "community share upload download gallery github layouts game pages game page layouts look packs widgets themes " + Loc("LOC_KX_CatCommunitySub", "Get and share layouts, look packs and widgets"),
                 Path = PagePath("community", titles), Key = "community",
                 Run = () => OpenCommunity("all", null, false)
             });

@@ -473,31 +473,6 @@ namespace KippixHelper
             return copy;
         }
 
-        private void ExportWidgetFile(WidgetItem w)
-        {
-            if (w == null || w.Config == null) return;
-            try
-            {
-                var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-                var copy = WidgetForFile(w);
-                string name = string.Join("_", WidgetFullName(w.Config).Split(Path.GetInvalidFileNameChars())).Trim();
-                if (name.Length == 0) name = "widget";
-                if (name.Length > 60) name = name.Substring(0, 60);
-                Directory.CreateDirectory(WidgetFilesFolder);
-                string target = Path.Combine(WidgetFilesFolder, name + ".json");
-                for (int i = 2; File.Exists(target); i++) target = Path.Combine(WidgetFilesFolder, name + " (" + i + ").json");
-                File.WriteAllText(target, js.Serialize(new WidgetFile { Widget = copy }), Encoding.UTF8);
-                PlaySound("select");
-                ShowNoticeSafe(Loc("LOC_KX_WgHead", "WIDGETS"), Loc("LOC_KX_WidgetExported", "Saved as a widget file"), target);
-            }
-            catch (Exception ex)
-            {
-                logger.Warn("Kippix: widget file: " + ex.Message);
-                PlaySound("back");
-                ShowNoticeSafe(Loc("LOC_KX_WgHead", "WIDGETS"), Loc("LOC_KX_WidgetExportFailed", "Couldn't save the widget file"), ex.Message);
-            }
-        }
-
         /// <summary>
         /// A widget file's text as a new widget, ready to add (a new id, values in range, addresses checked, a carried picture
         /// written to the tiles folder), or null with the reason. needSwitch: a web snippet / news feed / data widget needs

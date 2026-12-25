@@ -64,7 +64,7 @@ namespace KippixHelper
         private void BuildNexusChoiceRows(string url, bool vortex, bool mo2)
         {
             GameMoreRows.Clear();
-            if (collectionsShown) { collectionsShown = false; Notify("GameCollectionsShown"); Notify("GameMoreListShown"); }
+            if (collectionsShown) { collectionsShown = false; }
             string page = url;
             GameMoreRows.Add(new PickRow
             {

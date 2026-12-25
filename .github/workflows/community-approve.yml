@@ -48,8 +48,8 @@ jobs:
         run: |
           xargs -a "$RUNNER_TEMP/files.txt" -d '\n' git checkout upload --
           python3 -I "$RUNNER_TEMP/community_index.py"
-          git config user.name "Kipping0"
-          git config user.email "343212293+Kipping0@users.noreply.github.com"
+          git config user.name "$GITHUB_REPOSITORY_OWNER"   # (your GitHub name, whatever it is now)
+          git config user.email "${GITHUB_REPOSITORY_OWNER_ID}+${GITHUB_REPOSITORY_OWNER}@users.noreply.github.com"
           git add community/
           if git diff --cached --quiet; then echo "Nothing new: it's already in the gallery."; else
             git commit -q -m "Community: $TITLE" -m "From pull request #$PR, uploaded by $AUTHOR."

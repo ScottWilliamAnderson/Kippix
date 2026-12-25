@@ -448,7 +448,7 @@ namespace KippixHelper
             {
                 AddPageHeader(Loc("LOC_KX_LimitMoreTime", "MORE TIME (A GROWN-UP'S PIN)"));
                 if (string.IsNullOrEmpty(settings.ProfilesPin))
-                    PageRows.Add(new PageRow { Text = Loc("LOC_KX_LimitNoPin", "No grown-ups' PIN is set"), Sub = Loc("LOC_KX_LimitNoPinSub", "Set one in Settings & Customisation › Profiles to give more time from here"), Icon = "lock", Key = "nopin" });
+                    PageRows.Add(new PageRow { Text = Loc("LOC_KX_LimitNoPin", "No grown-ups' PIN is set"), Sub = Loc("LOC_KX_LimitNoPinSub", "Set a PIN in Profiles to give more time"), Icon = "lock", Key = "nopin" });
                 else
                     foreach (int m in new[] { 15, 30, 60 })
                     {
@@ -465,7 +465,7 @@ namespace KippixHelper
             if (ProfilesOn)
                 PageRows.Add(new PageRow { Text = Loc("LOC_KX_WhosPlaying", "Who's playing?"), Sub = Loc("LOC_KX_LimitSwitchSub", "Someone else's turn"), Icon = "friends", Key = "who",
                                            Command = new RelayCommand(_ => { ClosePanels(); ui.BeginInvoke(new Action(OpenWho), DispatcherPriority.Loaded); }) });
-            PageRows.Add(new PageRow { Text = Loc("LOC_KX_LimitOk", "OK"), Sub = Loc("LOC_KX_LimitOkSub", "Back to the games (they can't start until then)"), Icon = "check", Key = "ok", Command = new RelayCommand(_ => ClosePanels()) });
+            PageRows.Add(new PageRow { Text = Loc("LOC_KX_LimitOk", "OK"), Sub = Loc("LOC_KX_LimitOkSub", "Back to the games (they can't start yet)"), Icon = "check", Key = "ok", Command = new RelayCommand(_ => ClosePanels()) });
             PageHint = Loc("LOC_KX_PageHintBack", "");
         }
 
@@ -588,7 +588,7 @@ namespace KippixHelper
                 rows.Add(new PickRow { IsInfo = true, Icon = "lock", Key = "limitpin", Text = Loc("LOC_KX_LimitSetPinFirst", "Set the grown-ups' PIN on the Profiles page: then only a grown-up can change this or give more time") });
             var now = DateTime.Now;
             rows.Add(BoardSwitch("hourglass", "limiton", Loc("LOC_KX_LimitTitle", "Daily time limit"), p.LimitOn,
-                                 string.Format(Loc("LOC_KX_LimitOnSub", "Games started from Playnite as {0} count"), p.Name), Loc("LOC_KX_LimitOffSub", "Off: no limit"),
+                                 string.Format(Loc("LOC_KX_LimitOnSub", "Counts games started from Playnite as {0}"), p.Name), Loc("LOC_KX_LimitOffSub", "Off: no limit"),
                                  () => { p.LimitOn = !p.LimitOn; changed(); BoardRowsAgain(again, "limiton"); }));
             if (!p.LimitOn) return;
 
@@ -623,8 +623,8 @@ namespace KippixHelper
 
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_LimitRunsOut", "WHEN TIME RUNS OUT") });
             rows.Add(BoardSwitch("close", "limitclose", Loc("LOC_KX_LimitCloseGame", "Close the game when time runs out"), p.LimitCloseGame,
-                                 Loc("LOC_KX_LimitCloseOnSub", "A 2-minute warning, then Kippix asks the game to close, as its own close button would. Unsaved progress can be lost. It's never forced: a game that asks first, or doesn't listen, stays open"),
-                                 Loc("LOC_KX_LimitCloseOffSub", "Off: a message says time's up (every few minutes) and the game keeps running"),
+                                 Loc("LOC_KX_LimitCloseOnSub", "A warning, then the game is asked to close (unsaved progress may be lost)"),
+                                 Loc("LOC_KX_LimitCloseOffSub", "Off: a reminder shows and the game keeps running"),
                                  () => { p.LimitCloseGame = !p.LimitCloseGame; changed(); BoardRowsAgain(again, "limitclose"); }));
             rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "limitstart", Text = Loc("LOC_KX_LimitStartInfo", "With no time left, games can't be started: the Time's up page shows, where a grown-up's PIN gives more time. Guest needs the PIN while any profile has a limit") });
 
@@ -640,7 +640,7 @@ namespace KippixHelper
                                        Command = new RelayCommand(_ => { GiveExtraTime(p, mins, false); BoardRowsAgain(again, "limitplus" + mins); }) });
             }
             if (used > 0 || LimitExtraToday(p, now) > 0)
-                rows.Add(new PickRow { Key = "limitclear", Icon = "refresh", Text = Loc("LOC_KX_LimitStartAgain", "Start today again"), Sub = Loc("LOC_KX_LimitStartAgainSub", "Today's played time and extra time go back to nothing"),
+                rows.Add(new PickRow { Key = "limitclear", Icon = "refresh", Text = Loc("LOC_KX_LimitStartAgain", "Start today again"), Sub = Loc("LOC_KX_LimitStartAgainSub", "Resets today's played and extra time"),
                                        Command = new RelayCommand(_ => { p.LimitUsedSec = 0; p.LimitExtraMin = 0; p.LimitPassDay = null; p.LimitDay = LimitDayKey(DateTime.Now); limitWarn10 = limitWarn2 = limitWarn0 = false; changed(); BoardRowsAgain(again, "limiton"); }) });
         }
     }

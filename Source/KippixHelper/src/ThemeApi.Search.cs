@@ -83,11 +83,9 @@ namespace KippixHelper
         private bool searchHooked;
 
         public bool IsSearchOpen { get { return openPanel == "search"; } }
-        public string SearchText { get { return searchText.ToString(); } }
         // (1.0.7) the Console design (Settings › Layout changes WIP › Keyboard search, 2 of 2)
         private bool SearchV2 { get { return LabLook("search") == 1; } }
         public bool SearchDesign2 { get { return SearchV2; } }
-        public bool SearchDesignDefault { get { return !SearchV2; } }
         private int searchKeysFor = -1;
         private bool searchSymbols;
         private int searchCaret;   // where the next letter goes (the Console design's ‹ › move it; otherwise always the end)
@@ -99,7 +97,6 @@ namespace KippixHelper
         private string searchFilter = "all";
         public bool HasSearchText { get { return searchText.Length > 0; } }
         public bool ShowSearchRecent { get { return settings.SearchShowRecent && searchText.Length == 0 && SearchRecent != null && SearchRecent.Count > 0; } }   // (1.0.7: only when switched on)
-        public bool HasSearchHits { get { return SearchHits != null && SearchHits.Count > 0; } }
         public string SearchCountText { get; private set; }
 
         private void InitSearch()
@@ -236,7 +233,7 @@ namespace KippixHelper
             searchPick = null;
             if (SearchKeyRows == null) InitSearch();
             if (searchKeysFor != LabLook("search")) { searchSymbols = false; BuildSearchKeys(); }
-            Notify("SearchDesign2"); Notify("SearchDesignDefault");
+            Notify("SearchDesign2");
             if (openPanel != "search") TogglePanel("search");
             searchText.Clear();
             searchCaret = 0;
@@ -276,7 +273,7 @@ namespace KippixHelper
 
         private void NotifySearch()
         {
-            foreach (string n in new[] { "SearchText", "HasSearchText", "ShowSearchRecent", "HasSearchHits", "SearchCountText", "SearchTextBefore", "SearchTextAfter", "SearchGhost" }) Notify(n);
+            foreach (string n in new[] { "HasSearchText", "ShowSearchRecent", "SearchCountText", "SearchTextBefore", "SearchTextAfter", "SearchGhost" }) Notify(n);
         }
 
         private void PressSearchKey(string key)

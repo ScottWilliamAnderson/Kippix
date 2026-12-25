@@ -522,12 +522,6 @@ namespace KippixHelper
             return list;
         }
 
-        private string LookFontName(string id, bool title)
-        {
-            foreach (var p in LookFontChoices(title)) if (p.Key == (id ?? "")) return p.Value;
-            return string.IsNullOrEmpty(id) ? "" : id;
-        }
-
         // ---------------- the top bar, and the highlighted card's zoom ----------------
 
         private ScaleTransform lookBarScale;
@@ -863,7 +857,7 @@ namespace KippixHelper
                 rows.Add(new PickRow
                 {
                     Key = "pack:" + p.Id, Text = p.Style.Name, IsSelected = cur == p.Id, Picture = LookSwatch(p.Style),
-                    Sub = string.Format(Loc("LOC_KX_LookPackSub", "Saved {0} · X: share, update or delete"), p.When.ToString("d MMM yyyy", CultureInfo.CurrentCulture)),
+                    Sub = string.Format(Loc("LOC_KX_LookPackSub", "Saved {0}"), p.When.ToString("d MMM yyyy", CultureInfo.CurrentCulture)),
                     Command = new RelayCommand(_ => UseLookPack(pack.Style, pack.Id))
                 });
             }
@@ -876,14 +870,14 @@ namespace KippixHelper
             {
                 // (r15: Upload, like Community › Yours › Upload your look; adding one from a file is on Community › Yours)
                 Key = "lpupload", Icon = "upload", Text = Loc("LOC_KX_LookUploadPack", "Upload look pack"),
-                Sub = string.Format(Loc("LOC_KX_ShareLookSub", "The look you're using, with a picture of it. Now: {0}"), LookPackText), Command = new RelayCommand(_ => ShareToCommunity("looks", null))
+                Sub = string.Format(Loc("LOC_KX_ShareLookSub", "Your current look, {0}, with a picture"), LookPackText), Command = new RelayCommand(_ => ShareToCommunity("looks", null))
             });
             rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "lpwhere", Text = string.Format(Loc("LOC_KX_LookFolder", "Your packs are kept in {0}. A saved layout (and a community layout) has its look in it too."), LooksFolder) });
             rows.Add(CommunityNoteRow("looks", Loc("LOC_KX_CommunityNoteLooks", "Look packs other people have made, and sharing yours")));
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecReset", "RESET") });
             rows.Add(new PickRow
             {
-                Key = "lpreset", Icon = "refresh", Text = Loc("LOC_KX_ResetThisPage", "Reset this page"), Sub = Loc("LOC_KX_ResetThisPageSub", "Resets this page to default"),
+                Key = "lpreset", Icon = "refresh", Text = Loc("LOC_KX_ResetThisPage", "Reset this page"), Sub = Loc("LOC_KX_ResetThisPageSub", "Puts everything on this page back to default"),
                 Command = new RelayCommand(_ => AskLookReset())
             });
         }
@@ -907,7 +901,7 @@ namespace KippixHelper
                     GoBackTo("lookpacks", "pack:" + p.Id);
                 })
             });
-            rows.Add(new PickRow { Key = "lpshare", Icon = "download", Text = Loc("LOC_KX_LookShare", "Save a copy to..."), Sub = Loc("LOC_KX_LookShareSub", "To send it to someone (a USB stick, Downloads...)"), Command = new RelayCommand(_ => ShareLookPack(p)) });
+            rows.Add(new PickRow { Key = "lpshare", Icon = "download", Text = Loc("LOC_KX_LookShare", "Save a copy to…"), Sub = Loc("LOC_KX_LookShareSub", "Save it to send to someone"), Command = new RelayCommand(_ => ShareLookPack(p)) });
             rows.Add(new PickRow
             {
                 Key = "lpdelete", Icon = "trash", Text = Loc("LOC_KX_LookDelete", "Delete this pack"), Sub = Loc("LOC_KX_LookDeleteSub", "The look you're using stays as it is"),

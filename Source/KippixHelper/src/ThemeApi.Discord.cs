@@ -76,10 +76,6 @@ namespace KippixHelper
 
         public string DiscordStatusText { get { return dStatus; } }
         public string CallName { get { return dCall; } }
-        public int DiscordUnreadCount { get { return dUnread; } }
-        public bool HasDiscordUnread { get { return dUnread > 0; } }
-        public bool IsDiscordRunning { get { return dRunning; } }
-        public Brush DiscordDotBrush { get { return dInCall ? GreenBrush : WhiteBrush; } }
         public bool ShowDiscordStart { get { return !dRunning; } }
         public bool ShowDiscordControls { get { return dRunning && dReady; } }
         public bool IsInCall { get { return dInCall; } }
@@ -178,8 +174,8 @@ namespace KippixHelper
                 }
             }
 
-            foreach (string n in new[] { "DiscordStatusText", "CallName", "DiscordUnreadCount", "HasDiscordUnread", "IsDiscordRunning",
-                                         "DiscordDotBrush", "ShowDiscordStart", "ShowDiscordControls", "IsInCall",
+            foreach (string n in new[] { "DiscordStatusText", "CallName",
+                                         "ShowDiscordStart", "ShowDiscordControls", "IsInCall",
                                          "ShowDiscordConnect", "MuteLabel", "DeafenLabel", "ChatsLabel", "ChatCanCall" })
                 Notify(n);
             UpdateShortcutStatus();
@@ -547,7 +543,7 @@ namespace KippixHelper
         {
             string time = settings.Clock24h ? t.ToString("HH:mm") : t.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
             if (t.Date == DateTime.Today) return time;
-            if (t.Date == DateTime.Today.AddDays(-1)) return Loc("LOC_KX_Yesterday", "Yesterday") + " " + time;
+            if (t.Date == DateTime.Today.AddDays(-1)) return Loc("LOC_KX_YesterdayCap", "Yesterday") + " " + time;
             return t.ToString("d MMM") + " " + time;
         }
 

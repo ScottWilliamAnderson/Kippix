@@ -170,6 +170,7 @@ namespace KippixOverlay
                 if (e == null || c == null || !c.AchToasts) return;
                 bool progress = P(e, "IsProgressUpdate") is bool && (bool)P(e, "IsProgressUpdate");
                 if (progress && !c.AchToastProgress) return;
+                if (P(e, "IsFriendUnlock") is bool && (bool)P(e, "IsFriendUnlock")) return;   // (a friend's unlock: not one of yours)
                 object pct = P(e, "GlobalPercent");
                 var it = new AchToastItem
                 {

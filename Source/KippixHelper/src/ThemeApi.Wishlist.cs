@@ -190,7 +190,7 @@ namespace KippixHelper
                         // stay on the page: the store's own "sign in" link at the top works from here
                         steamLoginSeen = false;
                         ShowNotice(Loc("LOC_KX_CardSteam", "STEAM"), Loc("LOC_KX_SteamNotSignedIn", "Steam didn't sign you in"),
-                                   Loc("LOC_KX_SteamNotSignedInSub", "Use \"sign in\" at the top of the page, then come back to the store's front page"), "", null);
+                                   Loc("LOC_KX_SteamNotSignedInSub", "Sign in at the top, then return to the store front page"), "", null);
                         return;
                     }
                     steamSigningIn = false;
@@ -238,7 +238,7 @@ namespace KippixHelper
                 BrowserCommand("StopCommand");
                 logger.Info("Kippix: Steam sign-in page still reloading after clearing (" + u.Host + u.AbsolutePath + ")");
                 ShowNotice(Loc("LOC_KX_CardSteam", "STEAM"), Loc("LOC_KX_SteamLoop", "Steam's sign-in keeps reloading"),
-                           Loc("LOC_KX_SteamLoopSub2", "Stopped it. Try Settings & Customisation › Store settings › Sign in to the Steam store"), "", null);
+                           Loc("LOC_KX_SteamLoopSub2", "Stopped. Try signing in from Store settings"), "", null);
                 return;
             }
             steamLoopFixing = true;
@@ -258,7 +258,7 @@ namespace KippixHelper
                     steamChecking = false;
                     steamSignInGen++;
                     ShowNotice(Loc("LOC_KX_CardSteam", "STEAM"), Loc("LOC_KX_SteamSignInAgain", "Sign in to Steam once more"),
-                               Loc("LOC_KX_SteamSignInAgainSub", "An old Steam sign-in was in the way: it's cleared"), "", null);
+                               Loc("LOC_KX_SteamSignInAgainSub", "An old Steam sign-in was cleared"), "", null);
                     steamLoginLoads.Clear();   // (what loaded meanwhile isn't the new page's doing)
                     steamLoginLoopPage = null;
                     SetBrowserValue("Address", "https://store.steampowered.com/login/" + (cart ? "?redir=cart%2F" : ""));
@@ -478,7 +478,7 @@ namespace KippixHelper
                     wishSignInBackoff = signin ? DateTime.Now.AddMinutes(10) : DateTime.MinValue;   // (signing in again clears it)
                     if (signin)
                     {
-                        WishImportText = Loc("LOC_KX_WishSteamSignIn3", "Couldn't add to Steam: you're not signed in to the Steam store in Playnite. Settings & Customisation › Store settings › Sign in to the Steam store.");
+                        WishImportText = Loc("LOC_KX_WishSteamSignIn3", "Couldn't add it to Steam: you're not signed in to the Steam store. Sign in from Settings › Store settings.");
                         try { api.Notifications.Add(new Playnite.SDK.NotificationMessage("bbfs-steamwish", WishImportText, Playnite.SDK.NotificationType.Info)); } catch (Exception) { }
                     }
                     else if (ok > 0 || tell) WishImportText = string.Format(Loc("LOC_KX_WishSentCount", "{0} of {1} are on your Steam wishlist now"), ok, todo.Count);

@@ -126,11 +126,6 @@ namespace KippixHelper
         }
 
         private const int PcgwFileVersion = 1;
-        private const int PcgwBulkPage = 200;   // (0.82: was 500; smaller pages answer within the time limit when the wiki is slow)
-        private const int PcgwBulkDays = 30;
-        private const int PcgwBulkSpacingMs = 1100;
-        private const int PcgwBulkTimeoutMs = 60000;
-        private static volatile bool pcgwNoJoin;   // (0.82) the query with the Steam app ids failed: the plain one (names only) for the rest of the session
         private const string PcgwApi = "https://www.pcgamingwiki.com/w/api.php";
 
         private PcgwFile pcgwFile;
@@ -168,21 +163,6 @@ namespace KippixHelper
                 logger.Info("Kippix: split screen: PCGamingWiki lists read in " + watch.ElapsedMilliseconds + " ms (local "
                             + (pcgwLocalIdx != null ? pcgwLocalIdx.Count + (pcgwLocalIdx.Complete ? "" : ", partial") : "none") + ", online "
                             + (pcgwOnlineIdx != null ? pcgwOnlineIdx.Count + (pcgwOnlineIdx.Complete ? "" : ", partial") : "none") + ")");
-            }
-        }
-
-        private void SavePcgwFile()
-        {
-            lock (pcgwFileLock)
-            {
-                try
-                {
-                    string file = PcgwFilePath, tmp = file + ".tmp";
-                    Directory.CreateDirectory(Path.GetDirectoryName(file));
-                    File.WriteAllText(tmp, new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(pcgwFile), Encoding.UTF8);
-                    if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
-                }
-                catch (Exception ex) { logger.Warn("Kippix: split screen: splitscreen-pcgw.json couldn't be saved: " + ex.Message); }
             }
         }
 
@@ -247,185 +227,11 @@ namespace KippixHelper
             return null;
         }
 
-        /// <summary>The set needs downloading: never done, partly done, or over a month old.</summary>
-        private static bool PcgwSetNeeded(PcgwSet set)
-        {
-            return set == null || !set.Complete || (DateTime.UtcNow - set.At.ToUniversalTime()).TotalDays >= PcgwBulkDays;
-        }
-
         /// <summary>
         /// The one-time download (and the monthly refresh) while the page is open: the local list, then the online one if
         /// you're looking at Online. One request at a time; leaving the page stops it (what's done is kept and carried on).
         /// </summary>
         private void EnsurePcgwBulk() { EnsurePcgwPages(); }   // (0.83: PCGamingWiki refuses Cargo queries now: ThemeApi.SplitPages.cs reads each game's page)
-
-        /// <summary>The Cargo bulk download (r13 – 0.82). PCGamingWiki now answers "You don't have permission to run arbitrary Cargo
-        /// queries", so it isn't started; kept for if that changes.</summary>
-        private void EnsurePcgwBulkCargo()
-        {
-            if (pcgwRunning || !pcgwLoaded) return;
-            bool wantLocal, wantOnline;
-            lock (pcgwFileLock)
-            {
-                wantLocal = PcgwSetNeeded(pcgwFile.Local);
-                wantOnline = settings.SplitOnline && PcgwSetNeeded(pcgwFile.Online);
-            }
-            if (!wantLocal && !wantOnline) return;
-            pcgwRunning = true;
-            pcgwBusy = pcgwDown = false;
-            int gen = pageGen;
-            KippixShared.SafeWork.Queue(_ =>
-            {
-                try
-                {
-                    Func<bool> left = () => Volatile.Read(ref pageGen) != gen;
-                    bool ok = true;
-                    // the online list first when that's what you're looking at (the local one carries on after)
-                    if (settings.SplitOnline && wantOnline) ok = PcgwDownload(true, gen, left);
-                    if (ok && !left()) { lock (pcgwFileLock) wantLocal = PcgwSetNeeded(pcgwFile.Local); }
-                    if (ok && !left() && wantLocal) ok = PcgwDownload(false, gen, left);
-                    if (ok && !left() && settings.SplitOnline) { bool more; lock (pcgwFileLock) more = PcgwSetNeeded(pcgwFile.Online); if (more) PcgwDownload(true, gen, left); }
-                }
-                catch (Exception ex) { logger.Warn("Kippix: split screen: PCGamingWiki download: " + ex.Message); pcgwDown = true; }   // (not started again at once: no retry loop)
-                pcgwRunning = false;
-                pcgwRunningKind = null;
-                OnUi(() =>
-                {
-                    if (openPanel != "page" || pageKey != "splitscreen") return;
-                    ApplySplitResults();
-                    if (gen != pageGen) EnsurePcgwBulk();   // (left and came back while a request was out: carry on)
-                    else if (settings.SplitOnline && !pcgwBusy && !pcgwDown) { bool more; lock (pcgwFileLock) more = PcgwSetNeeded(pcgwFile.Online); if (more) EnsurePcgwBulk(); }
-                });
-            });
-        }
-
-        /// <summary>One list, page by page. False if it stopped on PCGamingWiki (busy / not answering).</summary>
-        private bool PcgwDownload(bool online, int gen, Func<bool> left)
-        {
-            string kind = online ? "online" : "local";
-            PcgwSet set, old;
-            bool refresh;
-            lock (pcgwFileLock)
-            {
-                old = online ? pcgwFile.Online : pcgwFile.Local;
-                refresh = old != null && old.Complete;   // a month on: downloaded again, the old one used meanwhile
-                set = old != null && !old.Complete ? old : new PcgwSet { At = DateTime.UtcNow };
-                if (set.Rows == null) set.Rows = new List<PcgwRow>();
-                if (!refresh)
-                {
-                    if (online) pcgwFile.Online = set; else pcgwFile.Local = set;
-                    pcgwRunningKind = kind;   // (the progress line: only for the first download)
-                }
-            }
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            string col = online ? "Online" : "Local";
-            string tables, joinOn, fields;
-            Action plainQuery = () =>
-            {
-                tables = "Multiplayer"; joinOn = null;
-                fields = "Multiplayer._pageName=P,Multiplayer." + col + "=Y,Multiplayer." + col + "_players=N,Multiplayer." + col + "_modes=M";
-            };
-            tables = "Multiplayer,Infobox_game";
-            joinOn = "Multiplayer._pageID=Infobox_game._pageID";
-            fields = "Multiplayer._pageName=P,Infobox_game.Steam_AppID=S,Multiplayer." + col + "=Y,Multiplayer." + col + "_players=N,Multiplayer." + col + "_modes=M";
-            if (pcgwNoJoin) plainQuery();
-            string where = "Multiplayer." + col + "=\"true\" OR Multiplayer." + col + "=\"limited\"";
-            logger.Info("Kippix: split screen: PCGamingWiki " + kind + " list: " + (refresh ? "monthly refresh" : set.Offset > 0 ? "carrying on from " + set.Offset : "first download") + " started");
-
-            if (set.Total <= 0)
-            {
-                // how many there are (for "3 of 14"); not essential, so a refusal is fine
-                int status, ra; string problem;
-                var cnt = PcgwRequest(tables, joinOn, "COUNT(*)=C", where, null, 0, 1, out status, out problem, out ra);
-                int c;
-                if (cnt != null && cnt.Count > 0 && int.TryParse(Field(cnt[0], "C"), NumberStyles.Integer, CultureInfo.InvariantCulture, out c) && c > 0) set.Total = c;
-                logger.Info("Kippix: split screen: PCGamingWiki " + kind + " count: " + (set.Total > 0 ? set.Total.ToString(CultureInfo.InvariantCulture) : "not given (" + status + " " + (problem ?? "") + ")"));
-                PcgwPace();
-            }
-            pcgwPagesAll = set.Total > 0 ? (int)Math.Ceiling(set.Total / (double)PcgwBulkPage) : 0;
-
-            int tries = 0, pageMax = 0;   // (pageMax: the most rows a page has brought, in case PCGamingWiki gives fewer than asked for)
-            bool first = true;
-            while (!left())
-            {
-                if (online && !settings.SplitOnline) return true;   // (back to Together on this PC: the online list waits)
-                pcgwPageNow = set.Offset / Math.Max(1, pageMax > 0 ? pageMax : PcgwBulkPage) + 1;
-                if (!refresh && first) SplitRefresh(gen);   // ("Getting player counts (1 of 14)…"; after that, each page's refresh says it)
-                first = false;
-                var pw = System.Diagnostics.Stopwatch.StartNew();
-                int status, retryAfter;
-                string problem;
-                var rows = PcgwRequest(tables, joinOn, fields, where, "Multiplayer._pageID", set.Offset, PcgwBulkPage, out status, out problem, out retryAfter);
-                string head = "Kippix: split screen: PCGamingWiki " + kind + " list page " + pcgwPageNow + (pcgwPagesAll > 0 ? " of " + pcgwPagesAll : "") + ", " + pw.ElapsedMilliseconds + " ms, ";
-                if (rows == null)
-                {
-                    if ((status == 429 || status == 503) && tries < 5)
-                    {
-                        int wait = retryAfter > 0 ? Math.Min(60000, Math.Max(1000, retryAfter)) : Math.Min(30000, 2000 << tries);
-                        tries++;
-                        logger.Info(head + status + " busy, waiting " + (wait / 1000.0).ToString("0.#", CultureInfo.InvariantCulture) + " s");
-                        if (!SleepUnless(wait, left)) return true;
-                        continue;
-                    }
-                    // (0.82) not busy, just no good answer (timed out, a server error, an error in the answer): once, the simpler query
-                    // without the join (games are then matched by name only), which the wiki answers much faster
-                    if (!pcgwNoJoin && joinOn != null)
-                    {
-                        pcgwNoJoin = true;
-                        plainQuery();
-                        tries = 0;
-                        logger.Info(head + "no good answer (" + status + " " + (problem ?? "?") + "): trying the simpler query (names only)");
-                        if (!SleepUnless(1500, left)) return true;
-                        continue;
-                    }
-                    if (status == 0 && tries < 2) { tries++; logger.Info(head + "no answer (" + (problem ?? "?") + "), trying again"); if (!SleepUnless(3000, left)) return true; continue; }
-                    logger.Info(head + "stopped: " + status + " " + (problem ?? "") + " (carries on next time the page is open)");
-                    if (status == 429 || status == 503) pcgwBusy = true; else pcgwDown = true;
-                    return false;
-                }
-                tries = 0;
-                var got = rows.Select(r => new PcgwRow
-                {
-                    P = Field(r, "P").Trim(), S = Field(r, "S").Trim(), Y = Field(r, "Y").Trim().ToLowerInvariant(),
-                    N = MaxNumber(Field(r, "N")), M = Field(r, "M").Trim()
-                }).Where(r => r.P.Length > 0).ToList();
-                logger.Info(head + status + " OK, " + rows.Count + " rows");
-                lock (set) { set.Rows.AddRange(got); set.Offset += rows.Count; }
-                bool shortPage = pageMax > 0 && rows.Count < pageMax;
-                pageMax = Math.Max(pageMax, rows.Count);
-                if (pageMax > 0 && set.Total > 0) pcgwPagesAll = (int)Math.Ceiling(set.Total / (double)pageMax);
-                if (rows.Count == 0 || (set.Total > 0 ? set.Offset >= set.Total : (shortPage || rows.Count < Math.Min(PcgwBulkPage, pageMax)))) set.Complete = true;
-                if (refresh)
-                {
-                    if (set.Complete) lock (pcgwFileLock) { if (online) pcgwFile.Online = set; else pcgwFile.Local = set; }
-                }
-                pcgwPageNow = set.Offset / Math.Max(1, pageMax) + 1;   // (the next one, for the progress line)
-                if (!refresh || set.Complete)
-                {
-                    SavePcgwFile();   // (what's done is kept: a first download carries on next time)
-                    var idx = BuildPcgwIndex(set);
-                    if (online) pcgwOnlineIdx = idx; else pcgwLocalIdx = idx;
-                    SplitRefresh(gen);   // (the page refines as each page arrives)
-                }
-                if (set.Complete)
-                {
-                    logger.Info("Kippix: split screen: PCGamingWiki " + kind + " list done: " + set.Rows.Count + " games in " + watch.ElapsedMilliseconds + " ms");
-                    if (pcgwRunningKind == kind) pcgwRunningKind = null;
-                    return true;
-                }
-                PcgwPace();
-            }
-            return true;
-        }
-
-        private static DateTime pcgwLastStart = DateTime.MinValue;
-
-        /// <summary>At least PcgwBulkSpacingMs between requests (polite to PCGamingWiki).</summary>
-        private static void PcgwPace()
-        {
-            double since = (DateTime.UtcNow - pcgwLastStart).TotalMilliseconds;
-            if (since < PcgwBulkSpacingMs) Thread.Sleep((int)(PcgwBulkSpacingMs - since));
-        }
 
         private static bool SleepUnless(int ms, Func<bool> stop)
         {
@@ -525,26 +331,6 @@ namespace KippixHelper
                     EnsurePcgwBulk();
                 });
             });
-        }
-
-        private string SplitKindText()
-        {
-            switch (settings.SplitScreenKind)
-            {
-                case 1: return Loc("LOC_KX_SplitKindSplit", "Split screen");
-                case 2: return Loc("LOC_KX_SplitKindShared", "Shared screen");
-                default: return Loc("LOC_KX_SplitKindAny", "Split or shared screen");
-            }
-        }
-
-        private string SplitModeText()
-        {
-            switch (settings.SplitMode)
-            {
-                case 1: return Loc("LOC_KX_SplitModeCoop", "Co-op");
-                case 2: return Loc("LOC_KX_SplitModeVersus", "Versus");
-                default: return Loc("LOC_KX_SplitModeAny", "Co-op or versus");
-            }
         }
 
         private static int NextStep(int[] steps, int now)
@@ -888,97 +674,6 @@ namespace KippixHelper
                 if (int.TryParse(m.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out p) && p > best && p < 100000) best = p;
             }
             return best > 0 ? best : -1;
-        }
-
-        private static string Field(Dictionary<string, object> row, string name)
-        {
-            if (row == null) return "";
-            object v;
-            if (row.TryGetValue(name, out v) && v != null) return Convert.ToString(v, CultureInfo.InvariantCulture);
-            return "";
-        }
-
-        /// <summary>
-        /// One PCGamingWiki Cargo query: the rows' fields (by the names given after "="), or null with status (the HTTP status;
-        /// 200 with an error answer; 0 no answer at all), what went wrong, and a Retry-After in ms (0 none).
-        /// </summary>
-        private static List<Dictionary<string, object>> PcgwRequest(string tables, string joinOn, string fields, string where, string orderBy, int offset, int limit,
-                                                                  out int status, out string problem, out int retryAfterMs)
-        {
-            status = 0;
-            problem = null;
-            retryAfterMs = 0;
-            pcgwLastStart = DateTime.UtcNow;
-            string url = PcgwApi + "?action=cargoquery&format=json&limit=" + limit
-                       + (offset > 0 ? "&offset=" + offset : "")
-                       + "&tables=" + Uri.EscapeDataString(tables)
-                       + (joinOn != null ? "&join_on=" + Uri.EscapeDataString(joinOn) : "")
-                       + "&fields=" + Uri.EscapeDataString(fields)
-                       + "&where=" + Uri.EscapeDataString(where)
-                       + (orderBy != null ? "&order_by=" + Uri.EscapeDataString(orderBy) : "");
-            string text;
-            try
-            {
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-                var req = (HttpWebRequest)WebRequest.Create(url);
-                req.UserAgent = "Kippix/1.0 (Playnite add-on; split screen player counts, one bulk download a month)";
-                req.Accept = "application/json";
-                req.Timeout = PcgwBulkTimeoutMs;
-                req.ReadWriteTimeout = PcgwBulkTimeoutMs;
-                req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-                using (var resp = (HttpWebResponse)req.GetResponse())
-                using (var rd = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                {
-                    status = (int)resp.StatusCode;
-                    text = rd.ReadToEnd();
-                }
-            }
-            catch (WebException ex)
-            {
-                var http = ex.Response as HttpWebResponse;
-                if (http == null)
-                {
-                    problem = ex.Status == WebExceptionStatus.Timeout ? "timed out" : ex.Message;
-                    return null;
-                }
-                try
-                {
-                    status = (int)http.StatusCode;
-                    string ra = http.Headers["Retry-After"];
-                    int secs;
-                    if (!string.IsNullOrEmpty(ra) && int.TryParse(ra.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out secs) && secs > 0) retryAfterMs = secs * 1000;
-                    problem = http.StatusDescription + (string.IsNullOrEmpty(ra) ? "" : " [Retry-After " + ra + "]");
-                }
-                finally { try { http.Close(); } catch (Exception) { } }
-                return null;
-            }
-            catch (Exception ex)
-            {
-                problem = ex.Message;
-                return null;
-            }
-            Dictionary<string, object> root = null;
-            try { root = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(text) as Dictionary<string, object>; }
-            catch (Exception ex) { problem = "not JSON: " + ex.Message; return null; }
-            object rows;
-            if (root == null || !root.TryGetValue("cargoquery", out rows) || !(rows is object[]))
-            {
-                object err;
-                var e = root != null && root.TryGetValue("error", out err) ? err as Dictionary<string, object> : null;
-                object info = null;
-                if (e != null && !e.TryGetValue("info", out info)) e.TryGetValue("code", out info);
-                problem = info != null ? Convert.ToString(info, CultureInfo.InvariantCulture) : "no cargoquery in the answer";
-                if (problem.Length > 200) problem = problem.Substring(0, 200) + "…";
-                return null;
-            }
-            var list = new List<Dictionary<string, object>>();
-            foreach (var r in (object[])rows)
-            {
-                var d = r as Dictionary<string, object>;
-                object t;
-                if (d != null && d.TryGetValue("title", out t) && t is Dictionary<string, object>) list.Add((Dictionary<string, object>)t);
-            }
-            return list;
         }
     }
 }

@@ -12,6 +12,8 @@ import subprocess
 import sys
 
 SAFE = re.compile(r"^community/(layouts|gamepages|looks|widgets|previews|previews/gamepages|previews/looks|previews/widgets|entries/(layouts|gamepages|looks|widgets))/[A-Za-z0-9._-]+\.(json|jpg)$")
+# The maker's own uploads are known by the name of the day: Kipping0, then kipping1.
+OWNER_NAMES = {"kipping0", "kipping1"}
 MAX_JSON = 8 * 1024 * 1024
 MAX_JPG = 3 * 1024 * 1024
 
@@ -21,6 +23,13 @@ def slug(s):
     while "--" in out:
         out = out.replace("--", "-")
     return out
+
+
+def own_names(author):
+    """The endings of this person's own files. The repository's owner keeps the ones from before a change of name."""
+    if author and author == slug(os.environ.get("GITHUB_REPOSITORY_OWNER")):
+        return {author} | OWNER_NAMES
+    return {author} if author else set()
 
 
 def main():

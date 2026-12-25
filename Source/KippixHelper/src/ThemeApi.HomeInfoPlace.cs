@@ -39,9 +39,9 @@ namespace KippixHelper
         {
             get
             {
-                return LogoAnchorNow == 1 ? Loc("LOC_KX_LogoAnchorCentreSub", "Every game's logo is centred on the same spot, wherever you put it")
-                     : LogoAnchorNow == 2 ? Loc("LOC_KX_LogoAnchorRightSub", "Every game's logo ends at the same spot (its right edge)")
-                     : Loc("LOC_KX_LogoAnchorLeftSub", "The next game's logo starts where this one starts, so a smaller logo sits further left");
+                return LogoAnchorNow == 1 ? Loc("LOC_KX_LogoAnchorCentreSub", "Every game's logo is centred on the same spot")
+                     : LogoAnchorNow == 2 ? Loc("LOC_KX_LogoAnchorRightSub", "Every game's logo ends at the same spot")
+                     : Loc("LOC_KX_LogoAnchorLeftSub", "Every game's logo starts at the same spot");
             }
         }
 

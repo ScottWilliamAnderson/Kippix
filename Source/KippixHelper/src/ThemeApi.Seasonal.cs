@@ -45,13 +45,13 @@ namespace KippixHelper
         {
             switch (k)
             {
-                case "snow": return Loc("LOC_KX_SeasonSnowDates", "1 December to the end of February");
-                case "halloween": return Loc("LOC_KX_SeasonHalloweenDates", "20 October to 1 November");
-                case "christmas": return Loc("LOC_KX_SeasonChristmasDates", "1 to 30 December");
-                case "newyear": return Loc("LOC_KX_SeasonNewYearDates", "31 December to 2 January");
-                case "valentine": return Loc("LOC_KX_SeasonValentineDates", "10 to 14 February");
-                case "spring": return Loc("LOC_KX_SeasonSpringDates", "20 March to the end of May");
-                case "autumn": return Loc("LOC_KX_SeasonAutumnDates", "22 September to the end of November");
+                case "snow": return Loc("LOC_KX_SeasonSnowDates", "1st December to the end of February");
+                case "halloween": return Loc("LOC_KX_SeasonHalloweenDates", "20th October to 1st November");
+                case "christmas": return Loc("LOC_KX_SeasonChristmasDates", "1st to 30th December");
+                case "newyear": return Loc("LOC_KX_SeasonNewYearDates", "31st December to 2nd January");
+                case "valentine": return Loc("LOC_KX_SeasonValentineDates", "10th to 14th February");
+                case "spring": return Loc("LOC_KX_SeasonSpringDates", "20th March to the end of May");
+                case "autumn": return Loc("LOC_KX_SeasonAutumnDates", "22nd September to the end of November");
             }
             return "";
         }
@@ -138,14 +138,14 @@ namespace KippixHelper
             var rows = SeasonalRows;
             rows.Clear();
             Action again = () => { BuildSeasonalRows(); };
-            rows.Add(BoardSwitch("sun", "seasonal", Loc("LOC_KX_SeasonalOn", "Seasonal touches"), settings.SeasonalOn,
-                                 SeasonalSummary, Loc("LOC_KX_SeasonalOff", "Off: the home screen as usual"),
+            rows.Add(BoardSwitch("sun", "seasonal", Loc("LOC_KX_SeasonalOn", "Seasonal effects"), settings.SeasonalOn,
+                                 SeasonalSummary, Loc("LOC_KX_SeasonalOff", "Off"),
                                  () => { settings.SeasonalOn = !settings.SeasonalOn; SeasonalChanged("seasonal"); }));
             if (!settings.SeasonalOn) return;
             rows.Add(new PickRow
             {
                 Key = "seasonmode", Icon = "calendar",
-                Text = settings.SeasonalMode == 0 ? Loc("LOC_KX_SeasonAuto", "When: automatic by date") : Loc("LOC_KX_SeasonAlways", "When: always on"),
+                Text = settings.SeasonalMode == 0 ? Loc("LOC_KX_SeasonAuto", "On by season") : Loc("LOC_KX_SeasonAlways", "When: always on"),
                 Sub = settings.SeasonalMode == 0 ? Loc("LOC_KX_SeasonAutoSub", "Each one shows in its own season (A: always on)") : Loc("LOC_KX_SeasonAlwaysSub", "Every one switched on below shows all year (A: automatic by date)"),
                 Command = new RelayCommand(_ => { settings.SeasonalMode = 1 - settings.SeasonalMode; SeasonalChanged("seasonmode"); })
             });

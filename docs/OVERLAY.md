@@ -34,6 +34,15 @@ keyboard: arrows, Enter, Esc, and Q / E or Tab for tabs.
 The overlay opens only while a game is running (or a full-screen program other than Playnite is in front), so it never
 gets in the way in Kippix itself.
 
+### Two looks
+
+- **Side panel** (default): slides in from the left, as a list.
+- **Bottom bar**: comes up from the bottom of the screen, with the game still in view above it. Home and Party are tiles side
+  by side, so **left / right** moves along them. Pages with sliders and options are a list in the middle of the bar.
+
+Choose with **Opens as**, in Kippix (Settings › General settings › In-game overlay), in the overlay (Settings › Plugin settings ›
+Look) or in desktop mode.
+
 ### What happens to the game
 
 Choose in the overlay's settings, under **When the overlay opens**:
@@ -44,7 +53,10 @@ Choose in the overlay's settings, under **When the overlay opens**:
 - **Automatic**: online and MMO games keep running; everything else pauses. A game counts as online when Playnite lists a
   feature or genre with "online", "MMO" or "Massively Multiplayer".
 
-The overlay never pauses, suspends, injects into or reads the game itself, and it's left out of your screenshots and
+**Freeze the game while it's open** (off, emulators only, or all games) pauses the game's program until the overlay closes, for
+emulators that read the controller even behind it. It's never used on a game that keeps running.
+
+Apart from that the overlay never injects into or reads the game itself, and it's left out of your screenshots and
 recordings.
 
 ---

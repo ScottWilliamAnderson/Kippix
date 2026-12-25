@@ -32,8 +32,6 @@ namespace KippixHelper
             get { if (settings.UpNext == null) settings.UpNext = new List<string>(); return settings.UpNext; }
         }
 
-        private bool InUpNext(Guid id) { return UpNextIds.Contains(id.ToString()); }
-
         /// <summary>Finished: Beaten / Completed (the statuses chosen in the settings, or worked out from the names).</summary>
         private bool UpNextFinished(Game g)
         {
@@ -77,7 +75,7 @@ namespace KippixHelper
             GameMoreRows.Add(new PickRow
             {
                 Text = at >= 0 ? Loc("LOC_KX_UpNextRemove", "Take off Up next") : Loc("LOC_KX_UpNextAdd", "Add to Up next"),
-                Sub = at >= 0 ? string.Format(Loc("LOC_KX_UpNextPos", "Number {0} in your Up next"), at + 1) : Loc("LOC_KX_UpNextAddSub", "Your queue of games to play next (profile › Up next)"),
+                Sub = at >= 0 ? string.Format(Loc("LOC_KX_UpNextPos", "Number {0} in your Up next"), at + 1) : Loc("LOC_KX_UpNextAddSub", "Your queue of games to play next"),
                 Icon = "forward", Key = "upnext",
                 Command = new RelayCommand(_ => { ClosePanels(); ToggleUpNext(game); })
             });
@@ -151,7 +149,7 @@ namespace KippixHelper
         private void BuildUpNextPage()
         {
             upNextMoving = null;
-            PageSub = Loc("LOC_KX_PageUpNextSub", "The games you mean to play next, and ones you could finish soon");
+            PageSub = Loc("LOC_KX_PageUpNextSub", "Games to play next or finish soon");
             PageHint = Loc("LOC_KX_UpNextHint", "X  Move      Y  Take off");
             AddPageChip(Loc("LOC_KX_UpNextAddGame", "Add a game"), "add", () => OpenSearchToPick(id =>
             {
@@ -379,7 +377,6 @@ namespace KippixHelper
                 row.SetRight(Loc("LOC_KX_UpNextMoving", "Moving  ↕"));
                 PageHint = Loc("LOC_KX_UpNextMoveHint", "Up / Down  Move      A  Put it here");
                 Notify("PageHint");
-                Notify("HasHubHint");
                 PlaySound("select");
                 return true;
             }
@@ -434,7 +431,6 @@ namespace KippixHelper
             var mine = FocusedPageItem() as PageRow;
             PageHint = Loc("LOC_KX_UpNextHint", "X  Move      Y  Take off");
             Notify("PageHint");
-            Notify("HasHubHint");
             UpNextChanged();
             PlaySound("select");
             if (mine != null) UiTools.FocusItem("KX_PageRowList", mine);

@@ -408,7 +408,6 @@ namespace KippixHelper
             catch (Exception ex) { logger.Warn("Kippix: Steam update button picture: " + ex.Message); }
         }
 
-
         private static void LogManagerWarn(string s) { try { Playnite.SDK.LogManager.GetLogger().Warn(s); } catch (Exception) { } }
     }
 

@@ -283,9 +283,6 @@ namespace KippixHelper
         public string StoreSectionTitle { get; private set; }
         public string StoreStatus { get; private set; }
         public bool HasStoreStatus { get { return !string.IsNullOrEmpty(StoreStatus); } }
-        public bool StoreLoadingMore { get { return storeLoadingMore; } }
-        public int StoreTileColumns { get { return Math.Max(1, Math.Min(4, StoreTiles.Count)); } }
-        public double StoreTileHeight { get { return StoreTiles.Count <= 4 ? 380 : StoreTiles.Count <= 8 ? 230 : 160; } }
 
         public StoreItem StoreGame { get { return storeGame; } }
         public ImageSource StoreHeroImage { get; private set; }
@@ -302,16 +299,14 @@ namespace KippixHelper
         public string StoreReviewLine { get; private set; }
         public string StoreScores { get; private set; }
         public bool HasStoreReviewInfo { get { return !string.IsNullOrEmpty(StoreReviewTitle) || !string.IsNullOrEmpty(StoreReviewLine) || !string.IsNullOrEmpty(StoreScores) || (StoreReviews != null && StoreReviews.Count > 0); } }
-        public bool HasStoreScores { get { return !string.IsNullOrEmpty(StoreScores); } }
-        public bool HasStoreReviewLine { get { return !string.IsNullOrEmpty(StoreReviewLine); } }
 
         private void NotifyStore()
         {
             foreach (string n in new[] { "IsStoreOpen", "IsStoreHome", "IsStoreList", "IsStoreGame", "StoreTitle", "StoreSectionTitle", "StoreStatus",
                                          "HasStoreStatus", "StoreGame", "StoreHeroImage", "StoreGameDescription", "StoreGameFacts", "StoreGameOwned",
                                          "StorePricesLoading", "StoreLowestText", "HasStoreLowest", "HasStoreMedia", "StorePriceSource",
-                                         "StoreReviewTitle", "StoreReviewLine", "StoreScores", "HasStoreReviewInfo", "HasStoreScores", "HasStoreReviewLine",
-                                         "StoreTileColumns", "StoreTileHeight", "StoreLoadingMore", "HasStoreDescription" })
+                                         "StoreReviewTitle", "StoreReviewLine", "StoreScores", "HasStoreReviewInfo",
+                                         "HasStoreDescription" })
                 Notify(n);
             NotifyStoreMore();
             NotifyStoreOverlays();
@@ -337,9 +332,7 @@ namespace KippixHelper
                 EnqueueImage(new List<string> { "https://www.google.com/s2/favicons?domain=" + site + "&sz=128", "https://icons.duckduckgo.com/ip3/" + site + ".ico" },
                              Px(44), 0, img => t.Logo = img);
             }
-            StoreTiles.Add(MakeTile("all", Loc("LOC_KX_StoreAll", "All stores"), Loc("LOC_KX_StoreAllSub", "Search and compare every store"), "#FF6B4A1A", "#FF101216", false));
-            Notify("StoreTileColumns");
-            Notify("StoreTileHeight");
+            StoreTiles.Add(MakeTile("all", Loc("LOC_KX_StoreAll", "All stores"), Loc("LOC_KX_StoreAllSub", "Search and compare every official store"), "#FF6B4A1A", "#FF101216", false));
         }
 
         private StoreTile MakeTile(string id, string name, string sub, string c1, string c2, bool web)
@@ -591,7 +584,6 @@ namespace KippixHelper
         {
             if (!storeHasMore || storeLoadingMore || storePage != "list") return;
             storeLoadingMore = true;
-            Notify("StoreLoadingMore");
             int request = storeRequest, gen = storeListGen, page = storePageNo + 1;
             var q = storeQuery.Clone();
             string id = storeId;
@@ -602,7 +594,6 @@ namespace KippixHelper
                 OnUi(() =>
                 {
                     storeLoadingMore = false;
-                    Notify("StoreLoadingMore");
                     if (request != storeRequest || res == null) return;
                     storePageNo = page;
                     storeHasMore = res.HasMore;
@@ -1450,16 +1441,6 @@ namespace KippixHelper
             }
         }
         public string StoreOpenInText { get { return settings.StoreOpenIn == 0 ? Loc("LOC_KX_OpenInTheme", "Built-in browser") : Loc("LOC_KX_OpenInApp", "The store's app / web browser"); } }
-        public string StoreTrailersText
-        {
-            get
-            {
-                return settings.StoreTrailers == 0 ? Loc("LOC_KX_Off", "Off")
-                     : settings.StoreTrailers == 1 ? Loc("LOC_KX_StoreTrailersRow", "With the pictures")
-                     : Loc("LOC_KX_StoreTrailersAuto", "Play at the top");
-            }
-        }
-        public bool StoreTrailersOn { get { return settings.StoreTrailers != 0; } }
         public string StoreImageQualityText
         {
             get
@@ -1482,14 +1463,14 @@ namespace KippixHelper
         {
             get
             {
-                return HasItadKey ? Loc("LOC_KX_ItadOn", "IsThereAnyDeal: on. Prices from every store it tracks, in your currency.")
+                return HasItadKey ? Loc("LOC_KX_ItadOn", "Prices from the official stores (Steam, Epic, GOG, EA, Ubisoft, Battle.net, Microsoft), in your currency, via IsThereAnyDeal.")
                                   : Loc("LOC_KX_ItadOff", "IsThereAnyDeal unavailable. Prices from Steam and GOG, Epic from CheapShark (US$).");
             }
         }
 
         private void NotifyStoreSettings()
         {
-            foreach (string n in new[] { "StoreCurrencyText", "StoreOpenInText", "StoreTrailersText", "StoreTrailersOn", "StoreTrailerSound", "CursorSpeedText", "StorePricesSourceText", "HasItadKey",
+            foreach (string n in new[] { "StoreCurrencyText", "StoreOpenInText", "StoreTrailerSound", "CursorSpeedText", "StorePricesSourceText", "HasItadKey",
                                          "StoreTilesSummary", "StoreRowsSummary", "StoreTrailerAutoplay", "StoreImageQualityText" })
                 Notify(n);
         }

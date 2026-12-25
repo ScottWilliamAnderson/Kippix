@@ -24,7 +24,6 @@ namespace KippixHelper
         private string galleryMoveFrom;   // the page it was opened from (grid / game)
 
         public ICommand GallerySelectionMoveCommand { get; private set; }
-        public bool IsGalleryMoveTo { get { return galleryPage == "moveto"; } }
 
         private void InitGalleryMove()
         {
@@ -63,7 +62,6 @@ namespace KippixHelper
             gallerySelect = false;
             galleryPage = "moveto";
             NotifyGallery();
-            Notify("IsGalleryMoveTo");
             RebuildGallery(true);
         }
 
@@ -100,15 +98,6 @@ namespace KippixHelper
             LoadGameCovers(gen);
         }
 
-        private string MoveTitle
-        {
-            get
-            {
-                int n = galleryMovePicked != null ? galleryMovePicked.Count : 0;
-                return string.Format(n == 1 ? Loc("LOC_KX_MoveTitleOne", "Move 1 to a game") : Loc("LOC_KX_MoveTitleN", "Move {0} to a game"), n);
-            }
-        }
-
         /// <summary>B while choosing: back to the photos (picked ones forgotten).</summary>
         private bool GalleryMoveBack()
         {
@@ -116,7 +105,6 @@ namespace KippixHelper
             galleryPage = galleryMoveFrom ?? "grid";
             galleryMovePicked = null;
             NotifyGallery();
-            Notify("IsGalleryMoveTo");
             RebuildGallery(true);
             return true;
         }
@@ -218,7 +206,6 @@ namespace KippixHelper
                     if (openPanel != "gallery") return;
                     galleryPage = galleryMoveFrom ?? "grid";
                     NotifyGallery();
-                    Notify("IsGalleryMoveTo");
                     galleryScannedAt = DateTime.MinValue;
                     ScanGallery(true);
                     ShowGalleryStatus(msg);

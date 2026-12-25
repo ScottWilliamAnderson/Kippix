@@ -24,27 +24,13 @@ namespace KippixHelper
         public readonly List<int> Delays = new List<int>();   // ms
         public int Width, Height;
         public long Bytes;
-        public string Source;   // where it came from (the log)
     }
 
     /// <summary>
-    /// Home settings › Background › ANIMATED ART (Look and feel › Animated art until r14): covers (the highlighted card, or every
-    /// card on screen) and the background (a "hero") that move. A game with no animated art gets a living picture made from its
-    /// own art (ThemeApi.LivingArt.cs), or stays still: never its trailer (r14).
-    ///
-    /// Where animations come from (researched for 0.78):
-    ///   - Steam's CDN serves no animated library art: library_600x900, library_hero and logo are still pictures, and the store's
-    ///     trailers now come only as DASH / HLS. So nothing animated is taken from Steam's servers.
-    ///   - Animated art you've set in the Steam client's own library (userdata\…\config\grid: &lt;appid&gt;p.png, &lt;appid&gt;_hero.png,
-    ///     e.g. put there by SteamGridDB's tools) is used as it is, read-only, without a key.
-    ///   - SteamGridDB (with your own free API key, desktop settings): animated grids and heroes, asked for as image/png (animated PNG).
-    ///     SteamGridDB also has animated WebP and WebM versions; WPF can't play those (WebP needs a codec Windows may not have and
-    ///     shows one frame at most; WebM isn't something MediaElement can rely on), and nothing is converted here, so they're skipped.
-    ///   - WPF itself only shows an animated PNG's first frame and doesn't animate GIFs either, so both are decoded here, off the
-    ///     UI thread, into frames at the size they're shown (APNG: its fcTL / fdAT chunks rebuilt into plain PNGs and composed;
-    ///     GIF: GifBitmapDecoder's frames with their offsets, delays and disposal), within a memory budget.
-    /// Off: nothing. Stream: looked up when a game is highlighted, kept in memory for the session. Download: also saved in
-    /// ExtensionsData\animated\ and reused (a "nothing found" is remembered for a week).
+    /// Home settings › Background › ANIMATED ART: Animated covers, the slow zoom on the highlighted cover (ThemeApi.LivingArt.cs).
+    /// Kippix fetched animated art from SteamGridDB up to 0.80; since then only the intro / outro plays an animation of its own
+    /// (a GIF or an animated PNG): WPF shows neither, so both are decoded here, off the UI thread, into frames at the size
+    /// they're shown, within a memory budget. The SteamGridDB key and its requests live here too (ThemeApi.GameArt.cs uses them).
     /// </summary>
     public partial class ThemeApi
     {
@@ -79,7 +65,7 @@ namespace KippixHelper
             settings.SgdbApiKey = key.Length == 0 ? "" : Protect(key);
             SaveSettings();
             sgdbRefused = false;
-            lock (animLock) { animNone.Clear(); sgdbIds.Clear(); }
+            lock (animLock) sgdbIds.Clear();
             Notify("HasSgdbKey");
             Notify("AnimArtSummary");
         }
@@ -109,17 +95,7 @@ namespace KippixHelper
             }
         }
 
-        private string AnimModeName(int m)
-        {
-            if (m == 1) return Loc("LOC_KX_AnimStream", "Stream");
-            if (m == 2) return Loc("LOC_KX_AnimDownload", "Download");
-            return Loc("LOC_KX_Off", "Off");
-        }
-
         private string AnimFolder { get { return Path.Combine(plugin.GetPluginUserDataPath(), "animated"); } }
-
-        /// <summary>The background behind the home screen is the game's art (or starts as it): "Animate the background too" means something.</summary>
-        private bool AnimHeroApplies { get { return settings.HomeBgMode == 0 || settings.HomeBgMode == 4 || settings.HomeBgMode == 5; } }
 
         private void BuildBgAnimRows()
         {
@@ -173,7 +149,7 @@ namespace KippixHelper
             settings.AnimArtHero = d.AnimArtHero;
             settings.AnimArtNoArt = d.AnimArtNoArt;
             settings.WideBgFit = d.WideBgFit; NotifyWideBg();
-            AnimArtStopAll();
+            LivingStop();
             SetHomeBgMode(d.HomeBgMode);   // (saves; gives the trailer preview its own place back)
             NotifyLook();
             NotifyLookExtras();
@@ -193,16 +169,9 @@ namespace KippixHelper
             return true;
         }
 
-        /// <summary>Animated art just turned on with no SteamGridDB key: says where to add one (once a session).</summary>
-        private void AnimArtModeNotice(int was)
-        {
-            // (1.0.0) said where to add a SteamGridDB key, but there's nowhere to add one any more (0.81): only Steam's own
-            // animated art is used, so there's nothing to tell
-        }
-
         private void AnimArtSettingChanged(string key)
         {
-            AnimArtStopAll();
+            LivingStop();
             EnsureLiveTimer();
             SaveSettings();
             PlaySound("move");
@@ -214,12 +183,11 @@ namespace KippixHelper
         private void ClearAnimFolder()
         {
             PlaySound("select");
-            AnimArtStopAll();
+            LivingStop();
             string dir = AnimFolder;
             KippixShared.SafeWork.Queue(_ =>
             {
                 try { if (Directory.Exists(dir)) foreach (var f in Directory.GetFiles(dir)) { try { File.Delete(f); } catch (Exception) { } } } catch (Exception) { }
-                lock (animLock) { animNone.Clear(); animMem.Clear(); animOrder.Clear(); }
                 OnUi(() => { if (openPanel == "options" && optionsPage == "background") BoardRowsAgain(BuildBgAnimRows, "animmode"); });
             });
         }
@@ -228,89 +196,40 @@ namespace KippixHelper
         // On screen
         // =====================================================================
 
+        /// <summary>The intro's / outro's animation while it plays.</summary>
         private class AnimPlayer
         {
             public Image Target;
             public AnimFrames F;
             public int At;
             public double Left;
-            public Guid Game;
-            public FrameworkElement Tile;      // the card it's in (null: the hero / the intro)
-            public bool Once;
             public Action Done;
-            public DependencyPropertyChangedEventHandler OnContext;
         }
 
         private readonly List<AnimPlayer> animPlayers = new List<AnimPlayer>();
         private DispatcherTimer animTimer;
         private DateTime animLast;
         private bool animPaused;
-        private Image animHero;
-        private AnimPlayer animHeroPlayer;
 
-        /// <summary>From the live background timer (every 250 ms, fullscreen): which cards / hero should move now.</summary>
+        /// <summary>From the live background timer (every 250 ms, fullscreen): should the highlighted cover move now?</summary>
         private void AnimArtTick(Game game, bool visible)
         {
             if (settings.AnimArtMode == 0 || settings.ReduceMotion || !IsFullscreen)
             {
-                if (animPlayers.Any(x => !x.Once) || (animHero != null && animHero.Source != null) || LivingActive) AnimArtStopAll();
+                if (LivingActive) LivingStop();
                 return;
             }
             if (LivingActive && LivingBlocked) LivingStop();   // (battery saving: nothing moves)
-            if (!visible) { AnimPause(true); return; }
-            AnimPause(false);
+            if (visible == animPaused) { animPaused = !visible; LivingPause(animPaused); }
+            if (!visible) return;
             var win = Application.Current != null ? Application.Current.MainWindow : null;
             if (win == null) return;
-            // 0.81: Animated covers is only the slow zoom on the highlighted cover. Nothing animated is fetched or saved any
-            // more and the background doesn't move: anything still showing from before goes.
-            foreach (var p in animPlayers.Where(p => !p.Once).ToList()) DetachAnim(p);
-            if (animHeroPlayer != null) HideHero();
-            if (livingBgScale != null) LivingBgStop();
-            if (livingMotes != null) LivingMotesRemove();
-
             FrameworkElement selTile = null;
             ListBox list = PreviewList(win);
             if (carActive) selTile = CarouselPreviewTile();
             else if (list != null && list.SelectedItem != null) selTile = list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) as FrameworkElement;
             bool rested = (DateTime.Now - liveSince).TotalSeconds >= LivingRestSeconds;
-            LivingCardTick(selTile, game, rested, false);
-        }
-
-        private static bool OnScreen(FrameworkElement c, Window win)
-        {
-            try
-            {
-                var r = c.TransformToAncestor(win).TransformBounds(new Rect(0, 0, c.ActualWidth, c.ActualHeight));
-                return r.Right > 0 && r.Bottom > 0 && r.Left < win.ActualWidth && r.Top < win.ActualHeight;
-            }
-            catch (Exception) { return false; }
-        }
-
-        /// <summary>The card shows its cover (not the wide art / list look, which use other pictures).</summary>
-        private static bool CardShowsCover(FrameworkElement tile)
-        {
-            var wide = UiTools.FindByName(tile, "KX_WideArt");
-            if (wide != null && wide.IsVisible) return false;
-            var cover = UiTools.FindByName(tile, "PART_ImageCover");
-            if (cover != null) return cover.IsVisible;
-            return UiTools.FindByName(tile, "KX_CarTile") != null || (tile.Name == "KX_CarTile");
-        }
-
-        /// <summary>The card's size in real screen pixels (decoding at that size keeps memory down and pictures sharp).</summary>
-        private static void PixelSize(FrameworkElement tile, Window win, out int w, out int h)
-        {
-            w = h = 0;
-            try
-            {
-                var r = tile.TransformToAncestor(win).TransformBounds(new Rect(0, 0, tile.ActualWidth, tile.ActualHeight));
-                var src = PresentationSource.FromVisual(win);
-                double dpi = src != null && src.CompositionTarget != null ? src.CompositionTarget.TransformToDevice.M11 : 1;
-                w = (int)(Math.Ceiling(r.Width * dpi / 40) * 40);
-                h = (int)(Math.Ceiling(r.Height * dpi / 40) * 40);
-                w = Math.Min(w, 720);
-                h = Math.Min(h, 1080);
-            }
-            catch (Exception) { }
+            LivingCardTick(selTile, game, rested);
         }
 
         /// <summary>
@@ -351,94 +270,6 @@ namespace KippixHelper
             return parent != null && !parent.IsItemsHost;
         }
 
-        private void AttachCard(FrameworkElement tile, Guid gameId, AnimFrames f)
-        {
-            Panel parent;
-            int index;
-            double corner;
-            if (!CardMediaSpot(tile, false, out parent, out index, out corner)) return;
-            var img = new Image { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Focusable = false, Source = f.Frames[0] };
-            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            if (corner > 0)
-            {
-                // the theme's carousel cards round their picture with a Border: the same corners here
-                double c = corner;
-                SizeChangedEventHandler clip = (s, e) => img.Clip = new RectangleGeometry(new Rect(0, 0, img.ActualWidth, img.ActualHeight), c, c);
-                img.SizeChanged += clip;
-            }
-            parent.Children.Insert(Math.Max(0, Math.Min(parent.Children.Count, index)), img);
-            var p = new AnimPlayer { Target = img, F = f, At = 0, Left = f.Delays[0], Game = gameId, Tile = tile };
-            // a card handed to another game (scrolling re-uses them): its animation goes at once
-            p.OnContext = (s, e) => DetachAnim(p);
-            tile.DataContextChanged += p.OnContext;
-            animPlayers.Add(p);
-            AnimTimerOn();
-        }
-
-        private void DetachAnim(AnimPlayer p)
-        {
-            animPlayers.Remove(p);
-            try
-            {
-                if (p.Tile != null && p.OnContext != null) p.Tile.DataContextChanged -= p.OnContext;
-                if (p.Target != null && !ReferenceEquals(p.Target, animHero))
-                {
-                    var parent = VisualTreeHelper.GetParent(p.Target) as Panel;
-                    if (parent != null) parent.Children.Remove(p.Target);
-                    p.Target.Source = null;
-                }
-            }
-            catch (Exception) { }
-        }
-
-        private void ShowHero(Guid gameId, AnimFrames f)
-        {
-            var host = LiveHost();
-            if (host == null) return;
-            if (animHero == null || !ReferenceEquals(VisualTreeHelper.GetParent(animHero), host))
-            {
-                animHero = new Image { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Opacity = 0 };
-                Panel.SetZIndex(animHero, 5);
-                host.Children.Add(animHero);
-            }
-            animHero.Source = f.Frames[0];
-            animHero.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(settings.ReduceMotion ? 1 : 600)));
-            animHeroPlayer = new AnimPlayer { Target = animHero, F = f, At = 0, Left = f.Delays[0], Game = gameId };
-            animPlayers.Add(animHeroPlayer);
-            AnimTimerOn();
-        }
-
-        private void HideHero()
-        {
-            if (animHeroPlayer != null) { animPlayers.Remove(animHeroPlayer); animHeroPlayer = null; }
-            if (animHero != null && animHero.Source != null)
-            {
-                var h = animHero;
-                var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(250));
-                a.Completed += (s, e) => { if (animHeroPlayer == null) h.Source = null; };
-                h.BeginAnimation(UIElement.OpacityProperty, a);
-            }
-        }
-
-        /// <summary>Animated art off (or Reduce motion on): every card back to its cover, the hero and the living picture gone.</summary>
-        private void AnimArtStopAll()
-        {
-            foreach (var p in animPlayers.Where(x => !x.Once).ToList()) DetachAnim(p);
-            HideHero();
-            LivingStop();
-            if (animHero != null) { animHero.BeginAnimation(UIElement.OpacityProperty, null); animHero.Opacity = 0; animHero.Source = null; }
-            if (animPlayers.Count == 0 && animTimer != null) animTimer.Stop();
-        }
-
-        private void AnimPause(bool pause)
-        {
-            if (pause == animPaused) return;
-            animPaused = pause;
-            if (pause) { if (animTimer != null && !animPlayers.Any(p => p.Once)) animTimer.Stop(); }
-            else AnimTimerOn();
-            LivingPause(pause);   // the living picture holds still too
-        }
-
         private void AnimTimerOn()
         {
             if (ui == null || animPlayers.Count == 0) return;
@@ -459,7 +290,6 @@ namespace KippixHelper
                 animLast = now;
                 foreach (var p in animPlayers.ToList())
                 {
-                    if (animPaused && !p.Once) continue;
                     int n = p.F.Frames.Count;
                     if (n < 2) continue;
                     int was = p.At;
@@ -471,8 +301,7 @@ namespace KippixHelper
                         p.At++;
                         if (p.At >= n)
                         {
-                            if (p.Once) { finished = true; p.At = n - 1; break; }
-                            p.At = 0;
+                            finished = true; p.At = n - 1; break;
                         }
                         p.Left += Math.Max(16, p.F.Delays[p.At]);
                     }
@@ -484,7 +313,7 @@ namespace KippixHelper
                         if (p.Done != null) { try { p.Done(); } catch (Exception) { } }
                     }
                 }
-                if (animPlayers.Count == 0 || (animPaused && !animPlayers.Any(x => x.Once))) animTimer.Stop();
+                if (animPlayers.Count == 0) animTimer.Stop();
             }
             catch (Exception ex) { logger.Warn("Kippix: animated art: " + ex.Message); if (animTimer != null) animTimer.Stop(); }
         }
@@ -493,194 +322,18 @@ namespace KippixHelper
         private void AnimPlayOnce(Image target, AnimFrames f, Action done)
         {
             target.Source = f.Frames[0];
-            animPlayers.Add(new AnimPlayer { Target = target, F = f, At = 0, Left = f.Delays[0], Once = true, Done = done });
+            animPlayers.Add(new AnimPlayer { Target = target, F = f, At = 0, Left = f.Delays[0], Done = done });
             AnimTimerOn();
         }
 
         private void AnimStopOnce()
         {
-            foreach (var p in animPlayers.Where(x => x.Once).ToList()) { animPlayers.Remove(p); try { p.Target.Source = null; } catch (Exception) { } }
-        }
-
-        // =====================================================================
-        // Finding and fetching (one at a time, off the UI thread)
-        // =====================================================================
-
-        private class AnimGame
-        {
-            public Guid Id;
-            public string Name, SteamId;
-            public string Kind;
-            public int W, H;
-            public string Key { get { return Id + "|" + Kind + "|" + W + "x" + H; } }
-            public string BaseKey { get { return Id + "|" + Kind; } }
+            foreach (var p in animPlayers.ToList()) { animPlayers.Remove(p); try { p.Target.Source = null; } catch (Exception) { } }
         }
 
         private readonly object animLock = new object();
-        private readonly Dictionary<string, AnimFrames> animMem = new Dictionary<string, AnimFrames>();
-        private readonly List<string> animOrder = new List<string>();         // least recently used first
-        private readonly HashSet<string> animNone = new HashSet<string>();    // Id|kind: nothing animated (this session)
-        private readonly Dictionary<string, byte[]> animRaw = new Dictionary<string, byte[]>();   // Stream: the files, while they're small enough to keep
         private readonly Dictionary<Guid, int> sgdbIds = new Dictionary<Guid, int>();
-        private readonly List<AnimGame> animQueue = new List<AnimGame>();
-        private bool animWorking, sgdbRefused, sgdbLogged;
-        private const long AnimMemBudget = 220L * 1024 * 1024;
-
-        /// <summary>The decoded animation if it's ready; otherwise asks for it (and returns null for now).</summary>
-        private AnimFrames AnimGet(Game game, string kind, int w, int h)
-        {
-            if (game == null) return null;
-            var g = new AnimGame { Id = game.Id, Name = game.Name ?? "", SteamId = game.PluginId == SteamPluginId ? game.GameId : null, Kind = kind, W = w, H = h };
-            lock (animLock)
-            {
-                if (animNone.Contains(g.BaseKey)) return null;
-                AnimFrames f;
-                if (animMem.TryGetValue(g.Key, out f))
-                {
-                    animOrder.Remove(g.Key);
-                    animOrder.Add(g.Key);
-                    return f;
-                }
-                if (!animQueue.Any(q => q.Key == g.Key)) animQueue.Add(g);
-                // only what's still wanted: the latest asks first, at most a screenful waiting
-                while (animQueue.Count > 16) animQueue.RemoveAt(0);
-                if (animWorking) return null;
-                animWorking = true;
-            }
-            int mode = settings.AnimArtMode;
-            string key = SgdbKey, folder = AnimFolder;
-            KippixShared.SafeWork.Queue(_ => AnimWorker(mode, key, folder));
-            return null;
-        }
-
-        private void AnimWorker(int mode, string key, string folder)
-        {
-            while (true)
-            {
-                AnimGame g;
-                lock (animLock)
-                {
-                    if (animQueue.Count == 0) { animWorking = false; return; }
-                    g = animQueue[animQueue.Count - 1];   // newest first (the card you're on now)
-                    animQueue.RemoveAt(animQueue.Count - 1);
-                    if (animNone.Contains(g.BaseKey) || animMem.ContainsKey(g.Key)) continue;
-                }
-                AnimFrames f = null;
-                bool none = false;
-                try
-                {
-                    string source;
-                    byte[] data = AnimBytes(g, mode, key, folder, out none, out source);
-                    if (data != null)
-                    {
-                        f = AnimDecode(data, g.W, g.H, g.Kind == "hero" ? 64L * 1024 * 1024 : 36L * 1024 * 1024);
-                        if (f == null) none = true;   // (a still picture, or one that can't be read)
-                        else f.Source = source;
-                    }
-                }
-                catch (Exception ex) { logger.Info("Kippix: animated art for " + g.Name + ": " + ex.Message); none = true; }   // (not asked again this session)
-                lock (animLock)
-                {
-                    if (f != null)
-                    {
-                        animMem[g.Key] = f;
-                        animOrder.Remove(g.Key);
-                        animOrder.Add(g.Key);
-                        long total = animMem.Values.Sum(x => x.Bytes);
-                        while (total > AnimMemBudget && animOrder.Count > 1)
-                        {
-                            string old = animOrder[0];
-                            animOrder.RemoveAt(0);
-                            AnimFrames o;
-                            if (animMem.TryGetValue(old, out o)) { total -= o.Bytes; animMem.Remove(old); }
-                        }
-                    }
-                    else if (none) animNone.Add(g.BaseKey);
-                }
-            }
-        }
-
-        /// <summary>The animation's file: Steam's own library art, then a saved download, then SteamGridDB.</summary>
-        private byte[] AnimBytes(AnimGame g, int mode, string key, string folder, out bool none, out string source)
-        {
-            none = false;
-            source = null;
-            // 1. animated art set in the Steam client's library (read only)
-            if (!string.IsNullOrEmpty(g.SteamId))
-            {
-                string local = SteamGridFile(g.SteamId, g.Kind);
-                if (local != null)
-                {
-                    try { var b = File.ReadAllBytes(local); if (IsAnimated(b)) { source = "Steam library art (" + Path.GetFileName(local) + ")"; return b; } } catch (Exception) { }
-                }
-            }
-            string baseName = g.Id.ToString("N") + "_" + g.Kind;
-            // 2. downloaded before
-            if (mode == 2)
-            {
-                string saved = Path.Combine(folder, baseName + ".png");
-                string mark = Path.Combine(folder, baseName + ".none");
-                try
-                {
-                    if (File.Exists(saved)) { source = "SteamGridDB (downloaded before)"; return File.ReadAllBytes(saved); }
-                    if (File.Exists(mark) && (DateTime.Now - File.GetLastWriteTime(mark)).TotalDays < 7) { none = true; return null; }
-                }
-                catch (Exception) { }
-            }
-            else
-            {
-                lock (animLock) { byte[] raw; if (animRaw.TryGetValue(baseName, out raw)) { source = "SteamGridDB (streamed)"; return raw; } }
-            }
-            // 3. SteamGridDB (your key)
-            if (string.IsNullOrEmpty(key) || sgdbRefused) { none = true; return null; }
-            byte[] data = SgdbAnimated(g, key);
-            if (data == null) { none = true; }
-            else source = mode == 2 ? "SteamGridDB (downloaded)" : "SteamGridDB (streamed)";
-            if (mode == 2)
-            {
-                try
-                {
-                    Directory.CreateDirectory(folder);
-                    if (data != null) File.WriteAllBytes(Path.Combine(folder, baseName + ".png"), data);
-                    else if (!sgdbRefused) File.WriteAllText(Path.Combine(folder, baseName + ".none"), DateTime.Now.ToString("s"));
-                }
-                catch (Exception) { }
-            }
-            else if (data != null)
-            {
-                lock (animLock)
-                {
-                    if (animRaw.Values.Sum(b => (long)b.Length) + data.Length > 48L * 1024 * 1024) animRaw.Clear();
-                    animRaw[baseName] = data;
-                }
-            }
-            return data;
-        }
-
-        /// <summary>Steam's library art for this game set in the Steam client (userdata\…\config\grid), when it's there.</summary>
-        private static string SteamGridFile(string appId, string kind)
-        {
-            try
-            {
-                string steam = SteamPaths.SteamPath();
-                if (string.IsNullOrEmpty(steam)) return null;
-                string userdata = Path.Combine(steam, "userdata");
-                if (!Directory.Exists(userdata)) return null;
-                string name = kind == "hero" ? appId + "_hero" : appId + "p";
-                foreach (string user in Directory.GetDirectories(userdata))
-                {
-                    string grid = Path.Combine(user, "config", "grid");
-                    if (!Directory.Exists(grid)) continue;
-                    foreach (string ext in new[] { ".png", ".gif", ".apng" })
-                    {
-                        string f = Path.Combine(grid, name + ext);
-                        if (File.Exists(f)) return f;
-                    }
-                }
-            }
-            catch (Exception) { }
-            return null;
-        }
+        private bool sgdbRefused, sgdbLogged;
 
         private object SgdbGet(string key, string path)
         {
@@ -709,110 +362,11 @@ namespace KippixHelper
             }
         }
 
-        private byte[] SgdbAnimated(AnimGame g, string key)
-        {
-            int id;
-            bool known;
-            lock (animLock) known = sgdbIds.TryGetValue(g.Id, out id);
-            if (!known)
-            {
-                id = 0;
-                if (!string.IsNullOrEmpty(g.SteamId))
-                {
-                    var r = SgdbGet(key, "games/steam/" + Uri.EscapeDataString(g.SteamId)) as Dictionary<string, object>;
-                    var d = r != null && r.ContainsKey("data") ? r["data"] as Dictionary<string, object> : null;
-                    if (d != null && d.ContainsKey("id")) id = Convert.ToInt32(d["id"]);
-                }
-                if (id == 0 && g.Name.Length > 0 && !sgdbRefused)
-                {
-                    var r = SgdbGet(key, "search/autocomplete/" + Uri.EscapeDataString(g.Name)) as Dictionary<string, object>;
-                    var list = r != null && r.ContainsKey("data") ? r["data"] as object[] : null;
-                    if (list != null)
-                        foreach (var o in list.OfType<Dictionary<string, object>>())
-                        {
-                            // only a clear match by name (a near miss would show another game's art)
-                            string n = o.ContainsKey("name") ? Convert.ToString(o["name"]) : "";
-                            if (string.Equals(SimpleName(n), SimpleName(g.Name), StringComparison.OrdinalIgnoreCase) && o.ContainsKey("id")) { id = Convert.ToInt32(o["id"]); break; }
-                        }
-                }
-                lock (animLock) sgdbIds[g.Id] = id;
-            }
-            if (id == 0 || sgdbRefused) return null;
-            string what = g.Kind == "hero" ? "heroes" : "grids";
-            string query = "?types=animated&mimes=image/png&nsfw=false&epilepsy=false" + (g.Kind == "hero" ? "" : "&dimensions=600x900,342x482,660x930");
-            var res = SgdbGet(key, what + "/game/" + id + query) as Dictionary<string, object>;
-            var items = res != null && res.ContainsKey("data") ? res["data"] as object[] : null;
-            if (items == null) return null;
-            foreach (var o in items.OfType<Dictionary<string, object>>().Take(3))
-            {
-                string url = o.ContainsKey("url") ? Convert.ToString(o["url"]) : "";
-                string mime = o.ContainsKey("mime") ? Convert.ToString(o["mime"]) : "";
-                if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || (mime.Length > 0 && mime != "image/png")) continue;
-                byte[] b;
-                using (var web = new WebClient())
-                {
-                    web.Headers[HttpRequestHeader.UserAgent] = "Kippix";
-                    b = web.DownloadData(url);
-                }
-                if (b != null && b.Length < 40 * 1024 * 1024 && IsAnimated(b)) return b;
-            }
-            return null;
-        }
-
         private static string SimpleName(string s)
         {
             var sb = new StringBuilder();
             foreach (char c in (s ?? "").ToLowerInvariant()) if (char.IsLetterOrDigit(c)) sb.Append(c);
             return sb.ToString();
-        }
-
-        // =====================================================================
-        // What was found (r14: no animated art means a living picture or the still picture, never the trailer: ThemeApi.LivingArt.cs)
-        // =====================================================================
-
-        private readonly HashSet<string> animLogged = new HashSet<string>();
-
-        private bool AnimNoneFor(Guid id, string kind)
-        {
-            lock (animLock) return animNone.Contains(id + "|" + kind);
-        }
-
-        private string AnimNoneReason()
-        {
-            if (!HasSgdbKey) return "no animated art (no SteamGridDB key; nothing in Steam's library art)";
-            if (sgdbRefused) return "no animated art (SteamGridDB refused the key)";
-            return "no animated art (none on SteamGridDB or in Steam's library art)";
-        }
-
-        /// <summary>Once per game, place and source a session: "Kippix: animated art for X: cover = …".</summary>
-        private void LogAnimSource(Game g, string what, string source)
-        {
-            if (g == null) return;
-            string k = g.Id + "|" + what + "|" + (source ?? "");
-            lock (animLogged) { if (!animLogged.Add(k)) return; if (animLogged.Count > 4000) animLogged.Clear(); }
-            logger.Info("Kippix: animated art for " + (g.Name ?? "?") + ": " + what + " = " + (source ?? "?"));
-        }
-
-        // =====================================================================
-        // Decoding: animated PNG and GIF into frames at display size
-        // =====================================================================
-
-        private static bool IsAnimated(byte[] d)
-        {
-            if (d == null || d.Length < 16) return false;
-            if (d[0] == 'G' && d[1] == 'I' && d[2] == 'F') return true;   // (a still GIF turns out to be one frame: skipped when decoded)
-            if (d[0] != 0x89 || d[1] != 'P' || d[2] != 'N' || d[3] != 'G') return false;
-            int pos = 8;
-            while (pos + 8 <= d.Length)
-            {
-                int len = BE32(d, pos);
-                if (len < 0) return false;
-                string type = Encoding.ASCII.GetString(d, pos + 4, 4);
-                if (type == "acTL") return true;
-                if (type == "IDAT" || type == "IEND") return false;
-                pos += 12 + len;
-            }
-            return false;
         }
 
         /// <summary>Frames that fit in <paramref name="maxW"/> × <paramref name="maxH"/> pixels and about <paramref name="budget"/> bytes. Null if it doesn't move.</summary>

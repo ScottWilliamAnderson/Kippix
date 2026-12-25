@@ -32,15 +32,6 @@ namespace KippixHelper
             ConfirmNoCommand = new RelayCommand(_ => CloseConfirm(false));
         }
 
-        /// <summary>Asks first, as Confirm does, for something that takes nothing away: its Yes button looks like any other button.</summary>
-        private void ConfirmPlain(string title, string text, string yesText, Action yes)
-        {
-            Confirm(title, text, yesText, yes);
-            confirmPlain = true;
-            Notify("ConfirmYesDanger");
-            Notify("ConfirmYesPlain");
-        }
-
         private void Confirm(string title, string text, string yesText, Action yes)
         {
             if (confirmPlain) { confirmPlain = false; Notify("ConfirmYesDanger"); Notify("ConfirmYesPlain"); }

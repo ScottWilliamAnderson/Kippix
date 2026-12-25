@@ -167,15 +167,12 @@ namespace KippixOverlay
 
             var b = Capture.MonitorBounds(plugin.GameWindow);
             double scale = Capture.DpiScale();
-            Left = b.Left / scale;
-            Top = b.Top / scale;
             // (0.99.55) the window is only as wide as the panel (and its glowing edge); the screen behind is dimmed by a still
             // window of its own (OverlayDimWindow). A see-through window is redrawn whole, by the processor, every time anything
             // in it moves: the size of a 4K screen, every slide, fade and highlight stuttered (and took time from the game).
             fullWidth = b.Width / scale;
-            Width = PanelWidth + 40;
-            Height = b.Height / scale;
             dimBounds = new Rect(b.Left / scale, b.Top / scale, b.Width / scale, b.Height / scale);
+            PlaceWindow();   // (Overlay.Dock.cs: the side panel, or the bar along the bottom)
 
             keepGameFocused = plugin.LetsGameRun;   // When the overlay opens: Let it keep running (or Automatic, for an online game)
             if (keepGameFocused)
@@ -250,6 +247,7 @@ namespace KippixOverlay
             backdrop = new Rectangle { Fill = Brushes.Transparent, Opacity = 0, Visibility = Visibility.Collapsed };   // (0.99.55: the dimming is OverlayDimWindow)
             backdrop.MouseLeftButtonUp += (s, e) => plugin.Resume();
             root.Children.Add(backdrop);
+            if (docked) { BuildDockChrome(); Content = root; return; }
 
             panelShift = new TranslateTransform(-50, 0);
             panel = new Grid
@@ -597,9 +595,10 @@ namespace KippixOverlay
             Page p = TopPage;
             if (p == null) return;
             p.Selected = selected;
-            double offset = scroller.VerticalOffset;
+            double offset = scroller.VerticalOffset, across = scroller.HorizontalOffset;
             ShowTop();
             scroller.ScrollToVerticalOffset(offset);
+            if (tiled) scroller.ScrollToHorizontalOffset(across);
         }
 
         /// <summary>Rebuilds a page if it is still on screen (after async loads).</summary>
@@ -665,7 +664,9 @@ namespace KippixOverlay
             entries.Clear();
             entries.AddRange(newEntries);
             list.Children.Clear();
-            foreach (MenuEntry e in entries) list.Children.Add(BuildVisual(e));
+            DockLayout(TilesFor(entries));
+            if (tiled) RenderTiles();
+            else foreach (MenuEntry e in entries) list.Children.Add(BuildVisual(e));
             scroller.ScrollToTop();
 
             selected = -1;
@@ -896,7 +897,7 @@ namespace KippixOverlay
                 return;
             }
             bool card = e.Kind == EntryKind.Card;
-            e.Visual.Background = sel ? theme.Soft : (card ? OverlayTheme.CardBg : Brushes.Transparent);
+            e.Visual.Background = sel ? theme.Soft : (card || tiled ? OverlayTheme.CardBg : Brushes.Transparent);
             e.Visual.BorderBrush = sel ? (e.Danger ? OverlayTheme.DangerBrush : theme.Gradient) : Brushes.Transparent;
             e.Visual.Effect = sel ? theme.Glow(0.6) : null;
             if (e.GlyphText != null)
@@ -912,7 +913,8 @@ namespace KippixOverlay
 
             int first = entries.FindIndex(x => x.Selectable);
             int last = entries.FindLastIndex(x => x.Selectable);
-            if (index == first) scroller.ScrollToTop();
+            if (tiled) ShowTile(index, index == first, index == last);
+            else if (index == first) scroller.ScrollToTop();
             else if (index == last) scroller.ScrollToEnd();
             else entries[index].Visual.BringIntoView();
         }
@@ -1029,10 +1031,10 @@ namespace KippixOverlay
         public void HandleController(ushort pressed)
         {
             if (!IsOpen || pressed == 0) return;
-            if ((pressed & Btn.Up) != 0) Move(-1);
-            if ((pressed & Btn.Down) != 0) Move(1);
-            if ((pressed & Btn.Left) != 0) AdjustSelected(-1);
-            if ((pressed & Btn.Right) != 0) AdjustSelected(1);
+            if ((pressed & Btn.Up) != 0) Direction(0, -1);
+            if ((pressed & Btn.Down) != 0) Direction(0, 1);
+            if ((pressed & Btn.Left) != 0) Direction(-1, 0);
+            if ((pressed & Btn.Right) != 0) Direction(1, 0);
             if ((pressed & Btn.LB) != 0) SwitchTab(tab - 1);
             if ((pressed & Btn.RB) != 0) SwitchTab(tab + 1);
             if ((pressed & Btn.A) != 0) ActivateSelected();
@@ -1199,10 +1201,10 @@ namespace KippixOverlay
             }
             switch (key)
             {
-                case Key.Up: Move(-1); break;
-                case Key.Down: Move(1); break;
-                case Key.Left: AdjustSelected(-1); break;
-                case Key.Right: AdjustSelected(1); break;
+                case Key.Up: Direction(0, -1); break;
+                case Key.Down: Direction(0, 1); break;
+                case Key.Left: Direction(-1, 0); break;
+                case Key.Right: Direction(1, 0); break;
                 case Key.Enter:
                 case Key.Space: ActivateSelected(); break;
                 case Key.Escape:
@@ -1254,7 +1256,7 @@ namespace KippixOverlay
             var dur = TimeSpan.FromMilliseconds(150);   // (0.99.56: 220 ms felt slow to open)
             backdrop.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur));
             panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur));
-            panelShift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-50, 0, dur) { EasingFunction = ease });
+            panelShift.BeginAnimation(docked ? TranslateTransform.YProperty : TranslateTransform.XProperty, new DoubleAnimation(docked ? 60 : -50, 0, dur) { EasingFunction = ease });
         }
 
         /// <summary>Fading out (closed, not gone yet): a new open waits for it rather than replacing it.</summary>
@@ -1312,7 +1314,7 @@ namespace KippixOverlay
                 if (after != null) after();
             };
             backdrop.BeginAnimation(OpacityProperty, new DoubleAnimation(backdrop.Opacity, 0, dur));
-            panelShift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, -40, dur));
+            panelShift.BeginAnimation(docked ? TranslateTransform.YProperty : TranslateTransform.XProperty, new DoubleAnimation(0, docked ? 50 : -40, dur));
             panel.BeginAnimation(OpacityProperty, fade);
         }
 
@@ -1369,7 +1371,7 @@ namespace KippixOverlay
                          : t.Minutes + ":" + t.Seconds.ToString("00");
         }
 
-        /// <summary>Re-creates the whole panel after a theme change.</summary>
+        /// <summary>Re-creates the whole panel after a change of colour or look.</summary>
         private void RestyleAll()
         {
             if (!IsOpen || stack.Count == 0) return;
@@ -1377,10 +1379,11 @@ namespace KippixOverlay
             var keep = new List<Page>(stack);
             int keepSel = selected;
             double keepOffset = scroller != null ? scroller.VerticalOffset : 0;
+            PlaceWindow();
             BuildChrome();
             panel.Opacity = 1;
             backdrop.Opacity = 1;
-            panelShift.X = 0;
+            panelShift.X = panelShift.Y = 0;
             tab = keepTab;
             stack.Clear();
             stack.AddRange(keep);

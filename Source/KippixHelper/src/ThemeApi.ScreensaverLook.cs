@@ -20,7 +20,6 @@ namespace KippixHelper
         public HorizontalAlignment AmbientHAlign { get { int c = AmbientPosNow % 3; return c == 0 ? HorizontalAlignment.Left : c == 1 ? HorizontalAlignment.Center : HorizontalAlignment.Right; } }
         public VerticalAlignment AmbientVAlign { get { int r = AmbientPosNow / 3; return r == 0 ? VerticalAlignment.Top : r == 1 ? VerticalAlignment.Center : VerticalAlignment.Bottom; } }
         public TextAlignment AmbientTextAlign { get { int c = AmbientPosNow % 3; return c == 0 ? TextAlignment.Left : c == 1 ? TextAlignment.Center : TextAlignment.Right; } }
-        public Thickness AmbientMargin { get { return new Thickness(90, 80, 90, 80); } }
         // the shade behind the corner: at the top, the bottom, or all over (middle row) so the time can be read on any picture
         public bool AmbientShadeTop { get { return AmbientPosNow / 3 == 0; } }
         public bool AmbientShadeMiddle { get { return AmbientPosNow / 3 == 1; } }
@@ -34,7 +33,7 @@ namespace KippixHelper
         private static readonly string[] AmbientPosKeys = { "LOC_KX_PosTopLeft", "LOC_KX_PosTopCentre", "LOC_KX_PosTopRight", "LOC_KX_PosMidLeft", "LOC_KX_PosMidCentre", "LOC_KX_PosMidRight", "LOC_KX_PosBottomLeft", "LOC_KX_PosBottomCentre", "LOC_KX_PosBottomRight" };
         private static readonly string[] AmbientPosText_ = { "Top left", "Top centre", "Top right", "Middle left", "Middle centre", "Middle right", "Bottom left", "Bottom centre", "Bottom right" };
         public string AmbientPosText { get { int i = AmbientPosNow; return Loc(AmbientPosKeys[i], AmbientPosText_[i]); } }
-        public string AmbientSecondsText { get { return string.Format(Loc("LOC_KX_Seconds", "{0} seconds"), Math.Max(4, settings.AmbientSeconds)); } }
+        public string AmbientSecondsText { get { return string.Format(Loc("LOC_KX_NSeconds", "{0} seconds"), Math.Max(4, settings.AmbientSeconds)); } }
 
         private ICommand cycAmbientPos, cycAmbientSecs;
         public ICommand CycleAmbientPosCommand

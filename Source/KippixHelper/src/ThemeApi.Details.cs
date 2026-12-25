@@ -22,7 +22,6 @@ namespace KippixHelper
         private const int DetBase = 320;                                  // default: the block starts 320 px down
         private const int DetOffsetMin = -320, DetOffsetMax = 100, DetOffsetStep = 10;   // lower than +100 cuts off Play etc.
         private const int MediaOffsetMin = -200, MediaOffsetMax = 200;
-        private const double DetTrackWidth = 480;
 
         public ICommand CycleDetDescPositionCommand { get; private set; }
         public ICommand CycleDetLogoPositionCommand { get; private set; }
@@ -92,24 +91,6 @@ namespace KippixHelper
             NotifyDetails();
             try { if (detailsOpen) ApplyDetPlacement(); } catch (Exception) { }
         }
-        private ICommand cycDetDesign;
-        public ICommand CycleDetDesignCommand { get { return cycDetDesign ?? (cycDetDesign = new RelayCommand(_ => { SetDetDesign(Layout != 2); PlaySound("move"); Notify("DetDesignText"); })); } }
-        public string DetDesignText { get { return Layout == 2 ? Loc("LOC_KX_DetDesignCentred", "Centred") : Loc("LOC_KX_DetDesignDefault", "Default"); } }
-
-        public string DetLayoutText
-        {
-            get
-            {
-                return Layout == 1 ? Loc("LOC_KX_LayoutRight", "Right side")
-                     : Layout == 2 ? Loc("LOC_KX_LayoutCentre", "Centre")
-                     : Loc("LOC_KX_LayoutLeft", "Left side");
-            }
-        }
-        /// <summary>Left side uses the logo position setting; Right side and Centre put the logo centred over the info.</summary>
-        public bool DetLogoPositionEnabled { get { return settings.DetShowLogo && Layout == 0; } }
-        /// <summary>Height / media height bars: greyed out while Master edit moves things on the game page.</summary>
-        public bool DetPlacementEnabled { get { return true; } }
-        public bool DetMediaPlacementEnabled { get { return settings.DetArt != 2; } }
         public bool DetLogoOverInfo { get { return Layout != 0; } }
 
         // media: right column (left side layout), left column (right side layout), or across the top (centre)
@@ -170,8 +151,6 @@ namespace KippixHelper
         {
             get { return Layout == 1 ? HorizontalAlignment.Right : Layout == 2 ? HorizontalAlignment.Center : Align(settings.DetLogoPosition); }
         }
-        public string DetDescPositionText { get { return PositionText(settings.DetDescPosition); } }
-        public string DetLogoPositionText { get { return PositionText(settings.DetLogoPosition); } }
 
         public string DetArtText
         {
@@ -217,18 +196,6 @@ namespace KippixHelper
                 return o >= 0 ? new Thickness(0, 0, 0, 2 * o) : new Thickness(0, -2 * o, 0, 0);
             }
         }
-        public string DetMediaOffsetText
-        {
-            get
-            {
-                int o = settings.DetMediaOffset;
-                if (o == 0) return Loc("LOC_KX_CardsDefault", "Default");
-                return o > 0 ? string.Format(Loc("LOC_KX_CardsUp", "{0} px higher"), o) : string.Format(Loc("LOC_KX_CardsDown", "{0} px lower"), -o);
-            }
-        }
-        private double MediaFraction { get { return (double)(settings.DetMediaOffset - MediaOffsetMin) / (MediaOffsetMax - MediaOffsetMin); } }
-        public double MediaFillWidth { get { return MediaFraction * DetTrackWidth; } }
-        public Thickness MediaKnobMargin { get { return new Thickness(MediaFraction * DetTrackWidth - 12, 0, 0, 0); } }
 
         private void NudgeMedia(int delta)
         {
@@ -256,19 +223,6 @@ namespace KippixHelper
                 return new Thickness(0, DetBase + settings.DetOffset, 0, 0);
             }
         }
-        public string DetOffsetText
-        {
-            get
-            {
-                int o = settings.DetOffset;
-                if (o == 0) return Loc("LOC_KX_CardsDefault", "Default");
-                return o < 0 ? string.Format(Loc("LOC_KX_CardsUp", "{0} px higher"), -o) : string.Format(Loc("LOC_KX_CardsDown", "{0} px lower"), o);
-            }
-        }
-        // the bar reads left = lower, right = higher (like the card placement bar)
-        private double DetFraction { get { return 1.0 - (double)(settings.DetOffset - DetOffsetMin) / (DetOffsetMax - DetOffsetMin); } }
-        public double DetFillWidth { get { return DetFraction * DetTrackWidth; } }
-        public Thickness DetKnobMargin { get { return new Thickness(DetFraction * DetTrackWidth - 12, 0, 0, 0); } }
 
         private void NudgeDetails(int delta)
         {
@@ -283,13 +237,13 @@ namespace KippixHelper
         private void NotifyDetails()
         {
             foreach (string n in new[] { "DetShowLogo", "DetShowInfo", "DetShowDescription", "DetShowAchButton", "DetAchButtonShown", "DetShowDate", "DetShowHints", "DetBlackBackground", "DetShowBackground",
-                                         "DetShowOptionsButton", "DetShowTrailerControls", "DetPlacementEnabled", "DetMediaPlacementEnabled", "FriendsSourceText", "DetLayoutText", "DetDesignText", "DetLogoPositionEnabled", "DetLogoOverInfo", "DetMediaColumn", "DetMediaColumnSpan",
+                                         "DetShowOptionsButton", "DetShowTrailerControls", "FriendsSourceText", "DetLogoOverInfo", "DetMediaColumn", "DetMediaColumnSpan",
                                          "DetMediaAlignment", "DetMediaVAlignment", "DetInfoAlignment", "DetBlockAlignment", "DetLogoInnerAlignment",
                                          "DetShadeLeft", "DetShadeRight", "DetShadeCentre", "DetShadeOpacity", "DetShadeStrong", "DetShadeText",
-                                         "DetDescAlignment", "DetLogoAlignment", "DetDescPositionText", "DetLogoPositionText",
+                                         "DetDescAlignment", "DetLogoAlignment",
                                          "DetArtText", "DetShowArt", "DetArtVideo", "DetMediaEnabled", "DetInfoMaxWidth", "DetMediaSizeText", "DetCoverHeight",
-                                         "DetVideoWidth", "DetVideoHeight", "DetMediaMargin", "DetMediaOffsetText", "MediaFillWidth", "MediaKnobMargin",
-                                         "DetInfoMargin", "DetOffsetText", "DetFillWidth", "DetKnobMargin", "DetDateText" })
+                                         "DetVideoWidth", "DetVideoHeight", "DetMediaMargin",
+                                         "DetInfoMargin", "DetDateText" })
                 Notify(n);
         }
 

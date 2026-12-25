@@ -352,7 +352,6 @@ namespace KippixHelper
         }
     }
 
-
     /// <summary>
     /// Home layouts 4 and 5: the Board and Manual. Tiles placed on a grid, each its own shape, size and picture. A tile is a game
     /// (from a source, taking turns so tiles on the same source show the next games, or one chosen game), a Store top seller, a
@@ -404,7 +403,7 @@ namespace KippixHelper
         private Guid boardSelectId;
         private HashSet<Guid> boardShown;            // what Playnite's filter shows (only those can be selected)
         private readonly Dictionary<string, int> boardLiveStep = new Dictionary<string, int>();
-        private readonly Dictionary<string, ImageSource> boardImages = new Dictionary<string, ImageSource>();
+        private readonly PictureStore boardImages = new PictureStore(192);
         private static readonly int boardSessionSeed = Environment.TickCount;   // "Random" order: new each time Playnite starts
         private List<StoreItem> boardStore;          // the Store's top sellers (read once a session)
         private bool boardStoreLoading;
@@ -432,7 +431,6 @@ namespace KippixHelper
         public bool IsManualMode { get { return BoardFlavour == 4; } }
         /// <summary>Manual Board › Free placement: tiles anywhere, any size (no grid, they can overlap).</summary>
         public bool IsFreeMode { get { return IsManualMode && settings.ManualPlacement == 1; } }
-        public bool IsManualGrid { get { return IsManualMode && settings.ManualPlacement == 0; } }
         private List<BoardCard> BCards
         {
             get
@@ -580,19 +578,9 @@ namespace KippixHelper
         public ObservableCollection<PickRow> BoardPagesRows { get { return boardPagesRows ?? (boardPagesRows = new ObservableCollection<PickRow>()); } }
         public ObservableCollection<PickRow> BoardPageRows { get { return boardPageRows ?? (boardPageRows = new ObservableCollection<PickRow>()); } }
         private string boardEditPageId;   // the page whose settings are open
-        public string BoardSummary { get { return string.Format(Loc("LOC_KX_BoardSummary", "{0} tiles on a {1} × {2} grid"), BCards.Count, BCols, BRows); } }
+        public string BoardSummary { get { return string.Format(Loc("LOC_KX_BoardSummary", "{0} cards on a {1} × {2} grid"), BCards.Count, BCols, BRows); } }
         public string BoardSectionTitle { get { return IsManualMode ? Loc("LOC_KX_SecManualBoard", "MANUAL BOARD") : Loc("LOC_KX_SecBoard", "BOARD"); } }
         public string BoardSettingsText { get { return IsManualMode ? Loc("LOC_KX_ManualBoardSettingsRow", "Manual board settings") : Loc("LOC_KX_BoardSettingsRow", "Board settings"); } }
-        public string BoardHelpText
-        {
-            get
-            {
-                if (IsFreeMode) return Loc("LOC_KX_FreeHelp", "Manual board, free placement: tiles go anywhere, any size. Edit: A on \"+ Add a tile\" chooses what it is (a game, a widget, a shortcut, the logo…); it then sits picked up: the D-pad moves it, Y switches to sizing, A puts it down. X on a tile: its settings (width and height sliders); Y removes it; B done.");
-                return IsManualMode
-                    ? Loc("LOC_KX_ManualHelp2", "Manual board, on a grid: put tiles down yourself and choose the game (or widget, shortcut, logo…) for each. Edit: A on an empty square adds a tile, A on a tile picks it up (D-pad moves it, Y resizes), X its settings, Y removes it, B done.")
-                    : Loc("LOC_KX_BoardHelp3", "The Board puts your games on tiles you place yourself: any size and shape, each showing games from a list (Recently played, a collection, a saved filter…), a game you choose, a widget, a shortcut, or the highlighted game's logo or info. More games than tiles: go past the edge for the next page. Edit: A on an empty square adds a tile, A on a tile picks it up (D-pad moves it, Y resizes), X its settings, Y removes it, B done.");
-            }
-        }
 
         public string BoardHintText
         {
@@ -655,7 +643,7 @@ namespace KippixHelper
         {
             foreach (string n in new[] { "IsBoardMode", "BoardSettingsShown", "IsBoardOnly", "IsManualMode", "BoardEditing", "BoardShowPages", "BoardPageDots", "BoardPageNumber", "BoardPageText", "BoardDotsAcross", "BoardDotsDown",
                                          "BoardIndicatorHAlign", "BoardIndicatorVAlign", "BoardIndicatorMargin", "BoardHintText", "BoardHintWarn", "HasBoardHintWarn", "BoardSummary", "BoardSectionTitle", "BoardSettingsText",
-                                         "BoardHelpText", "FilterAbove", "BoardGridShown" })
+                                         "FilterAbove", "BoardGridShown" })
                 Notify(n);
         }
 
@@ -1322,7 +1310,7 @@ namespace KippixHelper
             t.HiddenByFilter = hidden;   // shown as normal (A clears Playnite's filter to open it)
             hidden = false;
             t.TileOpacity = g != null ? 1 : 0.7;
-            t.Name = g != null ? g.Name : pinnedOff ? "" : c.Kind == "pinned" ? (string.IsNullOrEmpty(c.GameId) ? Loc("LOC_KX_BoardChooseGame", "Choose a game (X: tile settings)") : Loc("LOC_KX_BoardPinnedGone", "Game not found"))
+            t.Name = g != null ? g.Name : pinnedOff ? "" : c.Kind == "pinned" ? (string.IsNullOrEmpty(c.GameId) ? Loc("LOC_KX_BoardChooseGame", "Choose a game (X: tile settings)") : Loc("LOC_KX_BoardPinnedGone", "Pinned game not found"))
                    : BoardSourceName(c.Source);
             t.EditLabel = null;
             if (hidden) g = null;
@@ -1562,10 +1550,10 @@ namespace KippixHelper
                     {
                         var w = Widgets != null ? Widgets.FirstOrDefault(x => x.Config != null && x.Config.Id == c.Target) : null;
                         t.EditLabel = w != null ? string.Format(Loc("LOC_KX_TileWidgetN", "Widget: {0}"), w.Name) : Loc("LOC_KX_TileWidgetGone", "Widget (removed)");
-                        if (!settings.WidgetsOn) t.PieceText = Loc("LOC_KX_TileWidgetsOff2", "Widgets are off (Settings & Customisation › Home settings › Widgets)");
+                        if (!settings.WidgetsOn) t.PieceText = Loc("LOC_KX_TileWidgetsOff2", "Widgets are off (Settings › Home settings › Widgets)");
                         break;
                     }
-                default: t.EditLabel = Loc("LOC_KX_TileEmpty", "Empty (kept clear)"); break;
+                default: t.EditLabel = Loc("LOC_KX_TileEmpty", "Empty"); break;
             }
             t.Name = "";
         }
@@ -1612,8 +1600,8 @@ namespace KippixHelper
                             var h = KippixOverlay.GameData.LoadHltb(ext, gid);
                             var parts = new List<string>();
                             if (h != null && h.Story > 0) parts.Add(string.Format(Loc("LOC_KX_HltbStory", "Main story   {0}"), HltbHours(h.Story)));
-                            if (h != null && h.Extras > 0) parts.Add(string.Format(Loc("LOC_KX_HltbExtras", "Main + extras   {0}"), HltbHours(h.Extras)));
-                            if (h != null && h.Completionist > 0) parts.Add(string.Format(Loc("LOC_KX_HltbComplete", "Completionist   {0}"), HltbHours(h.Completionist)));
+                            if (h != null && h.Extras > 0) parts.Add(string.Format(Loc("LOC_KX_InfoHltbExtras", "Main + extras {0}"), HltbHours(h.Extras)));
+                            if (h != null && h.Completionist > 0) parts.Add(string.Format(Loc("LOC_KX_InfoHltbComplete", "Completionist {0}"), HltbHours(h.Completionist)));
                             text = parts.Count > 0 ? string.Join("\n", parts) : Loc("LOC_KX_HltbNone", "Not known (HowLongToBeat add-on)");
                         }
                         catch (Exception) { text = Loc("LOC_KX_HltbNone", "Not known (HowLongToBeat add-on)"); }
@@ -1662,7 +1650,7 @@ namespace KippixHelper
             if (string.IsNullOrEmpty(file)) { if (logo) t.Logo = null; else t.Art = null; return; }
             string key = file + "|" + px;
             ImageSource cached;
-            lock (boardImages) boardImages.TryGetValue(key, out cached);
+            boardImages.TryGetValue(key, out cached);
             if (cached != null) { if (logo) t.Logo = cached; else t.Art = cached; return; }
             KippixShared.SafeWork.Queue(_ =>
             {
@@ -1673,7 +1661,7 @@ namespace KippixHelper
                     OnUi(() => { if (logo) { if (t.LogoFile == file) t.Logo = null; } else if (t.ArtFile == file) t.Art = null; });   // not the last game's picture
                     return;
                 }
-                lock (boardImages) { if (boardImages.Count > 160) boardImages.Clear(); boardImages[key] = img; }
+                boardImages.Put(key, img);
                 OnUi(() =>
                 {
                     if (logo) { if (t.LogoFile == file) t.Logo = img; }
@@ -2756,10 +2744,10 @@ namespace KippixHelper
                         Key = "cat:" + id, Icon = icon, Text = text, Sub = sub,
                         Command = new RelayCommand(_ => { boardAddCat = id; PlaySound("select"); Notify("OptionsTitle"); BoardRowsAgain(BuildBoardAddRows, null); })
                     });
-                catRow("games", "play", BoardAddCatName("games"), Loc("LOC_KX_CatGamesSub", "A game you choose, games from a list, a random game, a Library, the Store's popular games"));
-                catRow("highlighted", "info", BoardAddCatName("highlighted"), Loc("LOC_KX_CatHighlightedSub", "Its logo, its info, how long to beat (they follow the highlight)"));
-                catRow("shortcuts", "link", BoardAddCatName("shortcuts"), Loc("LOC_KX_AddCatShortcutsSub", "Store, achievements, gallery, search, your collections…"));
-                catRow("widgets", "layout", BoardAddCatName("widgets"), Loc("LOC_KX_CatWidgetsSub", "One of your widgets, or a new one made in the tile"));
+                catRow("games", "play", BoardAddCatName("games"), Loc("LOC_KX_CatGamesSub", "A chosen game, a list, a random game, a Library or the Store"));
+                catRow("highlighted", "info", BoardAddCatName("highlighted"), Loc("LOC_KX_CatHighlightedSub", "Logo, info and how long to beat for the highlighted game"));
+                catRow("shortcuts", "link", BoardAddCatName("shortcuts"), Loc("LOC_KX_AddCatShortcutsSub", "Store, achievements, gallery, search and more"));
+                catRow("widgets", "layout", BoardAddCatName("widgets"), Loc("LOC_KX_CatWidgetsSub", "One of your widgets or a new one"));
                 catRow("other", "hide", BoardAddCatName("other"), Loc("LOC_KX_CatOtherSub", "Empty (keeps a space clear)"));
                 if (presetList.Count > 0 && !change)
                     catRow("presets", "star", BoardAddCatName("presets"), presetList.Count == 1 ? Loc("LOC_KX_OnePreset", "1 saved") : string.Format(Loc("LOC_KX_UsePresetSub", "{0} saved"), presetList.Count));
@@ -2775,25 +2763,25 @@ namespace KippixHelper
                 rows.Add(new PickRow
                 {
                     Key = "newshape", Icon = "layout", Text = string.Format(Loc("LOC_KX_NewShapeRow", "Shape for game tiles: {0}"), ShapeName(boardNewShape)),
-                    Sub = Loc("LOC_KX_NewShapeSub", "The shape of the game tile you add next"),
+                    Sub = Loc("LOC_KX_NewShapeSub", "Shape of the next game tile you add"),
                     Command = new RelayCommand(_ => { boardNewShape = (boardNewShape + 1) % CardShapes.Count; PlaySound("move"); BoardRowsAgain(BuildBoardAddRows, "newshape"); })
                 });
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_AddGames", "GAMES") });
             Func<BoardCard> pinned = () => new BoardCard { Kind = "pinned", Shape = CardShapes.Square };
             Func<BoardCard> fromList = () => new BoardCard { Kind = "filter", Source = "all", Shape = CardShapes.Square };
             if (IsManualMode) add("addpinned", Loc("LOC_KX_AddPinned", "A game you choose"), Loc("LOC_KX_AddPinnedSub", "Pick it from your library"), pinned);
-            add("addfilter", Loc("LOC_KX_AddFilter", "Games from a list"), Loc("LOC_KX_AddFilterSub", "Recently played, favourites, a collection, a saved filter… (tiles on the same list show the next games)"), fromList);
+            add("addfilter", Loc("LOC_KX_AddFilter", "Games from a list"), Loc("LOC_KX_AddFilterSub", "Recently played, favourites, a collection or a filter"), fromList);
             if (!IsManualMode) add("addpinned", Loc("LOC_KX_AddPinned", "A game you choose"), Loc("LOC_KX_AddPinnedSub", "Pick it from your library"), pinned);
             add("addrandom", Loc("LOC_KX_AddRandom", "A random game"), Loc("LOC_KX_AddRandomSub", "A different one each time Playnite starts"), () => new BoardCard { Kind = "filter", Source = "random", Shape = CardShapes.Square });
-            add("addlibrary", Loc("LOC_KX_AddLibrary", "Library"), Loc("LOC_KX_AddLibrarySub", "A tile holding the lists you choose (filters, collections…), opened as a page of games"), () => new BoardCard { Kind = "library", Sources = new List<string> { "all" } });
-            add("addstore", Loc("LOC_KX_AddStore", "Popular in the store"), Loc("LOC_KX_AddStoreSub", "The Store's top sellers, a different one on each tile"), () => new BoardCard { Kind = "store", Shape = CardShapes.Square });
+            add("addlibrary", Loc("LOC_KX_AddLibrary", "Library"), Loc("LOC_KX_AddLibrarySub", "A tile of chosen lists that opens as a page"), () => new BoardCard { Kind = "library", Sources = new List<string> { "all" } });
+            add("addstore", Loc("LOC_KX_AddStore", "Popular in the store"), Loc("LOC_KX_AddStoreSub", "The Store's top sellers"), () => new BoardCard { Kind = "store", Shape = CardShapes.Square });
             }
 
             if (cat == "highlighted")
             {
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_AddHighlighted", "THE HIGHLIGHTED GAME") });
-            add("addlogo", Loc("LOC_KX_TileLogo", "Game logo"), Loc("LOC_KX_AddLogoSub", "Its logo (or name), following the highlight"), () => new BoardCard { Kind = "logo" });
-            add("addinfo", Loc("LOC_KX_TileInfo", "Game info"), Loc("LOC_KX_AddInfoSub", "Play time, last played, achievements… (choose the lines in its settings)"), () => new BoardCard { Kind = "info", Info = new List<string> { "name", "playtime", "lastplayed", "ach" } });
+            add("addlogo", Loc("LOC_KX_TileLogo", "Game logo"), Loc("LOC_KX_AddLogoSub", "The highlighted game's logo or name"), () => new BoardCard { Kind = "logo" });
+            add("addinfo", Loc("LOC_KX_TileInfo", "Game info"), Loc("LOC_KX_AddInfoSub", "Play time, last played, achievements and more"), () => new BoardCard { Kind = "info", Info = new List<string> { "name", "playtime", "lastplayed", "ach" } });
             add("addhltb", Loc("LOC_KX_TileHltb", "How long to beat"), Loc("LOC_KX_AddHltbSub", "Main story, extras, completionist (HowLongToBeat add-on)"), () => new BoardCard { Kind = "hltb" });
             }
 
@@ -2827,7 +2815,7 @@ namespace KippixHelper
                     rows.Add(new PickRow
                     {
                         Key = "addwidget:" + id, Icon = "layout", Text = w.Name, IsInfo = there,
-                        Sub = there ? Loc("LOC_KX_AddWidgetUsed", "Already on the board") : Loc("LOC_KX_AddWidgetSub", "Shown in this tile (only here, in this layout)"),
+                        Sub = there ? Loc("LOC_KX_AddWidgetUsed", "Already on the board") : Loc("LOC_KX_AddWidgetSub", "Shown only in this tile"),
                         Command = new RelayCommand(_ => { if (there) { PlaySound("back"); return; } BoardChoose(new BoardCard { Kind = "widget", Target = id }); })
                     });
                 }
@@ -2840,7 +2828,7 @@ namespace KippixHelper
                 rows.Add(new PickRow
                 {
                     Key = "addnewwidget:" + wt, Icon = "add", Text = string.Format(Loc("LOC_KX_AddNewWidget", "New widget: {0}"), WidgetTypeName(wt)),
-                    Sub = Loc("LOC_KX_AddNewWidgetSub2", "Made in this tile (its look: Settings & Customisation › Home settings › Widgets)"),
+                    Sub = Loc("LOC_KX_AddNewWidgetSub2", "A new widget in this tile"),
                     Command = new RelayCommand(_ =>
                     {
                         string id = CreateWidgetForBoard(type);
@@ -2854,7 +2842,7 @@ namespace KippixHelper
             if (cat == "other")
             {
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_AddOther", "OTHER") });
-            add("addempty", Loc("LOC_KX_TileEmpty", "Empty (kept clear)"), Loc("LOC_KX_AddEmptySub", "Keeps this space free of tiles (the background shows)"), () => new BoardCard { Kind = "empty" });
+            add("addempty", Loc("LOC_KX_TileEmpty", "Empty"), Loc("LOC_KX_AddEmptySub", "Keeps this space free"), () => new BoardCard { Kind = "empty" });
             }
 
             var presets = presetList;
@@ -2932,7 +2920,7 @@ namespace KippixHelper
                 case "logo": return Loc("LOC_KX_TileLogo", "Game logo");
                 case "info": return Loc("LOC_KX_TileInfo", "Game info");
                 case "hltb": return Loc("LOC_KX_TileHltb", "How long to beat");
-                case "empty": return Loc("LOC_KX_TileEmpty", "Empty (kept clear)");
+                case "empty": return Loc("LOC_KX_TileEmpty", "Empty");
                 case "widget":
                     {
                         var w = Widgets != null ? Widgets.FirstOrDefault(x => x.Config != null && x.Config.Id == c.Target) : null;
@@ -3202,30 +3190,30 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "edit", Icon = "cursor", Text = Loc("LOC_KX_BoardEdit", "Edit the board"),
-                Sub = Loc("LOC_KX_BoardEditSub2", "Add, move, resize and remove tiles (or hold A on a tile)"),
+                Sub = Loc("LOC_KX_BoardEditSub2", "Add, move, resize and remove tiles"),
                 Command = EditBoardCommand
             });
             rows.Add(new PickRow
             {
                 Key = "addelement", Icon = "add", Text = Loc("LOC_KX_AddElement", "Add element"),
-                Sub = Loc("LOC_KX_AddElementSub", "A game tile, library, logo, game info, How long to beat, widget, shortcut…"),
+                Sub = Loc("LOC_KX_AddElementSub", "A game tile, library, logo, widget, shortcut and more"),
                 Command = AddElementCommand
             });
             if (IsManualMode)
                 rows.Add(new PickRow
                 {
                     Key = "pages", Icon = "layout", Text = Loc("LOC_KX_Pages", "Pages"),
-                    Sub = string.Format(Loc("LOC_KX_PagesSub", "{0} · add pages to the right, left or below, and arrange them"), BPages.Count == 1 ? Loc("LOC_KX_OnePage", "1 page") : string.Format(Loc("LOC_KX_NPages", "{0} pages"), BPages.Count)),
+                    Sub = string.Format(Loc("LOC_KX_PagesSub", "{0} · add and arrange pages"), BPages.Count == 1 ? Loc("LOC_KX_OnePage", "1 page") : string.Format(Loc("LOC_KX_NPages", "{0} pages"), BPages.Count)),
                     Command = new RelayCommand(_ => { PlaySound("select"); SetOptionsPage("boardpages"); })
                 });
             if (IsManualMode)
             {
                 // (0.86) straight from here too: an empty page to the right, or a copy of Home
                 rows.Add(new PickRow { Key = "quickaddpage", Icon = "add", Text = Loc("LOC_KX_AddPageRight", "Add a page to the right"),
-                                       Sub = Loc("LOC_KX_QuickAddPageSub", "An empty page: scroll right to it and fill it"),
+                                       Sub = Loc("LOC_KX_QuickAddPageSub", "An empty page to fill"),
                                        Command = new RelayCommand(_ => { BoardAddPage(1, 0); BoardRowsAgain(BuildBoardRows, "quickaddpage"); }) });
                 rows.Add(new PickRow { Key = "quickaddcopy", Icon = "layout", Text = Loc("LOC_KX_AddHomeCopy", "Add a copy of Home"),
-                                       Sub = Loc("LOC_KX_AddHomeCopySub", "A new page to the right with Home's tiles on it, to change from there"),
+                                       Sub = Loc("LOC_KX_AddHomeCopySub", "A new page with Home's tiles to change"),
                                        Command = new RelayCommand(_ => { BoardAddHomeCopy(); BoardRowsAgain(BuildBoardRows, "quickaddcopy"); }) });
             }
             if (!IsManualMode)
@@ -3273,7 +3261,7 @@ namespace KippixHelper
             }
             if (IsFreeMode) goto pages;
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_BoardGrid", "GRID") });
-            string growSub = IsManualMode ? Loc("LOC_KX_ManualGridSub", "The squares tiles snap to") : Loc("LOC_KX_BoardGridSub", "New squares get a game tile; tiles past a smaller grid's edge come back when it grows");
+            string growSub = IsManualMode ? Loc("LOC_KX_ManualGridSub", "The squares tiles snap to") : Loc("LOC_KX_BoardGridSub", "New squares get a game tile");
             rows.Add(new PickRow
             {
                 Key = "cols", Icon = "grid", Text = string.Format(Loc("LOC_KX_BoardColsN", "Columns: {0}"), BCols), Sub = growSub,
@@ -3398,7 +3386,7 @@ namespace KippixHelper
 
         private string PagePlace(BoardPage p)
         {
-            if (p.Id == "home") return Loc("LOC_KX_PageIsHome", "The page you start on");
+            if (p.Id == "home") return Loc("LOC_KX_PageIsHome", "Home page");
             var parts = new List<string>();
             if (p.X > 0) parts.Add(string.Format(Loc("LOC_KX_PageRight", "{0} right"), p.X));
             if (p.X < 0) parts.Add(string.Format(Loc("LOC_KX_PageLeft", "{0} left"), -p.X));
@@ -3441,7 +3429,7 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "addcopy", Icon = "layout", Text = Loc("LOC_KX_AddHomeCopy", "Add a copy of Home"),
-                Sub = Loc("LOC_KX_AddHomeCopySub", "A new page to the right with Home's tiles on it, to change from there"),
+                Sub = Loc("LOC_KX_AddHomeCopySub", "A new page with Home's tiles to change"),
                 Command = new RelayCommand(_ => BoardAddHomeCopy())
             });
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecYourPages", "YOUR PAGES") });
@@ -3520,7 +3508,7 @@ namespace KippixHelper
                 {
                     Key = "copyhome", Icon = "home", Text = Loc("LOC_KX_PageCopyHome", "Copy Home onto this page"),
                     Sub = BoardPageTileCount(id) == 0 ? Loc("LOC_KX_PageCopyHomeSubEmpty", "Home's tiles, to change from there")
-                                                      : Loc("LOC_KX_PageCopyHomeSub", "Its tiles are replaced by Home's (Undo while editing the board puts them back)"),
+                                                      : Loc("LOC_KX_PageCopyHomeSub", "Replaces its tiles with Home's"),
                     Command = new RelayCommand(_ =>
                     {
                         int n = BoardCopyHomeTo(id);
@@ -3537,7 +3525,7 @@ namespace KippixHelper
                 string key = "move" + d[0];
                 rows.Add(new PickRow
                 {
-                    Key = key, Icon = "move", Sub = Loc("LOC_KX_PageMoveSub", "It swaps places with a page that's there"),
+                    Key = key, Icon = "move", Sub = Loc("LOC_KX_PageMoveSub", "Swaps places with the page already there"),
                     Text = d[0] == "left" ? Loc("LOC_KX_PageMoveLeft", "Move left") : d[0] == "right" ? Loc("LOC_KX_PageMoveRight", "Move right") : d[0] == "up" ? Loc("LOC_KX_PageMoveUp", "Move up") : Loc("LOC_KX_PageMoveDown", "Move down"),
                     Command = new RelayCommand(_ =>
                     {
@@ -3553,7 +3541,7 @@ namespace KippixHelper
             }
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecDelete", "DELETE") });
             if (id == "home")
-                rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "nodelete", Text = Loc("LOC_KX_PageHomeStays", "Home can't be deleted (it's where the board starts)") });
+                rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "nodelete", Text = Loc("LOC_KX_PageHomeStays", "Home page can't be deleted") });
             else
                 rows.Add(new PickRow
                 {
@@ -3731,7 +3719,7 @@ namespace KippixHelper
                 try { var g = api.Database.Games.Get(BoardPlan.GameOf(c)); name = g != null ? g.Name : null; } catch (Exception) { }
                 rows.Add(new PickRow
                 {
-                    Key = "choose", Icon = "search", Text = Loc("LOC_KX_BoardGame", "Game"), Sub = name ?? Loc("LOC_KX_BoardChooseNone", "None yet: A to choose"),
+                    Key = "choose", Icon = "search", Text = Loc("LOC_KX_BoardGame", "Game"), Sub = name ?? Loc("LOC_KX_BoardChooseNone", "None yet"),
                     Command = new RelayCommand(_ => { PlaySound("select"); BoardPickGame(c); })
                 });
                 rows.Add(new PickRow
@@ -3754,7 +3742,7 @@ namespace KippixHelper
                 });
                 rows.Add(new PickRow
                 {
-                    Key = "choose", Icon = "search", Text = Loc("LOC_KX_BoardChoose", "Choose the game…"), Sub = Loc("LOC_KX_BoardChooseSub", "Pick one from your library: it's then always this game"),
+                    Key = "choose", Icon = "search", Text = Loc("LOC_KX_BoardChoose", "Choose the game…"), Sub = Loc("LOC_KX_BoardChooseSub", "Always this game, picked from your library"),
                     Command = new RelayCommand(_ => { PlaySound("select"); BoardPickGame(c); })
                 });
                 string showing = BoardShowingName(c);
@@ -3822,7 +3810,7 @@ namespace KippixHelper
                 rows.Add(new PickRow
                 {
                     Key = "libholds", Icon = "shelf", Text = Loc("LOC_KX_LibraryHoldsRow", "The lists it holds"),
-                    Sub = held.Count == 0 ? Loc("LOC_KX_LibraryHoldsNone", "None yet: A to choose")
+                    Sub = held.Count == 0 ? Loc("LOC_KX_LibraryHoldsNone", "None yet")
                         : (held.Count == 1 ? Loc("LOC_KX_OneList", "1 list") : string.Format(Loc("LOC_KX_NLists", "{0} lists"), held.Count)) + ": " + string.Join(", ", held.Take(4).ToArray()) + (held.Count > 4 ? "…" : ""),
                     Command = new RelayCommand(_ => { PlaySound("select"); SetOptionsPage("boardlibrary"); })
                 });
@@ -3863,7 +3851,7 @@ namespace KippixHelper
                 rows.Add(new PickRow
                 {
                     IsInfo = true, Key = "room", Icon = "info",
-                    Text = room == 1 ? Loc("LOC_KX_BoardRoomOne", "Room for one line (the first one that's on)") : string.Format(Loc("LOC_KX_BoardRoomN", "Room for {0} lines"), room)
+                    Text = room == 1 ? Loc("LOC_KX_BoardRoomOne", "Room for one line") : string.Format(Loc("LOC_KX_BoardRoomN", "Room for {0} lines"), room)
                 });
                 if (c.Info == null) c.Info = new List<string>();
                 foreach (string k in BoardInfoKeys)
@@ -3908,7 +3896,7 @@ namespace KippixHelper
                     Command = new RelayCommand(_ => { c.Back = (c.Back + 1) % 4; PlaySound("move"); BoardChanged(false); BoardRowsAgain(again, "back"); })
                 });
                 rows.Add(BoardSwitch("tag", "text", c.Kind == "info" || c.Kind == "hltb" ? Loc("LOC_KX_TileShowHeading", "Show its heading") : Loc("LOC_KX_TileShowText", "Show its name"), !c.HideText,
-                                     Loc("LOC_KX_On", "On"), Loc("LOC_KX_TileTextOff", "Off: just the picture / icon"),
+                                     Loc("LOC_KX_On", "On"), Loc("LOC_KX_TileTextOff", "Off, picture or icon"),
                                      () => { c.HideText = !c.HideText; PlaySound("move"); BoardChanged(false); BoardRowsAgain(again, "text"); }));
             }
 
@@ -3918,8 +3906,8 @@ namespace KippixHelper
             {
                 Key = "copy", Icon = "file", Text = Loc("LOC_KX_BoardCopy2", "Copy this tile's settings"),
                 Sub = IsManualMode
-                      ? (boardClip != null && boardClip.Id == c.Id ? Loc("LOC_KX_BoardCopiedCrop", "Copied ✓  Shape, size, info, picture, look (and the crop, for tiles of the same shape)") : Loc("LOC_KX_BoardCopySubCrop", "Shape, size, info, picture and look; the crop too on tiles of the same shape (not where it is)"))
-                      : (boardClip != null && boardClip.Id == c.Id ? Loc("LOC_KX_BoardCopied", "Copied ✓  Shape, size, info, picture and look") : Loc("LOC_KX_BoardCopySub", "Shape, size, info, picture and look (not where it is)")),
+                      ? (boardClip != null && boardClip.Id == c.Id ? Loc("LOC_KX_BoardCopiedCrop", "Copied ✓  Shape, size, info, picture, look (and the crop, for tiles of the same shape)") : Loc("LOC_KX_BoardCopySubCrop", "Copies the tile's shape, size, picture and look"))
+                      : (boardClip != null && boardClip.Id == c.Id ? Loc("LOC_KX_BoardCopied", "Copied ✓  Shape, size, info, picture and look") : Loc("LOC_KX_BoardCopySub", "Shape, size, info and look, not position")),
                 Command = new RelayCommand(_ => { boardClip = c.Snapshot(); PlaySound("select"); BoardRowsAgain(again, "paste"); })
             });
             rows.Add(BoardSwitch("filter", "copyfilter", Loc("LOC_KX_BoardCopyFilter", "Copy what it shows too"), boardClipFilter,
@@ -3929,13 +3917,13 @@ namespace KippixHelper
             {
                 rows.Add(new PickRow
                 {
-                    Key = "paste", Icon = "download", Text = Loc("LOC_KX_BoardPasteTo", "Paste to…"), Sub = Loc("LOC_KX_BoardPasteToSub2", "Pick the tiles on the board to paste to"),
+                    Key = "paste", Icon = "download", Text = Loc("LOC_KX_BoardPasteTo", "Paste to…"), Sub = Loc("LOC_KX_BoardPasteToSub2", "Pick the tiles to paste to"),
                     Command = new RelayCommand(_ => BoardStartPaste())
                 });
                 if (boardClip.Id != c.Id)
                     rows.Add(new PickRow
                     {
-                        Key = "pastehere", Icon = "use", Text = Loc("LOC_KX_BoardPasteHere", "Paste the copied settings here"), Sub = Loc("LOC_KX_BoardPasteHereSub", "This tile takes the copied settings"),
+                        Key = "pastehere", Icon = "use", Text = Loc("LOC_KX_BoardPasteHere", "Paste the copied settings here"), Sub = Loc("LOC_KX_BoardPasteHereSub", "Pastes the copied settings onto this tile"),
                         Command = new RelayCommand(_ => { EditBegin(); BoardApplyLook(boardClip, c, boardClipFilter); PlaySound("select"); BoardChanged(true); EditCheckpointAfterPick(); BoardRowsAgain(again, "pastehere"); })   // (an undo step)
                     });
             }
@@ -3944,7 +3932,7 @@ namespace KippixHelper
                 rows.Add(new PickRow
                 {
                     Key = "applyshape", Icon = "layout", Text = string.Format(Loc("LOC_KX_BoardApplyShape", "Apply to all cards of this shape ({0})"), ShapeName(c.Shape)),
-                    Sub = string.Format(Loc("LOC_KX_BoardApplyShapeSub2", "{0} more tiles get this tile's settings (not where they are)"), same),
+                    Sub = string.Format(Loc("LOC_KX_BoardApplyShapeSub2", "Copies its settings to {0} more tiles"), same),
                     Command = new RelayCommand(_ =>
                     {
                         EditBegin();   // (an undo step)
@@ -3959,7 +3947,7 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "savepreset", Icon = "star", Text = Loc("LOC_KX_SavePreset", "Save as a tile preset"),
-                Sub = Loc("LOC_KX_SavePresetSub", "Then add tiles like this from the list of tiles"),
+                Sub = Loc("LOC_KX_SavePresetSub", "Add more tiles like this later"),
                 Command = new RelayCommand(_ => { BoardSavePreset(c); PlaySound("select"); BoardRowsAgain(again, "savepreset"); })
             });
             if (settings.BoardPresets != null && settings.BoardPresets.Count > 0)
@@ -4056,16 +4044,6 @@ namespace KippixHelper
             if (c.Shape == CardShapes.Tall) { c.W = m; c.H = m * 2; }
             else if (c.Shape == CardShapes.Wide) { c.W = m * 2; c.H = m; }
             else { c.W = m; c.H = m; }
-            BoardClamp(c);
-        }
-
-        private void BoardCycleSize(BoardCard c, bool width)
-        {
-            double step = IsFreeMode ? 4 : BSnap ? 1 : 0.5;
-            double max = width ? BMaxX - c.X : BMaxY - c.Y;
-            double v = width ? c.W : c.H;
-            v = v + step > max + 0.001 ? step : v + step;
-            if (width) c.W = v; else c.H = v;
             BoardClamp(c);
         }
 

@@ -90,7 +90,6 @@ namespace KippixHelper
         public double AchGameBarWidth { get { return AchGameBarMax; } }
         public double AchGameCardWidth { get { return AchGamesDesign > 0 ? DesignGameW(AchGamesDesign) : AchLayout == 2 ? 1862 : AchLayout == 1 ? 1750 : 574; } }
         public double AchItemCardWidth { get { return AchItemsDesign > 0 ? DesignItemW(AchItemsDesign) : AchItemLayoutNow == 2 ? 1862 : AchItemLayoutNow == 1 ? 1750 : 866; } }
-        public bool IsAchListLayout { get { return AchLayout != 0; } }
         /// <summary>The page's margin: the all-games page by its layout, a game's page (and one achievement) by theirs.</summary>
         public Thickness AchPageMargin
         {
@@ -110,13 +109,6 @@ namespace KippixHelper
         public double AchItemContentWidth { get { return AchItemLayoutNow == 2 ? 1240 : double.NaN; } }
         /// <summary>(0.90) The top of every achievements page (title, numbers, search, sort, filter) is centred.</summary>
         public HorizontalAlignment AchHeaderAlignment { get { return HorizontalAlignment.Center; } }
-        private string AchLayoutText
-        {
-            get
-            {
-                return AchLayout == 2 ? Loc("LOC_KX_Centred", "Centred") : AchLayout == 1 ? Loc("LOC_KX_List", "List") : Loc("LOC_KX_Grid", "Grid");
-            }
-        }
         private static readonly Brush AchGlassBrush = Frozen(Color.FromArgb(0xF0, 0x0A, 0x0B, 0x0E));
         private static readonly Brush AchSolidBrush = Frozen(Color.FromRgb(0x0A, 0x0B, 0x0E));
         // (Game background: the see-through one under the game's picture and its dim layer, ThemeApi.AchBackground.cs)
@@ -157,7 +149,7 @@ namespace KippixHelper
         {
             get
             {
-                return new[] { Loc("LOC_KX_SortRecent", "Recently played"), Loc("LOC_KX_SortName", "Name"),
+                return new[] { Loc("LOC_KX_SortRecent", "Recently played"), Loc("LOC_KX_AchSortName", "Name"),
                                Loc("LOC_KX_SortMost", "Most complete"), Loc("LOC_KX_SortLeast", "Least complete") };
             }
         }
@@ -179,18 +171,12 @@ namespace KippixHelper
         public string AchItemFilterText { get { return ItemFilterNames[achItemFilter]; } }
         public string AchEmptyText { get; private set; }
         public bool HasAchEmptyText { get { return !string.IsNullOrEmpty(AchEmptyText); } }
-
-        // dropdowns
-        public bool IsAchPickerOpen { get { return achPicker.Length > 0; } }
         public bool IsAchSortPickerOpen { get { return achPicker == "sort"; } }
         public bool IsAchFilterPickerOpen { get { return achPicker == "filter"; } }
         public bool IsAchItemsPickerOpen { get { return achPicker == "items"; } }
         public bool IsAchSettingsPickerOpen { get { return achPicker == "settings" && achPage == "games"; } }
         public bool IsAchSettingsPicker2Open { get { return achPicker == "settings" && achPage == "game"; } }
         public ICommand AchSettingsCommand { get; private set; }
-
-        // current game page
-        public string AchGameName { get { return achGame != null ? achGame.Name : ""; } }
         public ImageSource AchGameCover { get; private set; }
         public string AchGameCountText { get; private set; }
         public double AchGameProgressWidth { get; private set; }
@@ -474,7 +460,7 @@ namespace KippixHelper
         private void ApplyAchLayout()
         {
             foreach (var r in achRows) r.ProgressWidth = Math.Max(r.Fraction > 0 ? 6 : 0, r.Fraction * AchGameBarMax);
-            foreach (string n in new[] { "AchGameBarWidth", "AchGameCardWidth", "AchItemCardWidth", "IsAchListLayout", "AchPageMargin", "AchHeaderAlignment", "AchCardContentAlignment", "AchItemCardContentAlignment", "AchGameContentWidth", "AchItemContentWidth" }) Notify(n);
+            foreach (string n in new[] { "AchGameBarWidth", "AchGameCardWidth", "AchItemCardWidth", "AchPageMargin", "AchHeaderAlignment", "AchCardContentAlignment", "AchItemCardContentAlignment", "AchGameContentWidth", "AchItemContentWidth" }) Notify(n);
             NotifyAchDesign();
         }
 
@@ -500,7 +486,7 @@ namespace KippixHelper
 
         private void NotifyPicker()
         {
-            foreach (string n in new[] { "IsAchPickerOpen", "IsAchSortPickerOpen", "IsAchFilterPickerOpen", "IsAchItemsPickerOpen", "IsAchSettingsPickerOpen", "IsAchSettingsPicker2Open" })
+            foreach (string n in new[] { "IsAchSortPickerOpen", "IsAchFilterPickerOpen", "IsAchItemsPickerOpen", "IsAchSettingsPickerOpen", "IsAchSettingsPicker2Open" })
                 Notify(n);
         }
 
@@ -570,7 +556,7 @@ namespace KippixHelper
             {
                 Data = i,
                 Name = secret ? Loc("LOC_KX_HiddenAch", "Hidden achievement") : i.Name,
-                Description = secret ? Loc("LOC_KX_HiddenAchSub", "Keep playing to reveal it.") : i.Description,
+                Description = secret ? Loc("LOC_KX_HiddenAchSub", "Keep playing to reveal it") : i.Description,
                 IsUnlocked = i.Unlocked,
                 IsDimmed = !i.Unlocked && !i.LockedArt,
                 IsMissable = !i.Unlocked && guide != null && guide.Missable,
@@ -631,7 +617,7 @@ namespace KippixHelper
         {
             foreach (string n in new[] { "IsAchGamesPage", "IsAchGamePage", "IsAchItemPage", "AchLoading", "AchSummaryText", "AchSearchText", "HasAchSearch",
                                          "AchSortText", "AchFilterText", "AchItemFilterText", "AchEmptyText", "HasAchEmptyText",
-                                         "AchGameName", "AchGameCover", "AchGameCountText", "AchGameProgressWidth",
+                                         "AchGameCover", "AchGameCountText", "AchGameProgressWidth",
                                          "AchItemsEmptyText", "HasAchItemsEmptyText", "AchNextUp", "HasAchNextUp",
                                          "AchGamePercentText", "AchGameRing", "AchStatUnlocked", "AchStatPercent", "AchStatPerfect", "AchStatGames", "IsAchHeroStats", "ShowAchSummaryLine" })
                 Notify(n);

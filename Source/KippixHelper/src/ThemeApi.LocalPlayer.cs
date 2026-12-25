@@ -43,7 +43,6 @@ namespace KippixHelper
         private ObservableCollection<HintGroup> lpHints;
         private string lpHintsSig;
         private List<Tuple<double, double, string>> lpCues;
-        private string lpNoteText;
         private DateTime lpNoteUntil = DateTime.MinValue;
 
         private bool LocalPlayerActive { get { return lpOpen && lpPlaying && lpMedia != null && lpMedia.Volume > 0; } }

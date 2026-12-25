@@ -84,8 +84,13 @@ namespace KippixOverlay
         public OverlayPlugin(IPlayniteAPI api)
         {
             PlayniteApi = api;
-            try { Chime.SoundFile = Path.Combine(api.Paths.ConfigurationPath, "Themes", "Fullscreen", "Kippix_Kipping0", "Audio", "OverlayScreenshot.wav"); } catch (Exception) { }
-            try { Chime.OpenFile = Path.Combine(api.Paths.ConfigurationPath, "Themes", "Fullscreen", "Kippix_Kipping0", "Audio", "OverlayOpen.wav"); } catch (Exception) { }
+            try
+            {
+                string sounds = Path.Combine(KippixHelper.KippixHome.ThemeFolderOrDefault(api.Paths.ConfigurationPath), "Audio");
+                Chime.SoundFile = Path.Combine(sounds, "OverlayScreenshot.wav");
+                Chime.OpenFile = Path.Combine(sounds, "OverlayOpen.wav");
+            }
+            catch (Exception) { }
         }
 
         internal IPlayniteAPI Api { get { return PlayniteApi; } }

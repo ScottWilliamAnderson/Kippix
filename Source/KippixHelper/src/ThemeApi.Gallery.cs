@@ -101,7 +101,7 @@ namespace KippixHelper
         private bool gallerySelect;
         private bool gallerySettingsFromGallery;
         private IInputElement gallerySettingsFocus;
-        private readonly Dictionary<string, ImageSource> galleryThumbs = new Dictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
+        private readonly PictureStore galleryThumbs = new PictureStore(128);
         private readonly Dictionary<string, string> galleryLengths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private string galleryStatus = "";
         private DispatcherTimer galleryStatusTimer;
@@ -142,15 +142,6 @@ namespace KippixHelper
         // =====================================================================
 
         public bool IsGalleryOpen { get { return openPanel == "gallery" || (openPanel == "options" && gallerySettingsFromGallery); } }
-        public bool IsGalleryGrid { get { return galleryPage == "grid" || galleryPage == "game"; } }
-        public bool IsGalleryGames { get { return galleryPage == "games" || galleryPage == "moveto"; } }
-        public bool IsGalleryStorage { get { return galleryPage == "storage"; } }
-        public bool GalleryViewAll { get { return galleryView == "all" && galleryPage == "grid"; } }
-        public bool GalleryViewGames { get { return galleryView == "games" && (galleryPage == "games" || galleryPage == "game"); } }
-        public bool GalleryViewDates { get { return galleryView == "dates" && galleryPage == "grid"; } }
-        public bool GalleryViewFavs { get { return galleryView == "favs" && galleryPage == "grid"; } }
-        public bool IsGalleryGamePage { get { return galleryPage == "game"; } }
-        public string GalleryTitle { get { return galleryPage == "moveto" ? MoveTitle : galleryPage == "game" ? galleryGameName : galleryPage == "storage" ? Loc("LOC_KX_GalleryStorage", "Storage") : Loc("LOC_KX_Gallery", "Gallery"); } }
         public string GallerySubText { get; private set; }
         public bool GalleryLoading { get { return galleryScanning && galleryFiles.Count == 0; } }
         public string GalleryEmptyText { get; private set; }
@@ -162,23 +153,6 @@ namespace KippixHelper
         }
         // the header's two small menus: "sort" (sort and filter) and "more" (slideshow, storage, folders)
         private string galleryMenu = "";
-        public bool IsGalleryMenuSort { get { return galleryMenu == "sort"; } }
-        public bool IsGalleryMenuMore { get { return galleryMenu == "more"; } }
-        public string GalleryFilterText { get { return GallerySortText + "  \u00B7  " + GalleryShowText; } }
-        public bool GallerySortNewest { get { return settings.GallerySort != 1; } }
-        public bool GallerySortOldest { get { return settings.GallerySort == 1; } }
-        public bool GalleryShowBoth { get { return settings.GalleryShow == 0; } }
-        public bool GalleryShowPhotos { get { return settings.GalleryShow == 1; } }
-        public bool GalleryShowVideos { get { return settings.GalleryShow == 2; } }
-        public bool GallerySelectMode { get { return gallerySelect; } }
-        public string GallerySelectedText
-        {
-            get
-            {
-                int n = GalleryItems.Count(i => i.IsChecked);
-                return n == 0 ? Loc("LOC_KX_SelectSome", "Choose photos and videos to select them") : string.Format(Loc("LOC_KX_NSelected", "{0} selected"), n);
-            }
-        }
         public string GalleryStatus { get { return galleryStatus; } }
         public bool HasGalleryStatus { get { return !string.IsNullOrEmpty(galleryStatus); } }
 
@@ -197,10 +171,10 @@ namespace KippixHelper
 
         private void NotifyGallery()
         {
-            foreach (string n in new[] { "IsGalleryOpen", "IsGalleryGrid", "IsGalleryGames", "IsGalleryStorage", "GalleryViewAll", "GalleryViewGames", "GalleryViewDates",
-                                         "GalleryViewFavs", "IsGalleryGamePage", "GalleryTitle", "GallerySubText", "GalleryLoading", "GalleryEmptyText", "HasGalleryEmpty",
-                                         "GallerySortText", "GalleryShowText", "GalleryFilterText", "GallerySortNewest", "GallerySortOldest", "GalleryShowBoth",
-                                         "GalleryShowPhotos", "GalleryShowVideos", "IsGalleryMenuSort", "IsGalleryMenuMore", "GallerySelectMode", "GallerySelectedText", "GalleryStatus", "HasGalleryStatus" })
+            foreach (string n in new[] { "IsGalleryOpen",
+                                         "GallerySubText", "GalleryLoading", "GalleryEmptyText", "HasGalleryEmpty",
+                                         "GallerySortText", "GalleryShowText",
+                                         "GalleryStatus", "HasGalleryStatus" })
                 Notify(n);
             NotifyGallery2();
         }
@@ -262,7 +236,7 @@ namespace KippixHelper
             foreach (var i in GalleryItems) i.Thumb = null;   // let the pictures go
             GalleryItems.Clear();
             ForgetGallery2Pictures();
-            lock (galleryThumbs) galleryThumbs.Clear();
+            galleryThumbs.Clear();
         }
 
         /// <summary>B in the gallery: close the viewer, leave picking, go back a page; false = close the gallery.</summary>
@@ -430,7 +404,7 @@ namespace KippixHelper
                     Command = new RelayCommand(_ => RemoveGalleryFolder(folder))
                 });
             }
-            GalleryFolderRows.Add(new PickRow { Text = Loc("LOC_KX_AddFolder", "Add a folder"), Sub = Loc("LOC_KX_AddFolderSub", "Photos and videos in it (and two folders down) show in the gallery"),
+            GalleryFolderRows.Add(new PickRow { Text = Loc("LOC_KX_AddFolder", "Add a folder"), Sub = Loc("LOC_KX_AddFolderSub", "Its photos and videos show in the gallery"),
                                                 Icon = "add", Key = "addfolder", Command = new RelayCommand(_ => AddGalleryFolder()) });
         }
 
@@ -970,7 +944,7 @@ namespace KippixHelper
         {
             var today = DateTime.Now.Date;
             if (d.Date == today) return Loc("LOC_KX_Today", "Today");
-            if (d.Date == today.AddDays(-1)) return Loc("LOC_KX_Yesterday", "Yesterday");
+            if (d.Date == today.AddDays(-1)) return Loc("LOC_KX_YesterdayCap", "Yesterday");
             int back = ((int)today.DayOfWeek + 6) % 7;
             if (d.Date >= today.AddDays(-back)) return Loc("LOC_KX_ThisWeek", "This week");
             if (d.Date >= today.AddDays(-back - 7)) return Loc("LOC_KX_LastWeek", "Last week");
@@ -990,7 +964,7 @@ namespace KippixHelper
             {
                 var item = it;
                 ImageSource hit;
-                lock (galleryThumbs) galleryThumbs.TryGetValue(item.Path, out hit);
+                galleryThumbs.TryGetValue(item.Path, out hit);
                 if (hit != null) { item.Thumb = hit; continue; }
                 string path = item.Path;
                 bool video = item.IsVideo;
@@ -1009,7 +983,7 @@ namespace KippixHelper
                     }
                     OnUi(() =>
                     {
-                        if (img != null) lock (galleryThumbs) { if (galleryThumbs.Count > 800) galleryThumbs.Clear(); galleryThumbs[path] = img; }
+                        if (img != null) galleryThumbs.Put(path, img);
                         if (len != null) lock (galleryLengths) galleryLengths[path] = len;
                         if (gen != galleryGen) return;
                         item.Thumb = img;
@@ -1055,7 +1029,6 @@ namespace KippixHelper
             {
                 PlaySound("move");
                 item.IsChecked = !item.IsChecked;
-                Notify("GallerySelectedText");
                 return;
             }
             int at = galleryList.IndexOf(item.File);
@@ -1077,7 +1050,6 @@ namespace KippixHelper
             PlaySound("select");
             bool all = GalleryItems.Where(i => i.IsTile).All(i => i.IsChecked);
             foreach (var i in GalleryItems.Where(i => i.IsTile)) i.IsChecked = !all;
-            Notify("GallerySelectedText");
         }
 
         private void FavouriteSelection()
@@ -1179,13 +1151,7 @@ namespace KippixHelper
         // =====================================================================
 
         public string GalleryTotalText { get; private set; }
-        public string GalleryCleanKindText
-        {
-            get { return settings.GalleryCleanKind == 0 ? Loc("LOC_KX_PhotosAndVideos", "Photos and videos") : settings.GalleryCleanKind == 2 ? Loc("LOC_KX_PhotosOnly", "Photos") : Loc("LOC_KX_VideosOnly", "Videos"); }
-        }
-        public string GalleryCleanDaysText { get { return string.Format(Loc("LOC_KX_OlderThanDays", "Older than {0} days"), settings.GalleryCleanDays); } }
         public string GalleryCleanPreview { get; private set; }
-        public bool GalleryCanClean { get { return CleanCandidates().Count > 0; } }
         public ICommand GalleryCleanKindCommand { get; private set; }
         public ICommand GalleryCleanDaysCommand { get; private set; }
         public ICommand GalleryCleanCommand { get; private set; }
@@ -1210,7 +1176,7 @@ namespace KippixHelper
             var c = CleanCandidates();
             GalleryCleanPreview = c.Count == 0 ? Loc("LOC_KX_CleanNothing", "Nothing that old (favourites are always kept).")
                                                : string.Format(Loc("LOC_KX_CleanWould", "{0}  ·  {1}  (favourites are kept)"), CountText(c), KippixOverlay.Capture.DriveSize(c.Sum(f => f.Size)));
-            foreach (string n in new[] { "GalleryCleanKindText", "GalleryCleanDaysText", "GalleryCleanPreview", "GalleryCanClean", "GalleryTotalText" }) Notify(n);
+            foreach (string n in new[] { "GalleryCleanPreview", "GalleryTotalText" }) Notify(n);
         }
 
         private void OpenGalleryStorage()

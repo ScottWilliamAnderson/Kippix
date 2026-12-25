@@ -164,32 +164,6 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
-        /// <summary>The game page slides its parts in and zooms its background as it opens: held at the end instead.</summary>
-        private void StillDetailsEntrance(FrameworkElement details)
-        {
-            ui.BeginInvoke(new Action(() =>
-            {
-                try
-                {
-                    var owner = FindTemplated(details, "LogoShift");
-                    if (owner == null) return;
-                    var hold = new Duration(TimeSpan.Zero);
-                    foreach (string n in new[] { "LogoShift", "InfoShift", "CoverShift" })
-                    {
-                        var tt = owner.Template.FindName(n, owner) as TranslateTransform;
-                        if (tt != null) { tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, 0, hold)); tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, 0, hold)); }   // (0.99.68: they rise now)
-                    }
-                    var bg = owner.Template.FindName("BgScale", owner) as ScaleTransform;
-                    if (bg != null)
-                    {
-                        bg.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 1, hold));
-                        bg.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, 1, hold));
-                    }
-                }
-                catch (Exception) { }
-            }), DispatcherPriority.Loaded);
-        }
-
         /// <summary>The control (somewhere inside <paramref name="root"/>) whose template has a part with this name.</summary>
         private static Control FindTemplated(DependencyObject root, string part)
         {

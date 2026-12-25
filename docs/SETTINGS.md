@@ -12,9 +12,9 @@ A few things that apply everywhere:
 - Pages about the game page open a game's page behind the settings, so you see each change as you make it.
 
 **Contents:** [Home settings](#home-settings) · [Game page](#game-page) · [Top bar](#top-bar) ·
-[Store settings](#store-settings) · [Audio](#audio) · [General settings](#general-settings) ·
+[Store settings](#store-settings) · [Look and feel](#look-and-feel) · [Audio](#audio) · [Controller](#controller) · [General settings](#general-settings) ·
 [Notifications](#notifications) · [Layouts & reset](#layouts--reset) · [Accessibility](#accessibility) ·
-[Profiles](#profiles) · [Community](#community) · [Help](#help) · [Playnite](#playnite) ·
+[Profiles](#profiles) · [Community](#community) · [Help](#help) ·
 [Desktop-mode settings](#kippix-helper-in-playnites-desktop-mode)
 
 ---
@@ -33,7 +33,7 @@ How the home screen looks and behaves.
 | **Games kept in place** | Games pinned to a fixed spot in the row. |
 | **Trailer preview** | A game's trailer after a short wait: in the card (which widens) or as the background, with or without sound. |
 | **Widgets** | Add, change and remove widgets: weather, clock and date, game suggestions, spotlight, free games this week, wishlist deals, wishlist releases, downloads, friends online, PC stats, latest capture, text and picture tiles. |
-| **Background** | Where it comes from (game art, plain colour, trailer preview, your own picture, muted trailer, slideshow, the game's tile, or BackgroundChanger's), fade to black, moving the picture, change speed, zoom and depth. |
+| **Background** | Where it comes from (game art, plain colour, trailer preview, your own picture, muted trailer, slideshow, the game's tile, or BackgroundChanger's), fade to black, moving the picture, change speed, **Keep the background still**, zoom and depth. |
 | **Tiles before your games** | Library, Store, Achievements and Up next tiles: hidden, shown when you move left past the first game, or always. |
 | **Extra rows** | Favourites, Recently added, Installed, Never played, Up next, your shelves, Playnite saved filters. |
 | **Seasonal effects / Weather effects** | Seasonal effects, and weather effects following your real weather or a schedule. |
@@ -56,6 +56,9 @@ The page you get when you press A on a game.
 | **Animation** | How the page comes in: Off (straight away), Rise, Fade, From the sides, Drop in, Zoom in, Settle, Cinematic, Cascade, Pop or Focus. Picking one plays it on the page behind. |
 | **Background** | A slow zoom on the game's art, or a black background. |
 
+A game's own art is on its page: **⋯ More › Edit this game › Choose the art** shows its backgrounds, covers and logos from
+SteamGridDB as a grid (needs your free SteamGridDB key, in desktop mode).
+
 ### Top bar
 
 Your shortcuts (pin, unpin and reorder: Store, Achievements, Gallery, Search, Collections, Downloads, Sound output,
@@ -66,27 +69,39 @@ Bluetooth, Quick settings, Hibernate, Sleep, Restart, Power off…), the notific
 
 Which stores show on the Store page, which shops prices come from (official stores, plus resellers if you want), your
 currency or country for prices, wishlist sync, where store pages open (Kippix's browser or the store's app), trailers on
-store pages and the browser's cursor speed.
+store pages.
 
 ---
 
 ## Everywhere
 
+### Look and feel
+
+Look packs, Theme Studio, theme colour and the glow from the game's art, button icons (Xbox, PlayStation, Switch, keyboard, or
+automatic), night mode (off, automatic 22:00–07:00, always), screensaver, intro and outro (none, or your own video).
+
 ### Audio
 
 - **Menu sounds**: on or off, style and volume.
-- **Music**: off, Playnite's music, your own music folder (shuffled), or per-game music with UniPlaySong. Music fades
+- **Music**: off, Playnite's music, your own (one song, any folder of yours, or everything in Kippix's music folder), or
+  per-game music with UniPlaySong. Music fades
   out while a game runs, while Playnite is in the background and while a trailer plays with sound.
+
+### Controller
+
+The Guide button (goes home, or opens the quick bar), *Hold A to move things*, **Controller buttons** (move Kippix's actions to
+other buttons, per screen, and what B does on the home screen), **Handheld, touch and mouse** (handheld mode, touch gestures,
+where the mouse pointer goes).
 
 ### General settings
 
 | Section | What's there |
 |---|---|
-| **Look and feel** | Look packs, Theme Studio, accent colour, button icons (Xbox, PlayStation, Switch, keyboard, or automatic), labels on icons, night mode (off, automatic 22:00–07:00, always), screensaver, intro and outro (none, or your own video). |
 | **Language and add-ons** | Kippix follows Playnite's language (only English is included so far). **Other add-ons** lists the add-ons Kippix works with that you have installed. |
-| **Controller** | *Hold A to move*, the Guide button (goes home, or opens the quick bar), what B does on the home screen (first game, top bar, nothing), **Controller buttons** (move Kippix's actions to other buttons, per screen), **Handheld, touch and mouse** (handheld mode, touch gestures, where the mouse pointer goes). |
 | **Steam** | Set new Steam games to update straight away (high priority). The same is in the profile menu as a one-off. |
-| **In-game overlay** | Switch the overlay on or off. Its other settings are in the overlay and in desktop mode, see [In-game overlay](OVERLAY.md#settings). |
+| **On screen** | Icon labels, and recent searches in Search. |
+| **Browser** | The built-in browser's cursor speed and keyboard, and whether links open there or in your own browser. |
+| **In-game overlay** | Switch the overlay on or off, open it as a side panel or a bottom bar, and what happens to the game. Its other settings are in the overlay and in desktop mode, see [In-game overlay](OVERLAY.md#settings). |
 
 ### Notifications
 
@@ -99,7 +114,7 @@ The card shown after you finish playing (with your session's captures), the play
 
 ### Layouts & reset
 
-- **Your layouts**: save the current layout under a name, switch between saved ones, upload one you were sent (with the
+- **Your layouts**: save the current layout under a name, switch between saved ones, add a file you were sent (with the
   controller's file picker), save a copy to a folder.
 - **Reset**: the home screen, the game page, or everything. Your wishlist, keys and play history are kept, and the last
   reset can be undone.
@@ -137,9 +152,7 @@ only work after you switch them on.
 - **Save a log**: a bug report for support, saved in `Documents\Kippix Logs`
 - **Detailed logging**: more detail in the logs while you track down a problem
 
-## Playnite
-
-Shortcuts to Playnite's own menu, its notifications, switching to desktop mode and exiting Playnite.
+- **Playnite's menu**: Playnite's own settings, desktop mode, exit and more
 
 ---
 

@@ -158,12 +158,6 @@ namespace KippixHelper
             return result;
         }
 
-        // =====================================================================
-        // X on a game tile: add to / take off the wishlist without opening the game
-        // =====================================================================
-
-        public bool StoreShowWishHint { get { return HasItadKey && (storePage == "home" || storePage == "list"); } }
-
         private WishItem FindWish(StoreItem item)
         {
             if (item == null || settings.StoreWishlist == null) return null;

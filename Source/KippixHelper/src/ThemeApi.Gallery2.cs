@@ -59,11 +59,9 @@ namespace KippixHelper
         private ImageSource g2Image;
         public ImageSource Gallery2Image { get { return g2Image; } }
         public bool Gallery2HasItem { get { return g2Item != null && g2Item.File != null; } }
-        public string Gallery2Kind { get { return !Gallery2HasItem ? "" : (g2Item.IsVideo ? Loc("LOC_KX_G2Clip", "Clip") : Loc("LOC_KX_G2Screenshot", "Screenshot")).ToUpper(CultureInfo.CurrentCulture); } }
         public string Gallery2Name { get { return !Gallery2HasItem ? "" : (g2Item.File.GameId == Guid.Empty ? Loc("LOC_KX_OtherCaptures", "Other") : g2Item.File.GameName); } }
         private string g2Info = "";
         public string Gallery2Info { get { return g2Info; } }
-        public string Gallery2FavText { get { return Gallery2HasItem && g2Item.IsFavourite ? Loc("LOC_KX_G2Unfavourite", "Unfavourite") : Loc("LOC_KX_G2Favourite", "Favourite"); } }
 
         private void InitGallery2()
         {
@@ -85,7 +83,7 @@ namespace KippixHelper
 
         private void NotifyGallery2()
         {
-            foreach (string n in new[] { "Gallery2Grid", "Gallery2GameMenuOpen", "Gallery2GameText", "Gallery2CountText", "Gallery2Image", "Gallery2HasItem", "Gallery2Kind", "Gallery2Name", "Gallery2Info", "Gallery2FavText" })
+            foreach (string n in new[] { "Gallery2Grid", "Gallery2GameMenuOpen", "Gallery2GameText", "Gallery2CountText", "Gallery2Image", "Gallery2HasItem", "Gallery2Name", "Gallery2Info" })
                 Notify(n);
         }
 
@@ -133,7 +131,7 @@ namespace KippixHelper
         {
             var today = DateTime.Now.Date;
             string h = d.Date == today ? Loc("LOC_KX_Today", "Today")
-                     : d.Date == today.AddDays(-1) ? Loc("LOC_KX_Yesterday", "Yesterday")
+                     : d.Date == today.AddDays(-1) ? Loc("LOC_KX_YesterdayCap", "Yesterday")
                      : d.ToString(d.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.CurrentCulture);
             return h.ToUpper(CultureInfo.CurrentCulture);
         }
@@ -258,7 +256,7 @@ namespace KippixHelper
         {
             var today = DateTime.Now.Date;
             string day = d.Date == today ? Loc("LOC_KX_Today", "Today")
-                       : d.Date == today.AddDays(-1) ? Loc("LOC_KX_Yesterday", "Yesterday")
+                       : d.Date == today.AddDays(-1) ? Loc("LOC_KX_YesterdayCap", "Yesterday")
                        : d.ToString(d.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.CurrentCulture);
             if (day.Length > 0) day = char.ToUpper(day[0], CultureInfo.CurrentCulture) + day.Substring(1);
             return day + ", " + d.ToString("HH:mm", CultureInfo.CurrentCulture);
@@ -345,7 +343,6 @@ namespace KippixHelper
             it.IsFavourite = on;
             PlaySound("select");
             ShowGalleryStatus(on ? Loc("LOC_KX_FavOn", "Added to favourites") : Loc("LOC_KX_FavOff", "Taken out of favourites"));
-            Notify("Gallery2FavText");
         }
 
         /// <summary>Edit and More: the capture opens in the viewer with its Edit, or its More menu, straight away.</summary>

@@ -172,23 +172,12 @@ namespace KippixHelper
                 return Loc("LOC_KX_WgShowsWhat", "What should it show?");
             }
         }
-        public string WidgetChoiceHelp
-        {
-            get
-            {
-                if (choicePage == "back" && colorTarget != null) return "";
-                if (choicePage == "back") return Loc("LOC_KX_WgBackColorHelp", "See-through uses this colour too, a little lighter.");
-                if (choicePage == "text") return Loc("LOC_KX_WgTextColorHelp", "Default is white, or dark on a light background.");
-                return subjectAddType != null ? Loc("LOC_KX_WgSubjectAddHelp", "Then you put it where you want it.") : "";
-            }
-        }
 
         private void OpenChoicePage(string kind)
         {
             choicePage = kind;
             Notify("WidgetChoiceIsColor");
             Notify("WidgetChoiceTitle");
-            Notify("WidgetChoiceHelp");
             SetOptionsPage("widgetchoice");
             var current = WidgetChoices.FirstOrDefault(c => c.IsSelected);
             if (current != null)

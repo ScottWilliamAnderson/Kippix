@@ -128,7 +128,7 @@ namespace KippixHelper
                 new PageStat { Value = (dated.Count + undated.Count).ToString(), Label = Loc("LOC_KX_ComingInAll", "coming in all") }
             };
             string status = PageRows.Count == 0
-                ? Loc("LOC_KX_ReleasesEmpty2", "Nothing coming up. Wishlist games in the Store (the heart on a game's page), or bring in your Steam / GOG wishlist: Settings & Customisation › Store settings › Wishlists.")
+                ? Loc("LOC_KX_ReleasesEmpty2", "Nothing coming up. Wishlist games in the Store (the heart on a game's page), or bring in your Steam / GOG wishlist: Settings › Store settings › Wishlists.")
                 : "";
             if (wishImportProblem && !string.IsNullOrEmpty(WishImportText)) status = (status.Length > 0 ? status + "\n\n" : "") + WishImportText;
             SetPageStatus(status);
@@ -164,7 +164,7 @@ namespace KippixHelper
 
         private void BuildNewsPage()
         {
-            PageSub = Loc("LOC_KX_PageNewsSub", "Updates and patch notes for the Steam games you play");
+            PageSub = Loc("LOC_KX_PageNewsSub", "Updates for the Steam games you play");
             var official = AddPageChip(Loc("LOC_KX_NewsOfficial", "From the developers"), "news", () => { newsAll = false; FillNews(); });
             var all = AddPageChip(Loc("LOC_KX_NewsAll", "Everything"), "globe", () => { newsAll = true; FillNews(); });
             official.IsSelected = !newsAll;

@@ -61,6 +61,8 @@ namespace KippixOverlay
         public bool MicButtonMutesDiscord { get; set; }
         public bool MaximizeDiscord { get; set; }
 
+        public int Look { get; set; }               // (1.2.0) 0 Side panel (slides in from the left), 1 Bottom bar (comes up from the bottom): Overlay.Dock.cs
+        public static readonly string[] LookNames = { "Side panel", "Bottom bar" };
         public int Theme { get; set; }
         // 1: the colour list starts with the theme's own colours (0.29; shown as "Kippix", stored as index 0). Older files are moved onto it once.
         public int ThemeVersion { get; set; }
@@ -203,6 +205,7 @@ namespace KippixOverlay
             ReplayMethod = Wrap(ReplayMethod, ReplayNames.Length);
             if (CustomReplayHotkey == null) CustomReplayHotkey = "Alt+F10";
             Theme = Wrap(Theme, OverlayTheme.All.Length);
+            Look = Wrap(Look, LookNames.Length);
             AchToastStyle = Wrap(AchToastStyle, AchToastWindow.StyleNames.Length);
             AchToastPosition = Wrap(AchToastPosition, AchToastWindow.PositionNames.Length);
             if (AchSoundFile == null) AchSoundFile = "";

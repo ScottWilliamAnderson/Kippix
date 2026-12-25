@@ -126,6 +126,7 @@ namespace KippixHelper
         public bool BcOffOnce = false;             // (0.99.1) both put off once (they started on in 0.98-0.99)
         public int BcBgModeWas = -1;               // (0.99) the background choice before BackgroundChanger took the background (-1: none)
         public int MusicVolume = 50;               // percent (0..100)
+        public string MusicPath = "";              // (1.2.0) My music: a song or a folder you chose ("" = Kippix's own Music folder)
         public bool DetBlackBackground = false;
 
         // Game card settings
@@ -449,6 +450,7 @@ namespace KippixHelper
         // Look and feel
         public bool AccentFromGame = false;
         public int AccentStrength = 1;             // 0 subtle, 1 normal, 2 strong
+        public bool BackgroundStill = false;       // (1.2.0) Background › Keep it still: no zoom, no depth, whatever a preset or layout asks for
         public bool BackgroundMotion = false;
         public int MotionSpeed = 1;                // background zoom: 0 slow, 1 normal, 2 quicker, 3 very slow (0.96)
         public int MotionAmount = 0;               // background zoom: 0 subtle, 1 medium, 2 strong
@@ -599,6 +601,7 @@ namespace KippixHelper
         public string CompletionDropped = "";
         // Community layouts (testing: another repository / branch)
         public string CommunityRepo = "";
+        public string KippixRepo = "";             // (1.2.0) where Kippix was on GitHub last time it was checked (KippixHome.cs)
         public string CommunityBranch = "";
         public string CommunitySort = "new";       // (1.0.4) the gallery: "new" (newest first) or "downloads" (most downloaded first)
         public string GitHubToken = "";            // (1.0.1) your GitHub sign-in for Community uploads, encrypted for this Windows user (DPAPI)

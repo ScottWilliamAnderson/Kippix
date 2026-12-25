@@ -317,7 +317,7 @@ namespace KippixHelper
             var rows = WidgetAddMoreRows;
             rows.Clear();
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecOwnTiles", "YOUR OWN TILES") });
-            rows.Add(new PickRow { Key = "addtext", Icon = "note", Text = WidgetTypeName("text"), Sub = Loc("LOC_KX_WgTextSub", "Words of your own: type them, then choose the size, colour and background"), Command = new RelayCommand(_ => AddWidget("text")) });
+            rows.Add(new PickRow { Key = "addtext", Icon = "note", Text = WidgetTypeName("text"), Sub = Loc("LOC_KX_WgTextSub", "Your own words, in any size, colour and background"), Command = new RelayCommand(_ => AddWidget("text")) });
             rows.Add(new PickRow { Key = "addimage", Icon = "picture", Text = WidgetTypeName("image"), Sub = Loc("LOC_KX_WgImageSub", "A picture from your PC"), Command = new RelayCommand(_ => AddWidget("image")) });
             // web snippets, news feeds, data widgets, widget files and the gallery: Settings › Community › Widgets (ThemeApi.CommunityHub.cs)
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecCommunity", "COMMUNITY") });
@@ -499,7 +499,7 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "wexport", Icon = "upload", Text = Loc("LOC_KX_WidgetShareRow", "Share this widget"),
-                Sub = Loc("LOC_KX_WidgetShareRowSub2", "Saves it with a picture, ready for the community gallery (more in Community)"),
+                Sub = Loc("LOC_KX_WidgetShareRowSub2", "Saves it with a picture for the community gallery"),
                 Command = new RelayCommand(_ => ShareToCommunity("widgets", w))
             });
         }
@@ -508,7 +508,7 @@ namespace KippixHelper
         {
             if (m < 60) return m == 1 ? Loc("LOC_KX_OneMinute", "1 minute") : string.Format(Loc("LOC_KX_NMinutes", "{0} minutes"), m);
             int h = m / 60;
-            return h == 1 ? Loc("LOC_KX_OneHour", "1 hour") : string.Format(Loc("LOC_KX_NHours", "{0} hours"), h);
+            return h == 1 ? Loc("LOC_KX_AnHour", "1 hour") : string.Format(Loc("LOC_KX_NHours", "{0} hours"), h);
         }
     }
 }

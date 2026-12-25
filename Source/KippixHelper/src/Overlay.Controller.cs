@@ -429,17 +429,15 @@ namespace KippixOverlay
                         if (olen >= 10)
                         {
                             var r80 = new byte[olen]; r80[0] = 0x80; r80[4] = (byte)big; r80[5] = (byte)(big >> 8); r80[6] = 0; r80[7] = (byte)small; r80[8] = (byte)(small >> 8);   // (0.99.35: no extra gain: soft)
-                            var r81 = new byte[olen]; r81[0] = 0x81; r81[1] = 2; r81[2] = (byte)on; r81[3] = (byte)(on >> 8); r81[4] = (byte)off; r81[5] = (byte)(off >> 8); r81[6] = (byte)count; r81[7] = (byte)(count >> 8);
+                            // (0.99.35: 0x81's pulse train felt hard: the rumble alone, softly)
                             // (0.99.34) the control pipe said no (error 31): the interrupt pipe (WriteFile), as hid_hw_output_report does
                             string ids = string.Join(",", ReportIds(h, 1).Select(x => "0x" + x.ToString("X2")).ToArray());
-                            int w1, w2;
+                            int w1;
                             bool o1 = WriteFile(h, r80, olen, out w1, IntPtr.Zero);
                             int e1 = o1 ? 0 : Marshal.GetLastWin32Error();
                             if (!o1) { o1 = HidD_SetOutputReport(h, r80, olen); if (o1) e1 = 0; }
-                            bool o2 = false; int e2 = -1;   // (0.99.35: the pulse train felt hard: the rumble alone, softly)
-                            w2 = 0;
                             notes.Add(id + " out " + olen + " ids [" + ids + "]: rumble " + (o1 ? "ok" : "err " + e1));
-                            if (o1 || o2) { took++; opened.Add(h); outStop.Add(h); continue; }
+                            if (o1) { took++; opened.Add(h); outStop.Add(h); continue; }
                         }
                         int len = FeatureLength(h);
                         if (len < 11) { notes.Add(id + " no feature reports (" + len + ")"); h.Dispose(); continue; }   // (the keyboard / mouse parts)

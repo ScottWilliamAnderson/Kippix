@@ -611,7 +611,7 @@ namespace KippixHelper
             if (next != null)
             {
                 DetAchNext = next.Name;
-                DetAchNextSub = next.Rarity.HasValue ? string.Format(Loc("LOC_KX_AchNextSub", "Easiest to get next: {0}% of players have it"), Math.Round(next.Rarity.Value, 1))
+                DetAchNextSub = next.Rarity.HasValue ? string.Format(Loc("LOC_KX_AchNextSub", "Easiest next: {0}% of players have it"), Math.Round(next.Rarity.Value, 1))
                                                      : Loc("LOC_KX_AchNextSub2", "Still to get");
                 LoadAchIcon(next.Icon, img => { DetAchNextIcon = img; Notify("DetAchNextIcon"); });
             }
@@ -852,7 +852,7 @@ namespace KippixHelper
         private void BuildGameMoreRows(Game g)
         {
             GameMoreRows.Clear();
-            if (collectionsShown) { collectionsShown = false; Notify("GameCollectionsShown"); Notify("GameMoreListShown"); }
+            if (collectionsShown) { collectionsShown = false; }
             GameMoreRows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecThisGame", "THIS GAME") });
             AddHomeRows(g);
             AddShareCardRow(g);   // Share card (ThemeApi.ShareCards.cs)
@@ -1106,7 +1106,7 @@ namespace KippixHelper
             double to = down ? -1010 : 0;   // the lower page (1100 down) ends up just under the top of the screen
             t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(to, new Duration(TimeSpan.FromMilliseconds(animate && !ReduceMotionNow ? 420 : 0))) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
         }
-    
+
         // ---------------- (0.99.55) the captures row slides to keep the highlighted picture in sight ----------------
 
         private bool capturesRowHooked;

@@ -429,7 +429,7 @@ namespace KippixHelper
                 {
                     var s = ReadLudusaviSetup();
                     string title = LudusaviTitle(s, game);
-                    if (title == null) { line = Loc("LOC_KX_SavesNoProgram", "Ludusavi (the program) wasn't found"); sub = Loc("LOC_KX_SavesNoProgramSub", "Set where it is in the Ludusavi add-on's settings (desktop mode)"); }
+                    if (title == null) { line = Loc("LOC_KX_SavesNoProgram", "Ludusavi (the program) wasn't found"); sub = Loc("LOC_KX_SavesNoProgramSub", "Set its location in the Ludusavi add-on settings"); }
                     else if (title.Length == 0) { line = Loc("LOC_KX_SavesUnknown", "Ludusavi doesn't know where this game saves"); sub = ""; }
                     else
                     {
@@ -606,7 +606,7 @@ namespace KippixHelper
             {
                 if (ReadLudusaviSetup().OwnAfterPlay)
                     rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "savesown", Text = Loc("LOC_KX_SavesOwn", "The Ludusavi add-on also backs up after playing (its own setting, in desktop mode)"),
-                                           Sub = settings.SavesAfterClose ? Loc("LOC_KX_SavesOwnSub", "Turn off \"Back up save data … when a game stops\" in Ludusavi's settings so it doesn't ask as well") : "" });
+                                           Sub = settings.SavesAfterClose ? Loc("LOC_KX_SavesOwnSub", "Turn off Ludusavi's own backup prompt so it doesn't ask twice") : "" });
             }
             catch (Exception) { }
         }
@@ -726,7 +726,7 @@ namespace KippixHelper
                 found++;
                 rows.Add(new PickRow { IsHeader = true, Text = "NEXUS MODS CHECKER" });
                 // (r15) the Nexus Mods button's switch is on the game page's own settings now (Buttons and extras)
-                rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "addnexus", Text = Loc("LOC_KX_NexusInfo", "Noticed: games it found on Nexus Mods get a Nexus Mods button on the game page"), Sub = Loc("LOC_KX_NexusInfoSub", "Shown or hidden in Settings › Game page › Buttons and extras") });
+                rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "addnexus", Text = Loc("LOC_KX_NexusInfo", "Noticed: games it found on Nexus Mods get a Nexus Mods button on the game page"), Sub = Loc("LOC_KX_NexusInfoSub", "Show or hide it in Settings › Game page") });
             }
             if (ScriptInstalled(EngineScriptId) || AnyGameHas(g => g.Tags != null && g.Tags.Any(t => t != null && t.Name != null && t.Name.StartsWith("[Engine]"))))
             {

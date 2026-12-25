@@ -116,8 +116,8 @@ namespace KippixHelper
         {
             get
             {
-                return settings.RowDesign == 1 ? Loc("LOC_KX_RowDesignTallSub3", "Big covers across the screen, the highlighted one in the middle")
-                     : settings.RowDesign == 2 ? Loc("LOC_KX_RowDesignFullSub3", "Tall panels edge to edge, the whole height of the screen (Up for the top bar)")
+                return settings.RowDesign == 1 ? Loc("LOC_KX_RowDesignTallSub3", "Big covers, the highlighted one in the middle")
+                     : settings.RowDesign == 2 ? Loc("LOC_KX_RowDesignFullSub3", "Tall panels the full height of the screen")
                      : Loc("LOC_KX_RowDesignLowerSub", "A row of cards near the bottom of the screen");
             }
         }
@@ -129,7 +129,7 @@ namespace KippixHelper
         public string RowFullCountText { get { return Math.Max(FullCountMin, Math.Min(FullCountMax, settings.RowFullCount)).ToString(); } }
         // (0.89) Tall: whole covers across, 1-10
         public bool RowTallShown { get { return settings.RowDesign == 1; } }
-        public string RowTallCountSub { get { return Loc("LOC_KX_RowTallCountSub", "Whole covers across; the next ones show cut off at the edges"); } }
+        public string RowTallCountSub { get { return Loc("LOC_KX_RowTallCountSub", "How many whole covers fit across"); } }
         public string RowTallCountText { get { return Math.Max(1, Math.Min(10, settings.RowTallCount)).ToString(); } }
         private ICommand cycleRowTallCountCmd;
         public ICommand CycleRowTallCountCommand
@@ -166,7 +166,7 @@ namespace KippixHelper
         /// <summary>Tall and Full Screen hide the logo, game info and hints unless this is on.</summary>
         public bool RowInfoShown { get { return settings.RowDesign != 0; } }
         public string RowShowInfoLabel { get { return Loc("LOC_KX_RowShowInfo", "Show the logo, game info and hints"); } }
-        public string RowShowInfoSub { get { return Loc("LOC_KX_RowShowInfoSub", "Off: the cards have the screen to themselves (Full Screen shows them over the bottom of the panels)"); } }
+        public string RowShowInfoSub { get { return Loc("LOC_KX_RowShowInfoSub", "Off: the cards have the screen to themselves"); } }
         public bool RowShowInfo
         {
             get { return settings.RowShowInfo; }
@@ -218,20 +218,13 @@ namespace KippixHelper
 
         private void NotifyCarouselSettings()
         {
-            foreach (string n in new[] { "RowDesignText", "RowDesignSub", "RowLoop", "RowLoopShown", "CardSizeShown", "IsRowLower", "CarouselShown", "RowFullShown", "RowFullCountText", "RowTallShown", "RowTallCountText",
+            foreach (string n in new[] { "RowDesignText", "RowDesignSub", "RowLoop", "RowLoopShown", "CardSizeShown", "IsRowLower", "RowFullShown", "RowFullCountText", "RowTallShown", "RowTallCountText",
                                          "RowInfoShown", "RowShowInfo", "ShowCardLook", "ShowCardSpacing", "ShowTriArrange", "ShowTriSpacing", "ShadeLeft", "ShadeCenter", "ShadeRight" })
                 Notify(n);
             NotifyHomeBackground();   // (0.90: Full Screen has a black background)
             Notify("CardShapeText");
             try { EnsureLiveTimer(); } catch (Exception) { }
         }
-
-        // =====================================================================
-        // Where it sits
-        // =====================================================================
-
-        /// <summary>Whether the carousel is on screen (KX_CarouselHost's Visibility is set in code by CarApplyShown, nowhere else).</summary>
-        public bool CarouselShown { get { return carActive && carListVisible; } }
 
         // where the cards may go in the host (it fills the home screen): from under the top bar (and the filter name) down to
         // the bottom, less what's kept free at the bottom (Tall with the logo / info / hints)
@@ -416,7 +409,7 @@ namespace KippixHelper
             if (carHost != null)
             {
                 var v = show ? Visibility.Visible : Visibility.Collapsed;
-                if (carHost.Visibility != v) { carHost.Visibility = v; Notify("CarouselShown"); }
+                if (carHost.Visibility != v) { carHost.Visibility = v; }
             }
             string state = (show ? "shown" : "hidden") + ": " + CarStateText();
             if (state == carShownLogged) return;

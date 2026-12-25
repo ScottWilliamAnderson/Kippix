@@ -121,7 +121,7 @@ namespace KippixHelper
         private void NotifyHomeBackground()
         {
             foreach (string n in new[] { "HomeArtShown", "BcBgOnHome", "HomeTileShown", "IsHomeBgTile", "HomeTileBgHeight", "HomeTileBgScaleText", "HomeSolidShown", "HomeCustomShown", "HomeCustomBg", "IsHomeBgCustom", "HomeBgImageText", "HomeSolidBrush", "HomeFadeBrush", "HomeBgText", "HomeBgColorText", "HomeBgColorSwatch",
-                                         "HomeFadeDirText", "HomeFadeReachText", "IsHomeBgColor", "IsHomeFadeOn", "HomeBgSummary", "IsHomeBgLive", "IsHomeBgLiveTrailer", "IsHomeBgSlides", "LiveSlideWeb", "BgZoomShown",
+                                         "HomeFadeDirText", "IsHomeBgColor", "IsHomeFadeOn", "HomeBgSummary", "IsHomeBgLive", "IsHomeBgLiveTrailer", "IsHomeBgSlides", "LiveSlideWeb", "BgZoomShown",
                                          "BgMoveShown", "HomeBgOffsetText", "PreviewModeText", "IsPreviewBackground", "PreviewEnabled", "HomeBgSettingsShown", "HomeBgOffNoteShown",
                                          "HomeVideoRowShown", "HomeVideoDownloadShown", "WideBgHome" })
                 Notify(n);
@@ -317,7 +317,6 @@ namespace KippixHelper
                 return Loc("LOC_KX_FadeFromBottom", "From the bottom");
             }
         }
-        public string HomeFadeReachText { get { return string.Format(Loc("LOC_KX_FadeReach", "{0}% of the screen"), settings.HomeFadeReach); } }
 
         /// <summary>
         /// The fade to black, as one brush over the whole screen. As it comes (from the bottom, 44%): clear down to 56% of

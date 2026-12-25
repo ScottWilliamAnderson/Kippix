@@ -273,28 +273,9 @@ namespace KippixOverlay
             };
         }
 
-        private List<MenuEntry> PluginSettingsEntries()
+        /// <summary>The pop-ups' own options: only while they're on.</summary>
+        private void AddToastRows(List<MenuEntry> l, OverlayConfig c)
         {
-            var c = plugin.Config;
-            var l = new List<MenuEntry>();
-            l.Add(Option("\uE7FC", "Open overlay with", () => OverlayConfig.TriggerNames[c.TriggerMode],
-                d => c.TriggerMode = OverlayConfig.Wrap(c.TriggerMode + d, OverlayConfig.TriggerNames.Length)));
-            l.Add(Option("\uE7FC", "Steam Controller's Steam button opens it", () => c.SteamButtonOpens ? "On" : "Off", d => c.SteamButtonOpens = !c.SteamButtonOpens));
-            l.Add(Note("\uE946", "Steam opens its own overlay on that button too. Or bind any Steam Controller button to " + (string.IsNullOrEmpty(c.OverlayHotkey) ? "the overlay's shortcut" : c.OverlayHotkey) + " in Steam Input."));
-            l.Add(Option("\uE740", "Only in fullscreen mode", () => c.OnlyInFullscreen ? "On" : "Off", d => c.OnlyInFullscreen = !c.OnlyInFullscreen));
-            l.Add(Option("\uE7BA", "Confirm before closing", () => c.ConfirmClose ? "On" : "Off", d => c.ConfirmClose = !c.ConfirmClose));
-            l.Add(Option("\uE7FC", "Vibrate when it opens", () => c.OpenVibration ? "On" : "Off", d => c.OpenVibration = !c.OpenVibration));
-            l.Add(Option("\uE7E8", "Hold Guide for Power off / Hibernate", () => c.HoldGuidePower ? "On" : "Off", d => c.HoldGuidePower = !c.HoldGuidePower));
-            l.Add(Option("\uE7FC", "Vibration strength", () => OverlayConfig.VibrationNames[OverlayConfig.Wrap(c.VibrationStrength, OverlayConfig.VibrationNames.Length)],
-                d => { c.VibrationStrength = OverlayConfig.Wrap(c.VibrationStrength + d, OverlayConfig.VibrationNames.Length); int vs = c.VibrationStrength; if (plugin.Poller != null) plugin.Poller.Pulse(vs == 0 ? 50 : vs == 1 ? 60 : 70, vs == 2 ? 0.12 : 0.0, vs == 0 ? 0.22 : vs == 1 ? 0.4 : 0.6); }));
-            l.Add(Option("\uE769", "When the overlay opens", () => OverlayConfig.WhenOpenedNames[OverlayConfig.Wrap(c.WhenOpened, OverlayConfig.WhenOpenedNames.Length)],
-                d => c.WhenOpened = OverlayConfig.Wrap(c.WhenOpened + d, OverlayConfig.WhenOpenedNames.Length)));
-            l.Add(Option("\uE769", "Freeze the game while it's open", () => GameFreeze.ModeNames[OverlayConfig.Wrap(c.FreezeGame, GameFreeze.ModeNames.Length)],
-                d => c.FreezeGame = OverlayConfig.Wrap(c.FreezeGame + d, GameFreeze.ModeNames.Length)));
-            l.Add(Note("\uE946", "Pause: the overlay takes the focus, so games that pause when you switch away pause. Online games with anti-cheat may not like that: Let it keep running leaves the game alone (it keeps the focus; it may see your button presses; also stops a black flash in some full-screen games). Automatic does that for online / MMO games. From the next time it opens."));
-
-            l.Add(Header("Achievement pop-ups"));
-            l.Add(Option("\uE7C1", "Kippix's own pop-ups", () => c.AchToasts ? "On" : "Off", d => { c.AchToasts = !c.AchToasts; plugin.SaveConfig(); AchievementToasts.Apply(); }));
             l.Add(Option("\uE8BB", "Hide Playnite Achievements' pop-ups", () => c.AchHideOther ? "On" : "Off", d => { c.AchHideOther = !c.AchHideOther; plugin.SaveConfig(); AchievementToasts.Apply(); }));
             l.Add(Option("\uE790", "Design", () => AchToastWindow.StyleNames[OverlayConfig.Wrap(c.AchToastStyle, AchToastWindow.StyleNames.Length)],
                 d => c.AchToastStyle = OverlayConfig.Wrap(c.AchToastStyle + d, AchToastWindow.StyleNames.Length)));
@@ -321,7 +302,51 @@ namespace KippixOverlay
                 Chevron = true,
                 Activate = () => plugin.Resume(() => AchievementToasts.ShowAllDesigns(), 1800)
             });
-            l.Add(Note("\uE946", "They need Playnite Achievements: it finds the unlocks while you play, Kippix shows them. Your own unlock sound is chosen in Playnite's add-on settings (Kippix Helper › Overlay); without one, Playnite Achievements' sound plays."));
+            l.Add(Note("\uE946", "Needs the Playnite Achievements add-on, which finds the unlocks. Choose your own unlock sound in desktop mode: Add-ons › Extension settings › Kippix Helper › Overlay."));
+        }
+
+        private List<MenuEntry> PluginSettingsEntries()
+        {
+            var c = plugin.Config;
+            var l = new List<MenuEntry>();
+            l.Add(Header("Opening"));
+            l.Add(Option("\uE7FC", "Open overlay with", () => OverlayConfig.TriggerNames[c.TriggerMode],
+                d => c.TriggerMode = OverlayConfig.Wrap(c.TriggerMode + d, OverlayConfig.TriggerNames.Length)));
+            l.Add(Option("\uE7FC", "Steam Controller's Steam button opens it", () => c.SteamButtonOpens ? "On" : "Off", d => c.SteamButtonOpens = !c.SteamButtonOpens));
+            l.Add(Note("\uE946", "Steam opens its own overlay on that button too. Or bind any Steam Controller button to " + (string.IsNullOrEmpty(c.OverlayHotkey) ? "the overlay's shortcut" : c.OverlayHotkey) + " in Steam Input."));
+            l.Add(Option("\uE740", "Only in fullscreen mode", () => c.OnlyInFullscreen ? "On" : "Off", d => c.OnlyInFullscreen = !c.OnlyInFullscreen));
+            l.Add(Option("\uE7BA", "Confirm before closing", () => c.ConfirmClose ? "On" : "Off", d => c.ConfirmClose = !c.ConfirmClose));
+            l.Add(Option("\uE7FC", "Vibrate when it opens", () => c.OpenVibration ? "On" : "Off", d => c.OpenVibration = !c.OpenVibration));
+            l.Add(Option("\uE7E8", "Hold Guide for Power off / Hibernate", () => c.HoldGuidePower ? "On" : "Off", d => c.HoldGuidePower = !c.HoldGuidePower));
+            l.Add(Option("\uE7FC", "Vibration strength", () => OverlayConfig.VibrationNames[OverlayConfig.Wrap(c.VibrationStrength, OverlayConfig.VibrationNames.Length)],
+                d => { c.VibrationStrength = OverlayConfig.Wrap(c.VibrationStrength + d, OverlayConfig.VibrationNames.Length); int vs = c.VibrationStrength; if (plugin.Poller != null) plugin.Poller.Pulse(vs == 0 ? 50 : vs == 1 ? 60 : 70, vs == 2 ? 0.12 : 0.0, vs == 0 ? 0.22 : vs == 1 ? 0.4 : 0.6); }));
+            l.Add(Option("\uE769", "When the overlay opens", () => OverlayConfig.WhenOpenedNames[OverlayConfig.Wrap(c.WhenOpened, OverlayConfig.WhenOpenedNames.Length)],
+                d => c.WhenOpened = OverlayConfig.Wrap(c.WhenOpened + d, OverlayConfig.WhenOpenedNames.Length)));
+            l.Add(Option("\uE769", "Freeze the game while it's open", () => GameFreeze.ModeNames[OverlayConfig.Wrap(c.FreezeGame, GameFreeze.ModeNames.Length)],
+                d => c.FreezeGame = OverlayConfig.Wrap(c.FreezeGame + d, GameFreeze.ModeNames.Length)));
+            l.Add(Note("\uE946", "Pause the game: games that pause when you switch away will pause. Let it keep running: nothing is done to the game, best for online games (it may see your button presses). Automatic does that for online games only. Counts from the next time it opens."));
+
+            l.Add(Header("Look"));
+            var lookRow = Option("\uE8A0", "Opens as", () => OverlayConfig.LookNames[OverlayConfig.Wrap(c.Look, OverlayConfig.LookNames.Length)], d => c.Look = OverlayConfig.Wrap(c.Look + d, OverlayConfig.LookNames.Length));
+            var lookAdjust = lookRow.Adjust;
+            lookRow.Adjust = d => { lookAdjust(d); Dispatcher.BeginInvoke(new Action(RestyleAll)); };
+            l.Add(lookRow);
+            var themeRow = Option("\uE790", "Theme colour", () => OverlayTheme.Get(c.Theme).Name, d => c.Theme = OverlayConfig.Wrap(c.Theme + d, OverlayTheme.All.Length));
+            var baseAdjust = themeRow.Adjust;
+            themeRow.Adjust = d =>
+            {
+                baseAdjust(d);
+                theme = OverlayTheme.Get(c.Theme);
+                Dispatcher.BeginInvoke(new Action(RestyleAll));
+            };
+            l.Add(themeRow);
+
+            l.Add(Option("\uE916", "HowLongToBeat on the game tile", () => c.ShowHowLongToBeat ? "On" : "Off", d => c.ShowHowLongToBeat = !c.ShowHowLongToBeat));
+            l.Add(Option("\uE7C1", "Story progress on the game tile", () => c.ShowStoryProgress ? "On" : "Off", d => c.ShowStoryProgress = !c.ShowStoryProgress));
+
+            l.Add(Header("Achievement pop-ups"));
+            l.Add(Option("\uE7C1", "Kippix's own pop-ups", () => c.AchToasts ? "On" : "Off", d => { c.AchToasts = !c.AchToasts; plugin.SaveConfig(); AchievementToasts.Apply(); Dispatcher.BeginInvoke(new Action(Rebuild)); }));
+            if (c.AchToasts) AddToastRows(l, c);
 
             l.Add(Header("Screenshots"));
             l.Add(Option("\uE722", "Screenshot method", () => OverlayConfig.ScreenshotNames[c.ScreenshotMethod],
@@ -339,20 +364,6 @@ namespace KippixOverlay
             l.Add(Header("Recent gameplay"));
             l.Add(Option("\uE714", "Save recent gameplay with", () => OverlayConfig.ReplayNames[c.ReplayMethod],
                 d => c.ReplayMethod = OverlayConfig.Wrap(c.ReplayMethod + d, OverlayConfig.ReplayNames.Length)));
-
-            l.Add(Header("Look"));
-            var themeRow = Option("\uE790", "Theme colour", () => OverlayTheme.Get(c.Theme).Name, d => c.Theme = OverlayConfig.Wrap(c.Theme + d, OverlayTheme.All.Length));
-            var baseAdjust = themeRow.Adjust;
-            themeRow.Adjust = d =>
-            {
-                baseAdjust(d);
-                theme = OverlayTheme.Get(c.Theme);
-                Dispatcher.BeginInvoke(new Action(RestyleAll));
-            };
-            l.Add(themeRow);
-
-            l.Add(Option("\uE916", "HowLongToBeat on the game tile", () => c.ShowHowLongToBeat ? "On" : "Off", d => c.ShowHowLongToBeat = !c.ShowHowLongToBeat));
-            l.Add(Option("\uE7C1", "Story progress on the game tile", () => c.ShowStoryProgress ? "On" : "Off", d => c.ShowStoryProgress = !c.ShowStoryProgress));
 
             l.Add(Header("Achievement guides"));
             l.Add(Option("\uE896", "Update guides when Playnite opens", () => c.UpdateGuidesOnStartup ? "On" : "Off", d => c.UpdateGuidesOnStartup = !c.UpdateGuidesOnStartup));
@@ -372,14 +383,31 @@ namespace KippixOverlay
 
             l.Add(Divider());
             l.Add(Row("\uE70F", "Edit config file", "Hotkeys, quick replies, Discord app keys", () => plugin.OpenConfigFile()));
-            l.Add(Row("\uE777", "Reset to defaults", null, () =>
+            l.Add(Row("\uE777", "Reset to defaults", "Your keys, folder and sound stay", () =>
             {
                 var keep = plugin.Config;
                 plugin.Config = new OverlayConfig
                 {
                     DiscordClientId = keep.DiscordClientId,
                     DiscordClientSecret = keep.DiscordClientSecret,
-                    QuickReplies = keep.QuickReplies
+                    QuickReplies = keep.QuickReplies,
+                    // (1.2.0) what's yours stays: the AI provider and its key, the screenshot folder, your unlock sound and shortcuts
+                    GuideProvider = keep.GuideProvider,
+                    OpenAiKey = keep.OpenAiKey,
+                    OpenAiModel = keep.OpenAiModel,
+                    GeminiKey = keep.GeminiKey,
+                    GeminiModel = keep.GeminiModel,
+                    GuideSpendCapUsd = keep.GuideSpendCapUsd,
+                    GuideSpentUsd = keep.GuideSpentUsd,
+                    GuideAutoPausedUntil = keep.GuideAutoPausedUntil,
+                    ScreenshotFolder = keep.ScreenshotFolder,
+                    CustomScreenshotHotkey = keep.CustomScreenshotHotkey,
+                    CustomReplayHotkey = keep.CustomReplayHotkey,
+                    DiscordMuteHotkey = keep.DiscordMuteHotkey,
+                    DiscordDeafenHotkey = keep.DiscordDeafenHotkey,
+                    AchSoundFile = keep.AchSoundFile,
+                    AchSoundName = keep.AchSoundName,
+                    AchSoundVolume = keep.AchSoundVolume
                 };
                 plugin.SaveConfig();
                 theme = OverlayTheme.Get(0);

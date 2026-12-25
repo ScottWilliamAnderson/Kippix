@@ -47,7 +47,7 @@ namespace KippixHelper
 
         private void BuildCollectionsPage()
         {
-            PageSub = Loc("LOC_KX_PageCollectionsSub", "Your own shelves of games, any of them can be a home row");
+            PageSub = Loc("LOC_KX_PageCollectionsSub", "Your own shelves, each can be a home row");
             AddPageChip(Loc("LOC_KX_NewCollection", "New collection"), "add", () => NewCollection(null, c => { if (pageKey == "collections") { pageQuietOpen = true; OpenPage("collections", "", false); } }));
             if (settings.Collections.Count > 0) AddPageHeader(Loc("LOC_KX_YourCollections", "YOUR COLLECTIONS"));
             int onHomeCount = 0;
@@ -168,7 +168,7 @@ namespace KippixHelper
             bool nowOn = ShelfOnHome(shelf);
             var chip = PageChips.FirstOrDefault(c => c.Icon == "layout");
             if (chip != null) { chip.IsSelected = nowOn; chip.SetText(ShelfHomeChipText(nowOn)); }
-            SetPageStatus(!on && (settings.HomeLayoutMode != 0 || settings.RowDesign != 0) ? Loc("LOC_KX_ShelfRowNeedsRow2", "Extra rows show when the home screen is set to Row with the Lower design (Settings & Customisation › Home settings › Game cards and layout).") : PageStatus);
+            SetPageStatus(!on && (settings.HomeLayoutMode != 0 || settings.RowDesign != 0) ? Loc("LOC_KX_ShelfRowNeedsRow2", "Extra rows show when the home screen is set to Row with the Lower design (Settings › Home settings › Game cards and layout).") : PageStatus);
         }
 
         private void RemoveFromShelf(string id, PageTile t)
@@ -234,32 +234,10 @@ namespace KippixHelper
             t.Start();
         }
 
-        /// <summary>Holds the keyboard focus on a panel itself for a moment, so rebuilding its list doesn't lose it to the screen behind.</summary>
-        private static void ParkFocusIn(string panelName)
-        {
-            var panel = UiTools.FindByName(Application.Current.MainWindow, panelName);
-            if (panel == null) return;
-            panel.FocusVisualStyle = null;
-            panel.Focusable = true;
-            Keyboard.Focus(panel);
-            // only for the moment: afterwards the panel isn't a stop of its own when moving around
-            var t = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(1200) };
-            t.Tick += (s, e) =>
-            {
-                t.Stop();
-                bool held = panel.IsKeyboardFocused;
-                panel.Focusable = false;
-                if (held) UiTools.FocusInside(panelName);   // the list never took it: its first row has it instead
-            };
-            t.Start();
-        }
-
         private Game collectionChoicesFor;   // the collections page (from the More menu) is for this game
         public ObservableCollection<PickRow> CollectionRows { get; private set; }
         private bool collectionsShown;              // the More menu is showing the collections
         private List<PickRow> moreSnapshot;         // the More menu's rows, for B
-        public bool GameCollectionsShown { get { return false; } }
-        public bool GameMoreListShown { get { return true; } }
 
         /// <summary>
         /// Changes the More menu's rows to <paramref name="fresh"/> without the highlighted row ever leaving the screen: that
@@ -322,7 +300,7 @@ namespace KippixHelper
         {
             return new PickRow
             {
-                Text = Loc("LOC_KX_NewCollection", "New collection"), Sub = Loc("LOC_KX_NewCollectionSub", "Name it, and this game goes on it"), Icon = "add", Key = "new",
+                Text = Loc("LOC_KX_NewCollection", "New collection"), Sub = Loc("LOC_KX_NewCollectionSub", "Name it and this game is added"), Icon = "add", Key = "new",
                 Command = new RelayCommand(_ => NewCollection(g, c =>
                 {
                     RebuildExtraRowsSoon();
@@ -379,7 +357,7 @@ namespace KippixHelper
             {
                 var on = settings.Collections.Where(c => c.Games.Contains(g.Id.ToString())).Select(c => c.Name).ToList();
                 row.Sub = on.Count > 0 ? string.Format(Loc("LOC_KX_OnCollections", "On: {0}"), string.Join(", ", on.ToArray()))
-                                       : Loc("LOC_KX_AddToCollectionSub2", "Your own shelves of games (profile menu › More pages › Collections)");
+                                       : Loc("LOC_KX_AddToCollectionSub2", "Your own shelves of games");
             }
             if (fresh.Count == 0 || row == null) { if (g != null) { BuildGameMoreRows(g); FocusListItemSure("KX_GameMoreList", GameMoreRows.FirstOrDefault(r => r.Key == "collection")); } return true; }
             MorphMoreRows(fresh, row);
@@ -738,7 +716,7 @@ namespace KippixHelper
             }
             string note = sessions.Count == 0
                 ? Loc("LOC_KX_YearEmpty", "No play sessions found for this year.")
-                : source == "GameActivity" ? "" : Loc("LOC_KX_YearOwnSessions", "Hours come from the sessions the theme has recorded. Install the GameActivity add-on for your full history.");
+                : source == "GameActivity" ? "" : Loc("LOC_KX_YearOwnSessions", "Hours come from the sessions Kippix has recorded. Install the GameActivity add-on for your full history.");
             if (!haveAch) note = (note.Length > 0 ? note + "\n" : "") + Loc("LOC_KX_YearNoAch", "Achievements show once the Achievements page has loaded them (Playnite Achievements or SuccessStory).");
             SetPageStatus(note);
             NotifyPage();

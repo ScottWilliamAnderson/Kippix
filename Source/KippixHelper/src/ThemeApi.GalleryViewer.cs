@@ -54,9 +54,6 @@ namespace KippixHelper
         public double GalleryVolume { get { return galleryVolume; } }
         public bool GalleryMuted { get { return galleryMuted; } }
         public string GalleryVolumeText { get { return galleryMuted ? Loc("LOC_KX_Muted", "Muted") : Math.Round(galleryVolume * 100) + "%"; } }
-        public bool GalleryControlsShown { get { return galleryControlsShown; } }
-        public bool GallerySlideshowOn { get { return gallerySlideshow; } }
-        public string GalleryZoomText { get { return Math.Round(galleryZoom * 100) + "%"; } }
         public string GalleryViewerStatus { get { return galleryStatus; } }
         public bool HasGalleryViewerStatus { get { return galleryViewerOpen && !string.IsNullOrEmpty(galleryStatus); } }
         private bool GallerySoundActive { get { return galleryViewerOpen && galleryPlaying && !galleryMuted; } }
@@ -127,8 +124,8 @@ namespace KippixHelper
         {
             foreach (string n in new[] { "IsGalleryViewerOpen", "GalleryViewerImage", "GalleryViewerVideo", "GalleryViewerIsVideo", "GalleryViewerIsPhoto", "GalleryViewerPlaying",
                                          "GalleryViewerTime", "GalleryViewerProgress", "GalleryViewerCounter", "GalleryViewerTitle", "GalleryViewerDate", "GalleryViewerIsFav", "GalleryViewerIsBackground", "GalleryViewerIsCover",
-                                         "GalleryViewerHasGame", "GalleryDetailsOpen", "GalleryVolume", "GalleryMuted", "GalleryVolumeText", "GalleryControlsShown",
-                                         "GallerySlideshowOn", "GalleryZoomText", "GalleryViewerStatus", "HasGalleryViewerStatus" })
+                                         "GalleryViewerHasGame", "GalleryDetailsOpen", "GalleryVolume", "GalleryMuted", "GalleryVolumeText",
+                                         "GalleryViewerStatus", "HasGalleryViewerStatus" })
                 Notify(n);
             NotifyViewer2();   // (1.0.7) the Console viewer
         }
@@ -224,7 +221,7 @@ namespace KippixHelper
                 else
                 {
                     ImageSource quick;
-                    lock (galleryThumbs) galleryThumbs.TryGetValue(path, out quick);
+                    galleryThumbs.TryGetValue(path, out quick);
                     GalleryViewerImage = quick;
                 }
                 NotifyGalleryViewer();
@@ -453,7 +450,6 @@ namespace KippixHelper
             galleryPanY *= ratio;
             if (z <= 1.01) { galleryPanX = galleryPanY = 0; }
             ApplyGalleryTransform(true);
-            Notify("GalleryZoomText");
         }
 
         private void PanGallery(double dx, double dy)
@@ -628,7 +624,6 @@ namespace KippixHelper
             gallerySlideshow = on;
             if (!on) { if (gallerySlideTimer != null) gallerySlideTimer.Stop(); ShowGalleryControls(false); }
             else { PlaySound("select"); RestartSlideTimer(); HideGalleryControlsSoon(); }
-            Notify("GallerySlideshowOn");
         }
 
         private void RestartSlideTimer()
@@ -685,7 +680,7 @@ namespace KippixHelper
             if (galleryHideTimer != null) galleryHideTimer.Stop();
             if (!galleryControlsShown) return;
             galleryControlsShown = false;
-            Notify("GalleryControlsShown"); NotifyViewer2();
+            NotifyViewer2();
             // the controls are going: keep the highlight on the picture
             var bar = UiTools.FindByName(Application.Current.MainWindow, "KX_GalleryControls");
             var focused = Keyboard.FocusedElement as DependencyObject;
@@ -697,7 +692,7 @@ namespace KippixHelper
         {
             if (Gallery2 && galleryViewerOpen) return false;   // (1.0.7) the Console viewer: only View / B bring the controls back (not play / pause, a clip ending or the mouse)
             bool wasHidden = !galleryControlsShown;
-            if (wasHidden) { galleryControlsShown = true; Notify("GalleryControlsShown"); NotifyViewer2(); Dbg("gallery: controls shown (" + (fromKey ? "a button" : "the mouse, a video stopping or the slideshow") + ")"); }
+            if (wasHidden) { galleryControlsShown = true; NotifyViewer2(); Dbg("gallery: controls shown (" + (fromKey ? "a button" : "the mouse, a video stopping or the slideshow") + ")"); }
             HideGalleryControlsSoon();
             return wasHidden && fromKey;
         }

@@ -39,24 +39,8 @@ namespace KippixHelper
             return Loc("LOC_KX_StreamOpenAuto", "Automatic");
         }
 
-        /// <summary>The note under the Media list: how the services open with the setting as it is.</summary>
-        public string MediaHelpText
-        {
-            get
-            {
-                switch (settings.StreamOpenIn == 2 ? 2 : 1)
-                {
-                    case 1: return Loc("LOC_KX_MediaHelpFull", "Every service opens full screen in your browser, like a TV app. The controller drives the browser; Guide brings up the overlay to close it.");
-                    case 2: return Loc("LOC_KX_MediaHelpWindow", "Every service opens its website in your browser, in a normal window.");
-                }
-                return Loc("LOC_KX_MediaHelpAuto", "Each service opens its Windows app when it's installed, otherwise full screen in your browser. The controller drives the browser; Guide brings up the overlay to close it.");
-            }
-        }
-
         /// <summary>(1.0.7) Y on Media opens its settings (Opens in lives there now, not in the list).</summary>
         public bool MediaSettingsHint { get { return profilePage == "media" && !IsProfileReorder; } }
-        public ICommand MediaSettingsCommand { get { return new RelayCommand(_ => MediaSettingsKey()); } }
-        public ICommand MediaTileEditCommand { get { return new RelayCommand(_ => MediaTileEditKey()); } }
 
         private bool MediaSettingsKey()
         {
@@ -126,7 +110,6 @@ namespace KippixHelper
                     settings.StreamOpenIn = settings.StreamOpenIn == 2 ? 1 : 2;   // (1.1.0: just the two)
                     SaveSettings();
                     PlaySound("move");
-                    Notify("MediaHelpText");
                     var row = ProfileRows.FirstOrDefault(r => r.Key == "streamopen");
                     if (row != null)
                     {

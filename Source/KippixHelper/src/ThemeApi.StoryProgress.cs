@@ -39,11 +39,9 @@ namespace KippixHelper
         }
         public bool HomeShowProgress { get { return settings.HomeProgress && IsFullscreen && !homeProgressNone; } }   // (0.99.65: there while it's on, the figure fills in; gone for a game with nothing to go by)
         public string HomeProgressText { get { return homeProgressText.Length > 0 ? homeProgressText : StoryWaitText; } }
-        public double HomeProgressBar { get { return homeProgressPct; } }
 
         public bool DetInfoShowProgress { get { return DetInfoOn("progress") && detProgressText.Length > 0; } }
         public string DetProgressText { get { return detProgressText; } }
-        public double DetProgressBar { get { return detProgressPct; } }
 
         /// <summary>The game's estimate when it's known (null: being worked out; done() runs on the UI thread once it is).</summary>
         private ProgressResult ProgressFor(Game g, Action done)
@@ -127,7 +125,7 @@ namespace KippixHelper
             homeProgressPct = pct;
             homeProgressNone = none;
             homeProgressHas = true;
-            foreach (string n in new[] { "HomeProgressText", "HomeShowProgress", "HomeProgressBar", "HomeProgressOpacity" }) Notify(n);
+            foreach (string n in new[] { "HomeProgressText", "HomeShowProgress", "HomeProgressOpacity" }) Notify(n);
         }
         private string StoryWaitText { get { return string.Format(Loc("LOC_KX_StpStory", "Story ~{0}%"), "…"); } }
         private bool homeProgressHas, homeProgressNone = true;   // (not shown until the first figure is in)
@@ -148,7 +146,7 @@ namespace KippixHelper
             if (t == detProgressText) return;
             detProgressText = t;
             detProgressPct = pct;
-            foreach (string n in new[] { "DetProgressText", "DetInfoShowProgress", "DetProgressBar" }) Notify(n);
+            foreach (string n in new[] { "DetProgressText", "DetInfoShowProgress" }) Notify(n);
         }
 
         /// <summary>A game stopped (more play time, maybe new achievements): its estimate is worked out again next time.</summary>

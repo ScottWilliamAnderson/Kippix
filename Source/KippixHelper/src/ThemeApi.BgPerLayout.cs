@@ -83,7 +83,6 @@ namespace KippixHelper
                     ApplyMasterOffsets();
                     ApplyMasterRotations();   // (turns on parts no longer turned come off too)
                     ApplyHomeLayoutSoon();
-                    NotifyMoved();
                 }
                 catch (Exception ex) { logger.Warn("Kippix: home places per layout: " + ex.Message); }
             }), System.Windows.Threading.DispatcherPriority.Loaded);

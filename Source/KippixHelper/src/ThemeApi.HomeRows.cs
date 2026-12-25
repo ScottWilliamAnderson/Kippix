@@ -96,12 +96,6 @@ namespace KippixHelper
             CycleListRowsCommand = new RelayCommand(_ => { settings.ListRows = settings.ListRows >= 10 ? 1 : settings.ListRows + 1; SaveSettings(); PlaySound("move"); HomeModeChanged(); UpdateSliders(); });
             CycleListSideCommand = new RelayCommand(_ => { settings.ListSide = 1 - settings.ListSide; SaveSettings(); PlaySound("move"); HomeModeChanged(); });
         }
-
-        // =====================================================================
-        // Settings
-        // =====================================================================
-
-        public bool IsOptionsHomeRows { get { return optionsPage == "homerows"; } }
         public bool IsOptionsExtraRows { get { return optionsPage == "extrarows"; } }
         public bool IsOptionsBadges { get { return optionsPage == "badges"; } }
         public ICommand CycleHomeLayoutCommand { get; private set; }
@@ -118,8 +112,6 @@ namespace KippixHelper
             }
         }
         private bool listTooTall;
-        /// <summary>The list (its games x their height) is taller than the screen: the settings say so.</summary>
-        public bool ListTooTall { get { return listTooTall && LayoutNow == 2; } }
         public ICommand CycleListSideCommand { get; private set; }
         /// <summary>The list down one side is on the home screen now (Folder: an opened folder in List).</summary>
         public bool IsListMode { get { return LayoutNow == 2; } }
@@ -134,12 +126,10 @@ namespace KippixHelper
                      : settings.HomeLayoutMode == 4 ? Loc("LOC_KX_LayoutManualBoard", "Manual Board")
                      : settings.HomeLayoutMode == 3 ? Loc("LOC_KX_LayoutBoard", "Board")
                      : settings.HomeLayoutMode == 1 ? Loc("LOC_KX_LayoutGrid", "Grid")
-                     : settings.HomeLayoutMode == 2 ? Loc("LOC_KX_LayoutList", "List down one side")
+                     : settings.HomeLayoutMode == 2 ? Loc("LOC_KX_LayoutList", "List")
                      : Loc("LOC_KX_LayoutRow", "Row");
             }
         }
-        public string ListRowsText { get { return settings.ListRows.ToString(); } }
-        public string ListSideText { get { return settings.ListSide == 0 ? Loc("LOC_KX_Left", "Left") : Loc("LOC_KX_Right", "Right"); } }
 
         /// <summary>Row / grid / list (or their sizes) changed: lay everything out again.</summary>
         /// <summary>The layout after this one: Row, Grid, List, Board, Manual Board, Folder, Row…</summary>
@@ -168,21 +158,6 @@ namespace KippixHelper
         }
         public string GridRowsText { get { return settings.GridRows.ToString(); } }
         public string GridColumnsText { get { return settings.GridColumns.ToString(); } }
-        public string HomeRowsSummary
-        {
-            get
-            {
-                if (settings.HomeLayoutMode == 1) return string.Format(Loc("LOC_KX_GridSummary", "Grid, {0} × {1}"), settings.GridColumns, settings.GridRows);
-                if (settings.HomeLayoutMode == 2) return string.Format(Loc("LOC_KX_ListSummary", "List, {0} on screen"), Math.Max(1, Math.Min(10, settings.ListRows)));
-                if (settings.HomeLayoutMode == 3) return string.Format(Loc("LOC_KX_BoardSummaryShort", "Board, {0} cards"), settings.BoardCards != null ? settings.BoardCards.Count : 0);
-                if (settings.HomeLayoutMode == 4) return settings.ManualPlacement == 1 ? string.Format(Loc("LOC_KX_FreeSummaryShort", "Manual Board, free placement, {0} tiles"), settings.FreeCards != null ? settings.FreeCards.Count : 0)
-                                                                                     : string.Format(Loc("LOC_KX_ManualSummaryShort2", "Manual Board, grid, {0} tiles"), settings.ManualCards != null ? settings.ManualCards.Count : 0);
-                if (settings.HomeLayoutMode == 5) return FoldersShortSummary;
-                if (settings.HomeLayoutMode == 6) return string.Format(Loc("LOC_KX_JustSummary", "Mosaic, {0} rows"), JustRowsNow);
-                if (settings.RowDesign != 0) return string.Format(Loc("LOC_KX_RowSummaryDesign", "Row, {0}"), RowDesignText);
-                return settings.ExtraRows ? string.Format(Loc("LOC_KX_RowSummaryExtra", "Row + {0} more"), ExtraKeys().Count) : Loc("LOC_KX_LayoutRow", "Row");
-            }
-        }
         public bool ExtraRowsOn
         {
             get { return settings.ExtraRows; }
@@ -209,10 +184,10 @@ namespace KippixHelper
 
         private void NotifyHomeRows()
         {
-            foreach (string n in new[] { "IsListMode", "IsBoardMode", "IsBoardOnly", "IsManualMode", "IsNotBoardMode", "ShowCardLook", "ShowCardSpacing", "ShowTriArrange", "ShowTriSpacing", "HomeLayoutText", "GridRowsText", "GridColumnsText", "ListRowsText", "ListStretchText", "ListTooTall", "ListSideText",
-                                         "HomeRowsSummary", "ExtraRowsOn", "BadgesSummary",
+            foreach (string n in new[] { "IsListMode", "IsBoardMode", "IsBoardOnly", "IsManualMode", "IsNotBoardMode", "ShowCardLook", "ShowCardSpacing", "ShowTriArrange", "ShowTriSpacing", "HomeLayoutText", "GridRowsText", "GridColumnsText", "ListStretchText",
+                                         "ExtraRowsOn", "BadgesSummary",
                                          "ShowExtraRows", "CardsMargin", "CardsWidth", "CardsHAlign", "CardsHScroll", "CardsVScroll",
-                                         "RowSettingsShown", "RowDesignTopShown", "RowDesignFolderShown", "GridSettingsShown", "ListSettingsShown", "JustSettingsShown", "JustRowsText", "IsRowLower", "HomeLabelOwn", "HomeLabelText" })
+                                         "RowSettingsShown", "RowDesignTopShown", "RowDesignFolderShown", "GridSettingsShown", "ListSettingsShown", "IsRowLower", "HomeLabelOwn", "HomeLabelText" })
                 Notify(n);
         }
 
@@ -426,7 +401,7 @@ namespace KippixHelper
                 if (itemW * 1.3 > maxW) itemW = maxW / 1.3;
                 h = itemH * (rows + 0.5);
                 bool tooTall = h + tiles * perTile * itemH > screenH - 12;
-                if (tooTall != listTooTall) { listTooTall = tooTall; Notify("ListTooTall"); }
+                if (tooTall != listTooTall) { listTooTall = tooTall; }
                 if (listShown != rows) { listShown = rows; Notify("ListStretchText"); }
                 // the panel's shape for each game: exactly this width and height
                 SetListAspect(panel, itemW, itemH);
@@ -533,7 +508,6 @@ namespace KippixHelper
         /// <summary>The filter name shows a name of its own: the extra row you're in, or (Folder) the folder that's open.</summary>
         public bool HomeLabelOwn { get { return InExtraRow || FolderMode || SearchLabelName != null; } }
         public string HomeLabelText { get { return InExtraRow ? ExtraRowsList[extraRowAt - 1].Title : FolderMode ? FolderLabelNow : SearchLabelName ?? ""; } }
-        public double ExtraRowsTop { get; private set; }
         private int extraRowAt;               // 0 = the games (Playnite's row), 1.. = the extra rows
         private Guid extraReturnGame;         // the game selected in the main row before you went down
         private RowTile extraFocused;

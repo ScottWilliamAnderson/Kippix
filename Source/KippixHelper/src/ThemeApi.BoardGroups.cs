@@ -364,7 +364,7 @@ namespace KippixHelper
                 {
                     Key = "gorder", Icon = "sort", Text = Loc("LOC_KX_GroupOrder", "Placement order"),
                     Sub = ordered ? string.Format(Loc("LOC_KX_GroupOrderSet", "Set on {0} of {1} tiles"), nSet, nGames)
-                                  : Loc("LOC_KX_GroupOrderAuto2", "Number the tiles: 1 shows the first game, 2 the second..."),
+                                  : Loc("LOC_KX_GroupOrderAuto2", "Number the tiles: 1 shows the first game, 2 the second…"),
                     Command = new RelayCommand(_ => StartGroupOrdering(g))
                 });
                 if (ordered)

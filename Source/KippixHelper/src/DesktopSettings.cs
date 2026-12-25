@@ -187,7 +187,7 @@ namespace KippixHelper
 
             // Layouts: reset, with undo
             var layouts = SettingsUi.Card("Layouts",
-                "Put the theme back to how it started. Your wishlist, keys and play history are kept. Undo puts back what you had before the last reset (also in the theme: Settings & Customisation › Layouts & reset).");
+                "Put the theme back to how it started. Your wishlist, keys and play history are kept. Undo puts back what you had before the last reset (also in the theme: Settings › Layouts & reset).");
             var resetStatus = SettingsUi.Help("");
             Func<string, Action, Button> reset = (text, act) => SettingsUi.MakeButton(text, () =>
             {
@@ -199,12 +199,12 @@ namespace KippixHelper
                 reset("Reset home screen layout", () => s.Theme.ResetLayout("home")),
                 reset("Reset game page layout", () => s.Theme.ResetLayout("game")),
                 reset("Reset all layouts", () => s.Theme.ResetLayout("layout")),
-                reset("Undo last reset", () => s.Theme.UndoReset())));
+                reset("Undo the last reset", () => s.Theme.UndoReset())));
             // (1.0.5) a controller button turned off or moved somewhere you can't undo it from (fullscreen: L3 + R3 held 5 s)
             layouts.Add(SettingsUi.Buttons(reset("Reset controller buttons", () => s.Theme.ResetControllerButtons())));
             var everything = reset("Reset everything…", () =>
             {
-                if (MessageBox.Show("Reset everything?\n\nThis puts every layout and option back to how Kippix comes. Undo last reset can bring it back.",
+                if (MessageBox.Show("Reset everything?\n\nThis puts every layout and option back to how Kippix comes. Undo the last reset can bring it back.",
                                     "Kippix", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) throw new OperationCanceledException();
                 s.Theme.ResetLayout("everything");
             });
@@ -269,6 +269,9 @@ namespace KippixHelper
             general.Add(SettingsUi.CheckRow("Vibrate the controller when the overlay opens", null, o.OpenVibration, v => o.OpenVibration = v));
             general.Add(SettingsUi.CheckRow("Hold the Guide button in a game for Power off / Hibernate", "Hold it for a second and a half: a small menu comes up; either choice closes the game first.", o.HoldGuidePower, v => o.HoldGuidePower = v));
             general.Add(SettingsUi.CheckRow("Play a sound when a screenshot is saved", null, o.ScreenshotSound, v => o.ScreenshotSound = v));
+            general.Add(SettingsUi.Row("Opens as",
+                SettingsUi.Help("Side panel slides in from the left. Bottom bar comes up from the bottom of the screen, with the main pages as tiles side by side."),
+                SettingsUi.Combo(KippixOverlay.OverlayConfig.LookNames, o.Look, v => o.Look = v)));
             general.Add(SettingsUi.Row("When the overlay opens",
                 SettingsUi.Help("Pause the game: the overlay takes the focus, so a game that pauses when you switch away pauses while it's open. " +
                                 "Online games with anti-cheat may not like this: choose Let it keep running for those (the game keeps the focus and " +
@@ -796,7 +799,7 @@ namespace KippixHelper
         public int AchToastPosition, AchToastSeconds = 6, AchToastStyle, AchSoundVolume = 70;
         public string AchSoundFile = "", AchSoundName = "", SavedSoundFile = "";
         public string DataFolder { get { return System.IO.Path.GetDirectoryName(overlay.ConfigPath); } }
-        public int Theme, Trigger, Screenshot, Replay, WhenOpened, FreezeGame;
+        public int Look, Theme, Trigger, Screenshot, Replay, WhenOpened, FreezeGame;
         public string DiscordClientId, DiscordClientSecret;
 
         public OverlayDesktopSettings(ThemeApi theme, KippixOverlay.OverlayPlugin overlay)
@@ -812,7 +815,7 @@ namespace KippixHelper
             try
             {
                 var c = overlay.ReloadConfig();
-                Theme = c.Theme; Trigger = c.TriggerMode; Screenshot = c.ScreenshotMethod; Replay = c.ReplayMethod;
+                Look = c.Look; Theme = c.Theme; Trigger = c.TriggerMode; Screenshot = c.ScreenshotMethod; Replay = c.ReplayMethod;
                 OnlyInFullscreen = c.OnlyInFullscreen; ConfirmClose = c.ConfirmClose; WhenOpened = c.WhenOpened; FreezeGame = c.FreezeGame; OpenVibration = c.OpenVibration; HoldGuidePower = c.HoldGuidePower; ScreenshotSound = c.ScreenshotSound; OpenSound = c.OpenSound; AchToasts = c.AchToasts; AchHideOther = c.AchHideOther; AchToastPosition = c.AchToastPosition; AchToastSeconds = c.AchToastSeconds; AchToastProgress = c.AchToastProgress;
                 AchToastStyle = c.AchToastStyle; AchSoundFile = c.AchSoundFile ?? ""; SavedSoundFile = AchSoundFile; AchSoundVolume = c.AchSoundVolume; AchSoundName = c.AchSoundName ?? "";
                 ShowHltb = c.ShowHowLongToBeat; ShowProgress = c.ShowStoryProgress; ShowDiscordMessages = c.ShowDiscordMessages;
@@ -827,7 +830,7 @@ namespace KippixHelper
             try
             {
                 var c = overlay.ReloadConfig();
-                c.Theme = Theme; c.TriggerMode = Trigger; c.ScreenshotMethod = Screenshot; c.ReplayMethod = Replay;
+                c.Look = Look; c.Theme = Theme; c.TriggerMode = Trigger; c.ScreenshotMethod = Screenshot; c.ReplayMethod = Replay;
                 c.OnlyInFullscreen = OnlyInFullscreen; c.ConfirmClose = ConfirmClose; c.WhenOpened = WhenOpened; c.FreezeGame = FreezeGame; c.OpenVibration = OpenVibration; c.HoldGuidePower = HoldGuidePower; c.ScreenshotSound = ScreenshotSound; c.OpenSound = OpenSound; c.AchToasts = AchToasts; c.AchHideOther = AchHideOther; c.AchToastPosition = AchToastPosition; c.AchToastSeconds = AchToastSeconds; c.AchToastProgress = AchToastProgress;
                 c.AchToastStyle = AchToastStyle; c.AchSoundFile = AchSoundFile ?? ""; c.AchSoundVolume = AchSoundVolume; c.AchSoundName = AchSoundName ?? ""; SavedSoundFile = c.AchSoundFile;
                 c.ShowHowLongToBeat = ShowHltb; c.ShowStoryProgress = ShowProgress; c.ShowDiscordMessages = ShowDiscordMessages;

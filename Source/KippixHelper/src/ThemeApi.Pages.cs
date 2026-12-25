@@ -49,8 +49,17 @@ namespace KippixHelper
         internal string CoverPath;
         internal string Tag;   // (1.0.1) what it stands for on pages without games (Shows & movies: the file or folder)
         private ImageSource cover;
-        public ImageSource Cover { get { return cover; } set { Set(ref cover, value, "Cover"); } }
+        public ImageSource Cover { get { return cover; } set { if (Set(ref cover, value, "Cover")) Notify("NameInside"); } }
         public ICommand Command { get; set; }
+        // (1.2.0) the picture's size and shape: a cover, unless the page says otherwise (Choose the art: wide backgrounds, whole logos)
+        private double artWidth = 180, artHeight = 270;
+        public double ArtWidth { get { return artWidth; } set { artWidth = value; } }
+        public double ArtHeight { get { return artHeight; } set { artHeight = value; } }
+        public bool Whole;
+        public Stretch ArtStretch { get { return Whole ? Stretch.Uniform : Stretch.UniformToFill; } }
+        public string NameInside { get { return cover == null ? Name : ""; } }   // the name, until the picture is in
+        internal bool InUse;
+        internal string SubBefore;
     }
 
     /// <summary>A big number with a label (year in review, storage).</summary>
@@ -166,19 +175,19 @@ namespace KippixHelper
         {
             switch (key)
             {
-                case "quick": return Loc("LOC_KX_QuickSub2", "Volume, speakers and mic, display, Wi‑Fi, Bluetooth, controller battery");
+                case "quick": return Loc("LOC_KX_QuickSub2", "Volume, display, HDR, Wi‑Fi, Bluetooth and battery");
                 case "releases": return Loc("LOC_KX_PageReleasesSub", "When the games on your wishlist come out");
                 case "wishlist": return Loc("LOC_KX_PageWishlistSub", "Your Store wishlist with today's best prices");
-                case "news": return Loc("LOC_KX_PageNewsSub", "Updates and patch notes for the Steam games you play");
+                case "news": return Loc("LOC_KX_PageNewsSub", "Updates for the Steam games you play");
                 case "friends": return Loc("LOC_KX_PageFriendsSub", "What your Steam friends are playing");
-                case "collections": return Loc("LOC_KX_PageCollectionsSub", "Your own shelves of games, any of them can be a home row");
+                case "collections": return Loc("LOC_KX_PageCollectionsSub", "Your own shelves, each can be a home row");
                 case "pick": return Loc("LOC_KX_PagePickSub", "Can't decide? Roll for a game");
-                case "splitscreen": return Loc("LOC_KX_PageSplitSub2", "Games for everyone on the sofa (or online): how many are playing?");
+                case "splitscreen": return Loc("LOC_KX_PageSplitSub2", "Games to play together, on the sofa or online");
                 case "storage": return Loc("LOC_KX_PageStorageSub", "Your drives and installed games by size");
                 case "controller": return Loc("LOC_KX_PageControllerSub", "Button test, stick drift, battery");
                 case "bluetooth": return Loc("LOC_KX_PageBluetoothSub", "Turn Bluetooth on or off, and connect your headphones and speakers");
                 case "year": return Loc("LOC_KX_PageYearSub", "Your gaming year: top games, hours, achievements");
-                case "upnext": return Loc("LOC_KX_PageUpNextSub", "The games you mean to play next, and ones you could finish soon");
+                case "upnext": return Loc("LOC_KX_PageUpNextSub", "Games to play next or finish soon");
                 case "health": return Loc("LOC_KX_PageHealthSub", "Missing pictures and info, duplicates, broken installs");
             }
             return "";
@@ -246,6 +255,7 @@ namespace KippixHelper
             switch (key)
             {
                 case "releases": BuildReleasesPage(); break;
+                case "gameart": BuildGameArtPage(arg); break;     // (Edit this game › Choose the art: ThemeApi.GameArt.cs)
                 case "gamenews": BuildGameNewsPage(arg); break;   // (the game page's News button: ThemeApi.GameNews.cs)
                 case "wishlist": BuildHubWishlist(); break;
                 case "mylibrary": BuildHubLibrary(); break;
@@ -345,6 +355,7 @@ namespace KippixHelper
 
         private bool PageBack()
         {
+            if (GameArtBack()) return true;
             PlaySound("back");
             if (pageStack.Count > 0)
             {
@@ -380,7 +391,7 @@ namespace KippixHelper
             profilePage = menuPage;
             BuildProfileRows();
             TogglePanel("profile");
-            Notify("IsProfileMedia"); Notify("IsProfileMediaPage"); Notify("MediaSettingsHint");
+            Notify("MediaSettingsHint");
             Notify("ProfileMenuTitle");
             focusBeforePanel = null;   // closing the menu later puts the highlight on the profile button
             ui.BeginInvoke(new Action(() =>

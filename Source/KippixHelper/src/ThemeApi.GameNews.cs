@@ -242,7 +242,7 @@ namespace KippixHelper
             PageTitle = name.Length > 0 ? string.Format(Loc("LOC_KX_GameNewsTitle", "{0}: news"), name) : Loc("LOC_KX_PageNews", "Game news");
             PageSub = Loc("LOC_KX_GameNewsSub", "Updates and patch notes from Steam");
             string all = "https://store.steampowered.com/news/app/" + appId;
-            AddPageChip(Loc("LOC_KX_GameNewsAll", "All of its news on Steam"), "globe", () => { PlaySound("select"); OpenLink(all); });
+            AddPageChip(Loc("LOC_KX_GameNewsAll", "All news on Steam"), "globe", () => { PlaySound("select"); OpenLink(all); });
             GameNewsCacheEntry hit;
             lock (gameNewsCache) gameNewsCache.TryGetValue(appId, out hit);
             if (hit != null && (DateTime.UtcNow - hit.At).TotalMinutes < 60) { FillGameNewsPage(hit.Posts); return; }

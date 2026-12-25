@@ -264,7 +264,6 @@ namespace KippixHelper
                 HomeModeChanged();
             }
             ApplyMasterOffsets();   // (sizes, turns, kept room, layers and opacity too)
-            NotifyMoved();
             ApplyHomeLayoutSoon();
             if (board && IsBoardMode)
             {

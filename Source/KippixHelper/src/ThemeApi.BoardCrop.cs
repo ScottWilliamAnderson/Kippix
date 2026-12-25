@@ -88,13 +88,6 @@ namespace KippixHelper
             return CleanCrop(c.CropBox);
         }
 
-        /// <summary>The tile's crop (Manual board only).</summary>
-        private double[] BoardCropOf(BoardTile t)
-        {
-            if (t == null || t.IsSlot || t.Card == null) return null;
-            return CardCrop(t.Card);
-        }
-
         /// <summary>The whole tile (grid squares) from the part that's left and the crop.</summary>
         private static Rect CropFullOf(Rect foot, double[] crop)
         {
@@ -286,14 +279,14 @@ namespace KippixHelper
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecCrop", "CROP") });
             rows.Add(new PickRow
             {
-                Key = "crop", Icon = "shape", Text = Loc("LOC_KX_Crop", "Crop"), Sub = crop == null ? Loc("LOC_KX_CropStartSub", "Trim its sides with the D-pad") : CropText(crop),
+                Key = "crop", Icon = "shape", Text = Loc("LOC_KX_Crop", "Crop"), Sub = crop == null ? Loc("LOC_KX_CropStartSub", "Trim its sides") : CropText(crop),
                 Command = new RelayCommand(_ => StartCrop(c))
             });
             if (crop != null)
             {
                 rows.Add(new PickRow
                 {
-                    Key = "cropoff", Icon = "remove", Text = Loc("LOC_KX_CropRemove", "Take the crop off"), Sub = Loc("LOC_KX_CropRemoveSub", "The whole tile again"),
+                    Key = "cropoff", Icon = "remove", Text = Loc("LOC_KX_CropRemove", "Take the crop off"), Sub = Loc("LOC_KX_CropRemoveSub", "Shows the whole tile again"),
                     Command = new RelayCommand(_ =>
                     {
                         if (!BoardStep(() => SetCardCrop(c, null))) { PlaySound("back"); NoteInTheWay(); return; }
@@ -305,14 +298,14 @@ namespace KippixHelper
                 {
                     Key = "cropfill", Icon = "picture",
                     Text = c.CropCut ? Loc("LOC_KX_CropPicCut", "Picture: Cut where you trimmed") : Loc("LOC_KX_CropPicFill2", "Picture: Fills what's left, centred"),
-                    Sub = c.CropCut ? Loc("LOC_KX_CropPicCutSub", "What you trimmed is gone from the picture; the rest stays where it was")
-                                    : Loc("LOC_KX_CropPicFillSub", "The whole picture is fitted into the part that's left, centred on it"),
+                    Sub = c.CropCut ? Loc("LOC_KX_CropPicCutSub", "Cuts the trimmed part from the picture")
+                                    : Loc("LOC_KX_CropPicFillSub", "Fits the whole picture into what's left"),
                     Command = new RelayCommand(_ => { BoardStep(() => { c.CropCut = !c.CropCut; return true; }); PlaySound("move"); BoardRowsAgain(again, "cropfill"); })
                 });
                 rows.Add(new PickRow
                 {
                     Key = "cropcopy", Icon = "copy", Text = Loc("LOC_KX_CropCopy", "Copy crop"),
-                    Sub = cropClip != null && SameCrop(cropClip, crop) && cropClipShape == shape ? Loc("LOC_KX_CropCopied", "Copied ✓  Paste it on another tile of the same shape") : Loc("LOC_KX_CropCopySub", "To paste on other tiles of the same shape"),
+                    Sub = cropClip != null && SameCrop(cropClip, crop) && cropClipShape == shape ? Loc("LOC_KX_CropCopied", "Copied ✓  Paste it on another tile of the same shape") : Loc("LOC_KX_CropCopySub", "To paste on tiles of the same shape"),
                     Command = new RelayCommand(_ => { cropClip = (double[])crop.Clone(); cropClipShape = shape; cropClipFill = c.CropCut; PlaySound("select"); BoardRowsAgain(again, "cropcopy"); })
                 });
             }

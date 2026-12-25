@@ -28,9 +28,6 @@ namespace KippixHelper
         private string screenPixels = "";
         private int batteryPercent = -1;
 
-        /// <summary>Handheld mode is on now (set, or Automatic on a small screen).</summary>
-        public bool IsHandheld { get { return handheldNow; } }
-
         /// <summary>
         /// True while the costly extras should stand down: handheld mode on battery (with Battery saver on), or safe mode.
         /// Live backgrounds, animated art, seasonal touches and ambient mode read it (PropertyChanged "IsBatterySaving").
@@ -89,7 +86,6 @@ namespace KippixHelper
             {
                 handheldNow = want;
                 logger.Info("Kippix: handheld mode " + (want ? "on" : "off"));
-                Notify("IsHandheld");
             }
             bool compact = want && settings.HandheldCompact;
             if (settings.HandheldSaved == null) settings.HandheldSaved = new Dictionary<string, string>();
@@ -281,7 +277,7 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "hhmode", Icon = "controller", Text = string.Format(Loc("LOC_KX_HhMode", "Handheld mode: {0}"), mode),
-                Sub = settings.HandheldMode == 0 ? Loc("LOC_KX_HhModeAutoSub", "On for screens up to 10 inches across (or a small screen with a battery)") : Loc("LOC_KX_HhModeSub", "Automatic, On or Off"),
+                Sub = settings.HandheldMode == 0 ? Loc("LOC_KX_HhModeAutoSub", "On for small screens up to 10 inches") : Loc("LOC_KX_HhModeSub", "Automatic, On or Off"),
                 Command = new RelayCommand(_ => { settings.HandheldMode = (settings.HandheldMode + 1) % 3; SaveSettings(); PlaySound("move"); ApplyHandheld(); GRowsAgain("hhmode"); })
             });
             if (handheldNow || settings.HandheldMode == 1)
@@ -289,13 +285,13 @@ namespace KippixHelper
                 rows.Add(new PickRow
                 {
                     Key = "hhcompact", Icon = "zoomin", IsSwitch = true, IsSelected = settings.HandheldCompact, Text = Loc("LOC_KX_HhCompact", "Compact layout"),
-                    Sub = Loc("LOC_KX_HhCompactSub", "Bigger text, fewer rows, bigger cards, the battery in the top bar (put back when handheld mode goes off)"),
+                    Sub = Loc("LOC_KX_HhCompactSub", "Bigger text and cards, with fewer rows"),
                     Command = new RelayCommand(_ => { settings.HandheldCompact = !settings.HandheldCompact; SaveSettings(); PlaySound("move"); ApplyHandheld(); GRowsAgain("hhcompact"); })
                 });
                 rows.Add(new PickRow
                 {
                     Key = "hhsaver", Icon = "battery", IsSwitch = true, IsSelected = settings.HandheldBatterySaver, Text = Loc("LOC_KX_HhSaver", "Battery saver"),
-                    Sub = Loc("LOC_KX_HhSaverSub", "On battery: no live backgrounds, animated art, seasonal touches or ambient mode"),
+                    Sub = Loc("LOC_KX_HhSaverSub", "Turns off extra effects on battery"),
                     Command = new RelayCommand(_ => { settings.HandheldBatterySaver = !settings.HandheldBatterySaver; SaveSettings(); PlaySound("move"); UpdateBatterySaving(); GRowsAgain("hhsaver"); })
                 });
             }
@@ -328,7 +324,7 @@ namespace KippixHelper
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecReset", "RESET") });
             rows.Add(new PickRow
             {
-                Key = "hhreset", Icon = "refresh", Text = Loc("LOC_KX_ResetThisPage", "Reset this page"), Sub = Loc("LOC_KX_ResetThisPageSub", "Resets this page to default"),
+                Key = "hhreset", Icon = "refresh", Text = Loc("LOC_KX_ResetThisPage", "Reset this page"), Sub = Loc("LOC_KX_ResetThisPageSub", "Puts everything on this page back to default"),
                 Command = new RelayCommand(_ =>
                 {
                     var blank = new HelperSettings();

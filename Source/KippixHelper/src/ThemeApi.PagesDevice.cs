@@ -237,7 +237,7 @@ namespace KippixHelper
             try { var dev = Audio.OutputDevices().FirstOrDefault(d => d.IsDefault); if (dev != null) output = dev.Name; } catch (Exception) { }
             QuickRows.Add(new PickRow { Text = Loc("LOC_KX_SoundOutput", "Sound output"), Sub = string.IsNullOrEmpty(output) ? Loc("LOC_KX_SoundOutputSub", "Choose where the sound plays") : output, Icon = "speaker", Key = "audio", Command = new RelayCommand(_ => OpenAudioFromQuick(false)) });
             QuickRows.Add(new PickRow { Text = Loc("LOC_KX_SoundInput", "Sound input"), Sub = MicText(), Icon = "mic", Key = "mic", Command = new RelayCommand(_ => OpenAudioFromQuick(true)) });
-            QuickRows.Add(new PickRow { Text = Loc("LOC_KX_QuickDisplay", "Display"), Sub = Loc("LOC_KX_QuickDisplaySub", "Brightness, night light, resolution (Windows settings)"), Icon = "sun", Key = "display", Command = new RelayCommand(_ => OpenWindowsSettings("ms-settings:display")) });
+            QuickRows.Add(new PickRow { Text = Loc("LOC_KX_QuickDisplay", "Display"), Sub = Loc("LOC_KX_QuickDisplaySub", "Brightness, night light and resolution"), Icon = "sun", Key = "display", Command = new RelayCommand(_ => OpenWindowsSettings("ms-settings:display")) });
             string wifi = WifiState();
             QuickRows.Add(new PickRow { Text = Loc("LOC_KX_QuickWifi", "Wi‑Fi"), Sub = wifi, Icon = "wifi", Key = "wifi", Command = new RelayCommand(_ => OpenWindowsSettings("ms-settings:network-wifi")) });
             AddQuickHdrRows();   // (0.99.72) HDR on / off, per display that can show it
@@ -246,8 +246,8 @@ namespace KippixHelper
             QuickRows.Add(btRow);
             FillQuickBluetooth(btRow);
             ReadBatteryForPage();
-            QuickRows.Add(new PickRow { Text = Loc("LOC_KX_PageController", "Controller"), Sub = CtrlBatteryText + "   ·   " + Loc("LOC_KX_QuickCtrlSub", "test buttons and sticks"), Icon = "controller", Key = "controller", Command = new RelayCommand(_ => { ClosePanels(); OpenPageFromShortcut("controller"); }) });
-            QuickRows.Add(new PickRow { Text = Loc("LOC_KX_Power", "Power"), Sub = Loc("LOC_KX_PowerSub", "Desktop mode, exit Playnite, sleep, restart, shut down"), Icon = "power", Key = "power", Command = new RelayCommand(_ => { ClosePanels(); ToggleProfile(); SetProfilePage("power"); }) });
+            QuickRows.Add(new PickRow { Text = Loc("LOC_KX_PageController", "Controller"), Sub = CtrlBatteryText + "   ·   " + Loc("LOC_KX_QuickCtrlSub", "Test buttons and sticks"), Icon = "controller", Key = "controller", Command = new RelayCommand(_ => { ClosePanels(); OpenPageFromShortcut("controller"); }) });
+            QuickRows.Add(new PickRow { Text = Loc("LOC_KX_Power", "Power"), Sub = Loc("LOC_KX_PowerSub", "Desktop mode, exit, sleep, restart or shut down"), Icon = "power", Key = "power", Command = new RelayCommand(_ => { ClosePanels(); ToggleProfile(); SetProfilePage("power"); }) });
         }
 
         /// <summary>Sound input's line: the microphone Windows uses now, its level, or Muted.</summary>

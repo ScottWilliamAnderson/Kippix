@@ -263,7 +263,7 @@ namespace KippixHelper
             GameMoreRows.Add(new PickRow
             {
                 Text = slot > 0 ? string.Format(Loc("LOC_KX_SlotUnpin", "Stop keeping it as card {0}"), slot) : Loc("LOC_KX_SlotPin", "Keep it in this spot"),
-                Sub = slot > 0 ? Loc("LOC_KX_SlotUnpinSub", "It goes back to where Playnite's sort puts it") : string.Format(Loc("LOC_KX_SlotPinSub", "Always card {0}, however the games are sorted (or hold X on its card)"), Math.Max(1, here)),
+                Sub = slot > 0 ? Loc("LOC_KX_SlotUnpinSub", "Back to its place in Playnite's sort") : string.Format(Loc("LOC_KX_SlotPinSub", "Always card {0}, however games are sorted"), Math.Max(1, here)),
                 Icon = "pin", Key = "slotpin",
                 Command = new RelayCommand(_ => { ClosePanels(); PlaySound(slot > 0 ? "back" : "select"); PinToSlot(game, slot > 0 ? 0 : Math.Max(1, here)); })
             });
@@ -341,8 +341,8 @@ namespace KippixHelper
             {
                 Key = "slotfilter", Icon = "tag",
                 Text = settings.SlotPinsWhenFiltered ? Loc("LOC_KX_SlotFilterKeep", "While a filter is on: keep them in place") : Loc("LOC_KX_SlotFilterSkip", "While a filter is on: skip them"),
-                Sub = settings.SlotPinsWhenFiltered ? Loc("LOC_KX_SlotFilterKeepSub", "They stay in their spots and always show, whatever the filter")
-                                                    : Loc("LOC_KX_SlotFilterSkipSub", "Playnite's filter and sort decide, as if they weren't kept"),
+                Sub = settings.SlotPinsWhenFiltered ? Loc("LOC_KX_SlotFilterKeepSub", "Kept spots always show, whatever the filter")
+                                                    : Loc("LOC_KX_SlotFilterSkipSub", "Playnite's filter and sort decide"),
                 Command = new RelayCommand(_ => { settings.SlotPinsWhenFiltered = !settings.SlotPinsWhenFiltered; SaveSettings(); PlaySound("move"); ApplySlotPins(true); BoardRowsAgain(BuildSlotPinRows, "slotfilter"); })
             });
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SlotKept", "KEPT IN PLACE") });

@@ -34,19 +34,14 @@ namespace KippixHelper
 
         public bool PagesConsole { get { var a = PageArea; return a != null && LabLook(a) == 1; } }
         public bool PagesDefault { get { return !PagesConsole; } }
-        /// <summary>The Console page's kind (for its small differences): profile, community, health, storage, splitscreen, pick, controller, news.</summary>
-        public string Page2Kind { get { return PagesConsole ? PageArea : ""; } }
         public bool Page2Hub { get { return PagesConsole && IsProfileHub; } }
         /// <summary>Pick for me shows its game big in the middle; every other page as a wide card.</summary>
         public bool Page2PickHero { get { return PagesConsole && pageKey == "pick" && HasPageHero; } }
         public bool Page2WideHero { get { return PagesConsole && pageKey != "pick" && HasPageHero; } }
-        public bool Page2NotHub { get { return PagesConsole && !IsProfileHub; } }
 
         // ---- the controller test, Console: the last button pressed and a battery bar
         private string ctrlLast = "";
         private double ctrlBattFrac = -1;
-        public string CtrlLastPressed { get { return ctrlLast; } }
-        public bool HasCtrlLastPressed { get { return ctrlLast.Length > 0; } }
         public double CtrlBatteryBar { get { return ctrlBattFrac < 0 ? 0 : Math.Max(8, 460 * ctrlBattFrac); } }
         public bool HasCtrlBatteryBar { get { return ctrlBattFrac >= 0; } }
 
@@ -54,8 +49,6 @@ namespace KippixHelper
         {
             if (name == ctrlLast) return;
             ctrlLast = name ?? "";
-            Notify("CtrlLastPressed");
-            Notify("HasCtrlLastPressed");
         }
 
         private void CtrlBatteryLevel(string raw)
@@ -72,16 +65,8 @@ namespace KippixHelper
             Notify("HasCtrlBatteryBar");
         }
 
-        /// <summary>The other screens' Console switches (store, media, game page, home) after a change in Layout changes WIP.</summary>
-        private void NotifyConsoleAreas()
-        {
-            foreach (string n in new[] { "StoreConsole", "StoreDefault", "MediaConsole", "AltGameConsole", "AltGameDefault" }) Notify(n);
-            NotifyMediaConsole();
-        }
-
         // ---- the other screens' Console switches (they only show while their screen does)
         public bool StoreConsole { get { return LabLook("store") == 1; } }
-        public bool StoreDefault { get { return !StoreConsole; } }
         public bool MediaConsole { get { return LabLook("media") == 1; } }
         /// <summary>Media (the streaming services, profile menu › Media) as the Console screen: big cards over everything, the menu hidden.</summary>
         public bool MediaConsoleShown { get { return MediaConsole && openPanel == "profile" && IsMediaMenuPage(profilePage) && !IsProfileReorder; } }
@@ -89,7 +74,6 @@ namespace KippixHelper
         public bool ProfilePanelShown { get { return IsProfileOpen && (!MediaConsoleShown || profilePage != "media"); } }
         private void NotifyMediaConsole() { Notify("MediaConsoleShown"); Notify("ProfilePanelShown"); Notify("MediaConsoleActive"); }
         public bool AltGameConsole { get { return LabLook("altgame") == 1; } }
-        public bool AltGameDefault { get { return !AltGameConsole; } }
 
         // ---- Pick for me, Console: the game's background big in the middle, its logo (Extra Metadata Loader's) under it
         public ImageSource PageHeroWide { get; private set; }
@@ -113,7 +97,7 @@ namespace KippixHelper
 
         private void NotifyPagesConsole()
         {
-            foreach (string n in new[] { "PagesConsole", "PagesDefault", "Page2Kind", "Page2Hub", "Page2NotHub", "Page2PickHero", "Page2WideHero" }) Notify(n);
+            foreach (string n in new[] { "PagesConsole", "PagesDefault", "Page2Hub", "Page2PickHero", "Page2WideHero" }) Notify(n);
         }
     }
 }

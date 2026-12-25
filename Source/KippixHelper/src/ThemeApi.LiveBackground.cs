@@ -79,7 +79,7 @@ namespace KippixHelper
             {
                 if (liveTimer != null && liveTimer.IsEnabled) liveTimer.Stop();
                 StopLiveMedia(true);
-                AnimArtStopAll();
+                LivingStop();
                 liveGame = Guid.Empty;
                 return;
             }

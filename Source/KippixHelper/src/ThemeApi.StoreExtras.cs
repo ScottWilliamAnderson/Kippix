@@ -63,7 +63,7 @@ namespace KippixHelper
                 var old = StoreRows.FirstOrDefault(r => r.Key == key);
                 if (old != null) StoreRows.Remove(old);
             }
-            if (settings.StoreRowFree) AddHomeRow("free", Loc("LOC_KX_RowFree", "Free this week"), () => EpicFree());
+            if (settings.StoreRowFree) AddHomeRow("free", Loc("LOC_KX_RowFree", "Free this week on Epic"), () => EpicFree());
             if (HasItadKey && settings.StoreRowPopular) AddHomeRow("popular", Loc("LOC_KX_RowPopular", "Popular right now"), () => ItadDeals("rank", 0, ItadShops, true).Items.Take(24).ToList());
             if (settings.StoreRowSoon) AddHomeRow("soon", Loc("LOC_KX_RowSoon", "Coming soon"), () => SoonItems());
             if (GamePassAvailable) AddHomeRow("gamepass", Loc("LOC_KX_RowGamePass", "On PC Game Pass"), () => GamePassItems());   // Game Pass Catalog Browser's catalog
@@ -112,7 +112,7 @@ namespace KippixHelper
                 int at = StoreRows.Any(r => r.Key == "wish") ? 1 : 0;
                 StoreRows.Insert(at, row);
             }
-            row.Title = Loc("LOC_KX_RowRecent", "Recently viewed");
+            row.Title = Loc("LOC_KX_RowViewed", "Recently viewed");
             row.IsLoading = false;
             row.Items.Clear();
             foreach (var r in settings.StoreRecent)
@@ -215,7 +215,6 @@ namespace KippixHelper
         // =====================================================================
 
         public bool StoreGameWished { get; private set; }
-        public string StoreWishText { get { return StoreGameWished ? Loc("LOC_KX_Wished", "On your wishlist") : Loc("LOC_KX_Wish", "Add to wishlist"); } }
         public string StoreWishShort { get { return StoreGameWished ? Loc("LOC_KX_WishShortOn", "Wishlisted") : Loc("LOC_KX_WishShortOff", "Wishlist"); } }
         public bool StoreCanWish { get { return !string.IsNullOrEmpty(storeGameItadId); } }
         public ICommand StoreWishCommand { get; private set; }
@@ -256,7 +255,6 @@ namespace KippixHelper
             if (wish != null && string.IsNullOrEmpty(wish.ItadId) && !string.IsNullOrEmpty(storeGameItadId)) { wish.ItadId = storeGameItadId; SaveSettings(); }   // its prices from now on
             StoreGameWished = storeGameItadId != null && wish != null;
             Notify("StoreGameWished");
-            Notify("StoreWishText");
             Notify("StoreWishShort");
             Notify("StoreCanWish");
             Notify("StoreAlertText");
@@ -394,7 +392,6 @@ namespace KippixHelper
         public ObservableCollection<StoreBadge> StoreBadges { get; private set; }
         public bool HasStoreBadges { get { return StoreBadges != null && StoreBadges.Count > 0; } }
         public string StoreHighestText { get; private set; }
-        public bool HasStoreHighest { get { return !string.IsNullOrEmpty(StoreHighestText); } }
 
         /// <summary>The highest price the game has been listed at on an official store (from its whole price history).</summary>
         private void SetPriceHistory(List<PricePoint> points)
@@ -408,7 +405,6 @@ namespace KippixHelper
                                        + ", " + top.When.ToLocalTime().ToString("MMM yyyy", CultureInfo.CurrentCulture);
             }
             Notify("StoreHighestText");
-            Notify("HasStoreHighest");
         }
 
         // =====================================================================

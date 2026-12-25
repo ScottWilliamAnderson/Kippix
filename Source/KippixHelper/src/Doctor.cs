@@ -292,7 +292,7 @@ namespace KippixHelper
         {
             "StoreWishlist", "StoreRecent", "WishDismissed", "WishRemoveFromSteam", "Profiles", "ProfileNameOverride", "ProfilePicturePath", "RecentSearches",
             "GalleryFolders", "GalleryFavourites", "ArtSwaps", "LastBackground", "HomeBgImage", "Collections", "UpNext", "PinnedGames", "SlotPins",
-            "LocalMediaFolders", "LocalMediaKinds"
+            "LocalMediaFolders", "LocalMediaKinds", "MusicPath", "HomeVideoMediaDir"
         };
 
         /// <summary>Kippix's settings for a bug report: every key, token, secret, PIN and personal thing replaced with "(removed)".</summary>
@@ -559,7 +559,7 @@ namespace KippixHelper
                         Loc("LOC_KX_DocOfferYes", "Use safe mode"), () =>
                         {
                             SetSafeMode(true);
-                            ShowNotice(Loc("LOC_KX_DocNotice", "KIPPIX DOCTOR"), Loc("LOC_KX_DocSafeOn", "Safe mode is on"), Loc("LOC_KX_DocSafeOnSub", "Restart Playnite so the overlay stays off too."), "", null);
+                            ShowNotice(Loc("LOC_KX_DocNotice", "KIPPIX DOCTOR"), Loc("LOC_KX_DocSafeOn", "Safe mode is on"), Loc("LOC_KX_DocSafeOnSub", "Restart Playnite so the overlay stays off too"), "", null);
                         });
                 return;
             }
@@ -606,13 +606,13 @@ namespace KippixHelper
             PageRows.Add(new PageRow
             {
                 Key = "safe", Icon = "lock", Text = Loc("LOC_KX_DocSafe", "Safe mode"), Right = settings.SafeMode ? Loc("LOC_KX_On", "On") : Loc("LOC_KX_Off", "Off"),
-                Sub = Loc("LOC_KX_DocSafeSub", "For when something breaks: widgets, the carousel and folders, live backgrounds, the in-game overlay and animations stay off. Turning it off puts them back."),
+                Sub = Loc("LOC_KX_DocSafeSub", "Turns off extras when something breaks"),
                 Command = new RelayCommand(_ => { PlaySound("select"); SetSafeMode(!settings.SafeMode); DoctorRows("safe"); })
             });
             PageRows.Add(new PageRow
             {
                 Key = "offer", Icon = "flag", Text = Loc("LOC_KX_DocOffer", "Offer safe mode after failed starts"), Right = settings.SafeModeOffer ? Loc("LOC_KX_On", "On") : Loc("LOC_KX_Off", "Off"),
-                Sub = Loc("LOC_KX_DocOfferSub", "When Kippix didn't start properly twice in a row, it asks at the next start"),
+                Sub = Loc("LOC_KX_DocOfferSub", "Offered if Kippix fails to start twice in a row"),
                 Command = new RelayCommand(_ => { PlaySound("move"); SafeModeOffer = !settings.SafeModeOffer; DoctorRows("offer"); })
             });
             AddPageHeader(Loc("LOC_KX_DocChecksHeader", "HEALTH CHECKS"));
@@ -631,7 +631,7 @@ namespace KippixHelper
             PageRows.Add(new PageRow
             {
                 Key = "report", Icon = "download", Text = Loc("LOC_KX_DocReport", "Make a bug report"),
-                Sub = Loc("LOC_KX_DocReportSub", "Playnite's logs, Kippix's settings (keys, passwords and personal things taken out) and the versions, zipped into Documents › Kippix Logs. The folder opens when it's done."),
+                Sub = Loc("LOC_KX_DocReportSub", "Zips logs and settings into Documents › Kippix Logs"),
                 Command = new RelayCommand(_ => MakeBugReport(s => { if (openPanel == "page" && pageKey == "doctor") SetPageStatus(s); }))
             });
             NotifyPageLists();

@@ -24,8 +24,6 @@ namespace KippixHelper
         public ObservableCollection<PickRow> ProfileRows { get; private set; }
         public ICommand ToggleProfileCommand { get; private set; }
         public bool IsProfileOpen { get { return openPanel == "profile"; } }
-        public bool IsProfileMedia { get { return profilePage != ""; } }   // any page under the menu (Media, Your name and picture, Power)
-        public bool IsProfileMediaPage { get { return profilePage == "media"; } }   // the note about how the streaming services open: Media only
         public string ProfileMenuTitle
         {
             get
@@ -115,7 +113,7 @@ namespace KippixHelper
             BuildProfileRows();
             TogglePanel("profile");
             NotifyProfileHead();
-            Notify("IsProfileMedia"); Notify("IsProfileMediaPage"); Notify("MediaSettingsHint");
+            Notify("MediaSettingsHint");
             Notify("ProfileMenuTitle");
             // the highlight starts on Profile (Refresh game library sits above it, one press up)
             if (openPanel == "profile")
@@ -136,7 +134,7 @@ namespace KippixHelper
             if (profilePage == "power") { BuildPowerRows(); return; }
             if (profilePage == "pages") { BuildPageMenuRows(); return; }
             // (0.99.11) Refresh game library is the round button at the top right now, beside the edit button
-            ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_Profile", "Profile"), Sub = Loc("LOC_KX_ProfileHubSub", "Overview, your library, up next, friends, wishlist, collections, your year"), Icon = "profile", Key = "profile", Command = new RelayCommand(_ => OpenProfilePage()) });
+            ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_Profile", "Profile"), Sub = Loc("LOC_KX_ProfileHubSub", "Overview, library, friends, wishlist and more"), Icon = "profile", Key = "profile", Command = new RelayCommand(_ => OpenProfilePage()) });
             if (ProfilesOn)
                 ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_SwitchProfile", "Switch profile"), Sub = ProfilesSummary, Icon = "friends", Key = "switchprofile", Command = new RelayCommand(_ => { PlaySound("select"); ClosePanels(); ui.BeginInvoke(new Action(OpenWho), DispatcherPriority.Loaded); }) });
             ProfileRows.Add(new PickRow { Text = Loc("LOC_KX_Achievements", "Achievements"), Sub = Loc("LOC_KX_AchMenuSub", "Every game's achievements and your progress"), Icon = "trophy", Key = "achievements", Command = new RelayCommand(_ => { ClosePanels(); OpenAchievementsView(); }) });
@@ -158,7 +156,7 @@ namespace KippixHelper
             profilePage = page;
             BuildProfileRows();
             NotifyProfileHead();
-            Notify("IsProfileMedia"); Notify("IsProfileMediaPage"); Notify("MediaSettingsHint");
+            Notify("MediaSettingsHint");
             Notify("ProfileMenuTitle");
             NotifyMediaConsole();   // (1.0.7) Media › Console: its own full screen
             ui.BeginInvoke(new Action(() =>
@@ -228,15 +226,6 @@ namespace KippixHelper
             }
             // (1.0.7) Opens in moved to Media's settings (Y): ThemeApi.StreamOpen.cs
             ApplyMediaEdit();     // (1.0.6) hidden rows out (or, editing, an eye on each)
-        }
-
-        /// <summary>
-        /// Each service's own icon: from its app when it's installed (the logo in the app's package), otherwise the icon its
-        /// website gives browsers. Kept in the add-on's folder after the first time. Our line icon shows until (or if) there's none.
-        /// </summary>
-        private void LoadMediaIcon(MediaService svc, PickRow row)
-        {
-            LoadMediaIcon(svc, img => row.Picture = img);
         }
 
         private void LoadMediaIcon(MediaService svc, Action<ImageSource> show)
@@ -346,44 +335,6 @@ namespace KippixHelper
                 else Process.Start(new ProcessStartInfo(svc.Web) { UseShellExecute = true });
             }
             catch (Exception ex) { logger.Warn("Kippix: media: " + ex.Message); }
-        }
-
-        /// <summary>An installed Microsoft Store app whose package name contains <paramref name="part"/>: "family!appid" for shell:AppsFolder, or null.</summary>
-        private static string FindStoreApp(string part)
-        {
-            try
-            {
-                using (var root = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"))
-                {
-                    if (root == null) return null;
-                    foreach (string full in root.GetSubKeyNames())
-                    {
-                        if (full.IndexOf(part, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                        using (var k = root.OpenSubKey(full))
-                        {
-                            string folder = k != null ? k.GetValue("PackageRootFolder") as string : null;
-                            // full name: Name_Version_Arch_ResourceId_PublisherId -> family: Name_PublisherId
-                            string[] bits = full.Split('_');
-                            if (bits.Length < 5 || bits[3].Length > 0) continue;   // resource packages (…_split.scale-125_…) aren't the app
-                            string family = bits[0] + "_" + bits[bits.Length - 1];
-                            string appId = null;
-                            if (!string.IsNullOrEmpty(folder))
-                            {
-                                string manifest = Path.Combine(folder, "AppxManifest.xml");
-                                if (File.Exists(manifest))
-                                {
-                                    var m = Regex.Match(File.ReadAllText(manifest), "<Application\\s[^>]*Id=\"([^\"]+)\"");
-                                    if (m.Success) appId = m.Groups[1].Value;
-                                }
-                            }
-                            if (appId == null) continue;   // no app in this package
-                            return family + "!" + appId;
-                        }
-                    }
-                }
-            }
-            catch (Exception) { }
-            return null;
         }
 
         // ---------------- your name and picture ----------------

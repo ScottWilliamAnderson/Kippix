@@ -160,15 +160,15 @@ namespace KippixHelper
         {
             get
             {
-                return settings.FolderGameDesign == 1 ? Loc("LOC_KX_FolderDesignGridSub", "An opened folder's games as a grid (the Grid settings below)")
-                     : settings.FolderGameDesign == 2 ? Loc("LOC_KX_FolderDesignListSub", "An opened folder's games as a list down one side (the List settings below)")
-                     : settings.FolderGameDesign == 3 ? Loc("LOC_KX_FolderDesignBoardSub", "An opened folder's games on the Board (its tiles show only the folder's games)")
-                     : settings.FolderGameDesign == 4 ? Loc("LOC_KX_FolderDesignManualSub", "An opened folder's games on the Manual Board (only the folder's games)")
-                     : Loc("LOC_KX_FolderDesignRowSub2", "An opened folder's games as a row, in the Row settings below");
+                return settings.FolderGameDesign == 1 ? Loc("LOC_KX_FolderDesignGridSub", "A folder's games as a grid")
+                     : settings.FolderGameDesign == 2 ? Loc("LOC_KX_FolderDesignListSub", "A folder's games as a list down one side")
+                     : settings.FolderGameDesign == 3 ? Loc("LOC_KX_FolderDesignBoardSub", "A folder's games on the Board")
+                     : settings.FolderGameDesign == 4 ? Loc("LOC_KX_FolderDesignManualSub", "A folder's games on the Manual Board")
+                     : Loc("LOC_KX_FolderDesignRowSub2", "A folder's games as a row");
             }
         }
         public string FolderDupLabel { get { return Loc("LOC_KX_FolderDuplicates", "Show duplicates"); } }
-        public string FolderDupSub { get { return Loc("LOC_KX_FolderDuplicatesSub", "A game in more than one of a folder's lists shows once for each (Row's Loop, Tall and Full Screen; elsewhere it shows once)"); } }
+        public string FolderDupSub { get { return Loc("LOC_KX_FolderDuplicatesSub", "A game in several of a folder's lists shows in each"); } }
         public string FoldersRowLabel { get { return Loc("LOC_KX_FoldersTitle", "Your folders"); } }
         public string FoldersSummary
         {
@@ -180,8 +180,6 @@ namespace KippixHelper
                 return n == 1 ? Loc("LOC_KX_FoldersOneMore", "All games and 1 folder of yours") : string.Format(Loc("LOC_KX_FoldersNMore", "All games and {0} folders of yours"), n);
             }
         }
-        /// <summary>Game cards and layout › Games shown as, the line under it.</summary>
-        private string FoldersShortSummary { get { return string.Format(Loc("LOC_KX_FolderSummaryShort", "Folder, {0} folders"), FolderTiles.Count); } }
         /// <summary>The filter name's place: the open folder's name (the folder tiles: "Folders").</summary>
         private string FolderLabelNow { get { var f = FolderInside ? FolderById(folderOpenId) : null; return f != null ? FolderName(f) : Loc("LOC_KX_FoldersLabel", "Folders"); } }
 
@@ -201,7 +199,7 @@ namespace KippixHelper
 
         // ---- Folders on screen: the folder tiles are always drawn like Row › Full Screen, with their own number across ----
         public string FolderTileCountLabel { get { return Loc("LOC_KX_FolderTileCount", "Folders on screen"); } }
-        public string FolderTileCountSub { get { return Loc("LOC_KX_FolderTileCountSub", "The folder tiles, edge to edge across the screen: more makes them narrower"); } }
+        public string FolderTileCountSub { get { return Loc("LOC_KX_FolderTileCountSub", "More makes the folder tiles narrower"); } }
         public string FolderTileCountText { get { return Math.Max(FullCountMin, Math.Min(FullCountMax, settings.FolderTileCount)).ToString(); } }
         private ICommand cycleFolderTileCountCmd;
         public ICommand CycleFolderTileCountCommand
@@ -246,7 +244,7 @@ namespace KippixHelper
 
         // ---- Sort by (GAMES IN A FOLDER): every folder ----
         public string FolderSortLabel { get { return Loc("LOC_KX_FolderSort", "Sort by"); } }
-        public string FolderSortSub { get { return Loc("LOC_KX_FolderSortSub", "The order of an opened folder's games"); } }
+        public string FolderSortSub { get { return Loc("LOC_KX_FolderSortSub", "The order of a folder's games"); } }
         public string FolderSortText
         {
             get
@@ -281,7 +279,7 @@ namespace KippixHelper
         {
             foreach (string n in new[] { "IsFolderMode", "RowSettingsShown", "RowDesignTopShown", "RowDesignFolderShown", "GridSettingsShown", "ListSettingsShown", "FolderDesignText", "FolderDesignSub", "FolderDuplicates",
                                          "FolderSortText", "PlayniteFilterMarksShown", "HomeSearchShown", "FilterAbove",
-                                         "FoldersSummary", "HomeLabelOwn", "HomeLabelText", "HomeLayoutText", "HomeRowsSummary", "IsRowLower", "FolderTileCountText",
+                                         "FoldersSummary", "HomeLabelOwn", "HomeLabelText", "HomeLayoutText", "IsRowLower", "FolderTileCountText",
                                          "BoardSettingsShown", "IsNotBoardMode", "ShowCardLook", "ShowCardSpacing", "ShowTriArrange", "ShowTriSpacing" })
                 Notify(n);
         }
@@ -1241,7 +1239,6 @@ namespace KippixHelper
         private void FoldersChanged()
         {
             Notify("FoldersSummary");
-            Notify("HomeRowsSummary");
             Notify("HomeLabelText");
             if (!FolderMode || !IsFullscreen) return;
             if (carActive && FolderTilesShown) { CarBuildExtras(); CarResync(); CarRedress(); }
@@ -1604,13 +1601,13 @@ namespace KippixHelper
             }
             rows.Add(new PickRow
             {
-                Key = "fadd", Icon = "add", Text = Loc("LOC_KX_FolderAdd", "Add a folder"), Sub = Loc("LOC_KX_FolderAddSub", "Give it a name, then choose its photo and what's in it"),
+                Key = "fadd", Icon = "add", Text = Loc("LOC_KX_FolderAdd", "Add a folder"), Sub = Loc("LOC_KX_FolderAddSub", "Name it, then pick its photo and games"),
                 Command = new RelayCommand(_ => AddFolder())
             });
             if (AllGamesRemoved)
                 rows.Add(new PickRow
                 {
-                    Key = "faddall", Icon = "add", Text = Loc("LOC_KX_FolderAddAll", "Add the All games folder"), Sub = Loc("LOC_KX_FolderAddAllSub", "Every game in your library, first on the home screen again"),
+                    Key = "faddall", Icon = "add", Text = Loc("LOC_KX_FolderAddAll", "Add the All games folder"), Sub = Loc("LOC_KX_FolderAddAllSub", "Every game in your library, first on the home screen"),
                     Command = new RelayCommand(_ => RestoreAllGamesFolder())
                 });
             FolderRefreshSoon();   // (the counts, if they're out of date)
@@ -1707,7 +1704,7 @@ namespace KippixHelper
             {
                 Key = "finst", Icon = "download",
                 Text = string.Format(Loc("LOC_KX_FolderInstalledRow", "Installed games: {0}"), FolderInstalledName(FolderInstalledOf(f))),
-                Sub = Loc("LOC_KX_FolderInstalledSub2", "Toggle if games that are or are not installed should show in this folder"),
+                Sub = Loc("LOC_KX_FolderInstalledSub2", "Whether installed or uninstalled games show here"),
                 Command = new RelayCommand(_ =>
                 {
                     var fo = FolderById(id);
@@ -1769,8 +1766,8 @@ namespace KippixHelper
                 rows.Add(new PickRow
                 {
                     Key = "fremove", Icon = "trash", Text = Loc("LOC_KX_FolderRemove", "Remove this folder"),
-                    Sub = all ? Loc("LOC_KX_FolderRemoveAllSub", "It comes off the home screen; Your folders › Add the All games folder brings it back")
-                              : Loc("LOC_KX_FolderRemoveSub", "The folder goes; its games stay in your library"),
+                    Sub = all ? Loc("LOC_KX_FolderRemoveAllSub", "Takes it off the home screen, you can add it back")
+                              : Loc("LOC_KX_FolderRemoveSub", "Removes the folder but keeps its games"),
                     Command = new RelayCommand(_ => RemoveFolder(id))
                 });
         }

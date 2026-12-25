@@ -436,7 +436,7 @@ namespace KippixHelper
             GameMoreRows.Add(new PickRow
             {
                 Text = fav ? string.Format(Loc("LOC_KX_ProfUnfav", "Take off {0}'s favourites"), p.Name) : string.Format(Loc("LOC_KX_ProfFav", "Add to {0}'s favourites"), p.Name),
-                Sub = Loc("LOC_KX_ProfFavSub", "Their own favourites, for this profile only"),
+                Sub = Loc("LOC_KX_ProfFavSub", "Favourites for this profile only"),
                 Icon = "heart", Key = "proffav",
                 Command = new RelayCommand(_ =>
                 {
@@ -451,7 +451,7 @@ namespace KippixHelper
             });
             GameMoreRows.Add(new PickRow
             {
-                Text = string.Format(Loc("LOC_KX_ProfHide", "Hide it from {0}"), p.Name), Sub = Loc("LOC_KX_ProfHideSub", "Show it again from Settings & Customisation › Profiles"), Icon = "hide", Key = "profhide",
+                Text = string.Format(Loc("LOC_KX_ProfHide", "Hide it from {0}"), p.Name), Sub = Loc("LOC_KX_ProfHideSub", "You can show it again in Profiles settings"), Icon = "hide", Key = "profhide",
                 Command = new RelayCommand(_ =>
                 {
                     if (p.HiddenGames == null) p.HiddenGames = new List<string>();
@@ -919,7 +919,7 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "pin", Icon = "lock", Text = string.IsNullOrEmpty(settings.ProfilesPin) ? Loc("LOC_KX_SetPin", "Set the grown-ups' PIN") : Loc("LOC_KX_ChangePin", "Change the grown-ups' PIN"),
-                Sub = Loc("LOC_KX_ProfilePinSub", "For locked profiles, and the Store or settings where a profile needs it"),
+                Sub = Loc("LOC_KX_ProfilePinSub", "For locked profiles, the Store or settings"),
                 Command = new RelayCommand(_ => SetGrownUpsPin(() => BoardRowsAgain(again, "pin")))
             });
             AddProfilesLimitRows(rows);   // DAILY TIME LIMITS: each profile's screen time, A opens it (TimeLimits.cs)
@@ -933,12 +933,12 @@ namespace KippixHelper
                 if (p.Kind == "kids") bits.Add(p.MaxAge > 0 ? string.Format(Loc("LOC_KX_KidsUpTo", "Kids, up to age {0}"), p.MaxAge) : Loc("LOC_KX_KidsSub", "Kids"));
                 if (!string.IsNullOrEmpty(p.SteamPersona)) bits.Add("Steam: " + p.SteamPersona);
                 if (p.Id == settings.CurrentProfile) bits.Add(Loc("LOC_KX_PlayingNow2", "playing now"));
-                if (bits.Count == 0) bits.Add(Loc("LOC_KX_ProfileRowSub", "Their name, picture, Steam account and what they can open"));
+                if (bits.Count == 0) bits.Add(Loc("LOC_KX_ProfileRowSub", "Name, picture, Steam account and what they can open"));
                 rows.Add(new PickRow { Key = "prof:" + id, Icon = p.Kind == "kids" ? "star" : "profile", Text = p.Name, Sub = string.Join(" · ", bits.ToArray()), IsSelected = p.Id == settings.CurrentProfile,
                                        Command = new RelayCommand(_ => { editingProfileId = id; PlaySound("select"); SetOptionsPage("profileedit"); }) });
             }
             rows.Add(new PickRow { Key = "add", Icon = "add", Text = Loc("LOC_KX_AddProfile", "Add a profile"), Sub = Loc("LOC_KX_AddProfileSub", "Someone with their own layout, picture and games"), Command = new RelayCommand(_ => AddProfile("person")) });
-            rows.Add(new PickRow { Key = "addkids", Icon = "add", Text = Loc("LOC_KX_AddKids", "Add a Kids profile"), Sub = Loc("LOC_KX_AddKidsSub2", "Games above an age rating are hidden; no Store; then set a daily time limit"), Command = new RelayCommand(_ => AddProfile("kids")) });
+            rows.Add(new PickRow { Key = "addkids", Icon = "add", Text = Loc("LOC_KX_AddKids", "Add a Kids profile"), Sub = Loc("LOC_KX_AddKidsSub2", "Hides games above an age rating, with a daily limit"), Command = new RelayCommand(_ => AddProfile("kids")) });
             rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "guestinfo", Text = Loc("LOC_KX_GuestInfo", "Guest is always on the Who's playing? screen: it uses the main layout and keeps nothing") });
             rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "families", Text = Loc("LOC_KX_FamiliesTip", "Tip: Steam Families lets everyone play each other's Steam games with their own saves and achievements, so Steam needs switching less often") });
         }
@@ -968,17 +968,6 @@ namespace KippixHelper
         }
 
         private bool profileEditFromTour;   // (0.88) a profile's settings opened from Getting started: B goes back there
-
-        /// <summary>(0.88) Getting started › Who plays: a profile's own settings (PIN, Kids, picture, Steam…) over the tour; B comes back.</summary>
-        private void OpenProfileFromTour(string id)
-        {
-            editingProfileId = id;
-            profileEditFromTour = true;
-            welcomeResume = "profiles";
-            ClosePanels();
-            TogglePanel("options");
-            SetOptionsPage("profileedit");
-        }
 
         private void AddProfile(string kind)
         {
@@ -1057,7 +1046,7 @@ namespace KippixHelper
             rows.Add(BoardSwitch("lock", "needspin", Loc("LOC_KX_NeedsPin", "Needs the PIN to choose"), p.NeedsPin, string.IsNullOrEmpty(settings.ProfilesPin) ? Loc("LOC_KX_SetPinBelow", "On (set the PIN just below)") : Loc("LOC_KX_On", "On"), Loc("LOC_KX_Off", "Off"),
                                  () => { p.NeedsPin = !p.NeedsPin; changed(); BoardRowsAgain(again, "needspin"); }));
             if (p.NeedsPin && string.IsNullOrEmpty(settings.ProfilesPin))
-                rows.Add(new PickRow { Key = "setpin", Icon = "lock", Text = Loc("LOC_KX_SetPin", "Set the grown-ups' PIN"), Sub = Loc("LOC_KX_SetPinHereSub", "The one PIN for every locked profile, the Store and settings"),
+                rows.Add(new PickRow { Key = "setpin", Icon = "lock", Text = Loc("LOC_KX_SetPin", "Set the grown-ups' PIN"), Sub = Loc("LOC_KX_SetPinHereSub", "One PIN for locked profiles, the Store and settings"),
                                        Command = new RelayCommand(_ => SetGrownUpsPin(() => BoardRowsAgain(again, "needspin"))) });
             if (p.Kind == "kids" && !p.LimitOn && !owner)
                 rows.Add(new PickRow { IsInfo = true, Icon = "hourglass", Key = "limittip", Text = string.Format(Loc("LOC_KX_LimitKidsTip", "Screen time: give {0} a daily time limit (just below, behind the grown-ups' PIN). All limits: Settings › Profiles › Daily time limits"), p.Name) });
@@ -1083,7 +1072,7 @@ namespace KippixHelper
                                        Command = new RelayCommand(_ => { p.SettingsAccess = p.SettingsAccess == 0 ? 1 : 0; changed(); BoardRowsAgain(again, "settingsaccess"); }) });
                 rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_AgeHeader", "AGE RATINGS") });
                 rows.Add(new PickRow { Key = "age", Icon = "flag", Text = p.MaxAge > 0 ? string.Format(Loc("LOC_KX_MaxAge", "Games rated up to age {0}"), p.MaxAge) : Loc("LOC_KX_MaxAgeNone", "Any age rating"),
-                                       Sub = Loc("LOC_KX_MaxAgeSub", "Any, 3, 7, 12, 16, 18. From the games' PEGI / ESRB ratings in Playnite"),
+                                       Sub = Loc("LOC_KX_MaxAgeSub", "Any, 3, 7, 12, 16 or 18 (PEGI / ESRB ratings)"),
                                        Command = new RelayCommand(_ => { int[] steps = { 0, 3, 7, 12, 16, 18 }; int i = Array.IndexOf(steps, p.MaxAge); p.MaxAge = steps[(i + 1) % steps.Length]; changed(); BoardRowsAgain(again, "age"); }) });
                 if (p.MaxAge > 0)
                     rows.Add(BoardSwitch("hide", "unrated", Loc("LOC_KX_HideUnrated", "Hide games with no age rating"), p.HideUnrated, Loc("LOC_KX_On", "On"), Loc("LOC_KX_HideUnratedOff", "Off: unrated games show"),
@@ -1115,7 +1104,7 @@ namespace KippixHelper
                 rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecDelete", "DELETE") });
                 rows.Add(new PickRow
                 {
-                    Key = "delete", Icon = "trash", Text = Loc("LOC_KX_DeleteProfile", "Delete this profile"), Sub = Loc("LOC_KX_DeleteProfileSub", "Its layout and data are kept in the profiles folder (Deleted), in case"),
+                    Key = "delete", Icon = "trash", Text = Loc("LOC_KX_DeleteProfile", "Delete this profile"), Sub = Loc("LOC_KX_DeleteProfileSub", "Its layout and data are kept, just in case"),
                     Command = new RelayCommand(_ =>
                     {
                         if (!DeleteProfileKeepData(p)) return;

@@ -291,7 +291,7 @@ namespace KippixHelper
         private void BuildPadButtonRows(List<PickRow> rows)
         {
             rows.Add(new PickRow { IsInfo = true, Icon = "controller", Text = Loc("LOC_KX_RmIntro", "A on an action, then press the button you want for it"),
-                                   Sub = Loc("LOC_KX_RmIntroSub", "X puts that one back, Y turns it off. Kippix's own buttons can move; Playnite's are listed at the end.") });
+                                   Sub = Loc("LOC_KX_RmIntroSub", "Change Kippix's buttons: X puts one back, Y turns it off. Playnite's are listed at the end") });
             string[] ctxs = { "home", "game", "menus", "edit", "hold" };
             foreach (string ctx in ctxs)
             {
@@ -336,15 +336,15 @@ namespace KippixHelper
             AddStartViewRows(rows);   // (1.0.4) Menu (Start) and View (Select): Playnite's menus, Kippix's or nothing (ThemeApi.StartView.cs)
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_RmFixedHeader", "PLAYNITE'S OWN (CAN'T CHANGE)") });
             Action<string, string, string> fixedRow = (k, t, s) => rows.Add(new PickRow { Key = k, IsInfo = true, Icon = "lock", Text = t, Sub = s });
-            fixedRow("f.a", Loc("LOC_KX_RmFixedA", "A: choose, open"), Loc("LOC_KX_RmFixedASub", "A and B can be swapped in Playnite's own settings (Input)"));
+            fixedRow("f.a", Loc("LOC_KX_RmFixedA", "A: choose, open"), Loc("LOC_KX_RmFixedASub", "Can be swapped in Playnite's own settings"));
             fixedRow("f.b", Loc("LOC_KX_RmFixedB", "B: back"), null);
             fixedRow("f.move", Loc("LOC_KX_RmFixedMove", "D-pad and left stick: move"), null);
-            fixedRow("f.lt", Loc("LOC_KX_RmFixedLt", "LT / RT: a page at a time"), Loc("LOC_KX_RmFixedLtSub", "Playnite sends them as Page Up / Page Down keys"));
-            fixedRow("f.guide", Loc("LOC_KX_RmFixedGuide", "Guide in a game: the in-game overlay"), Loc("LOC_KX_RmFixedGuideSub", "Its keyboard shortcut is in the overlay's settings"));
+            fixedRow("f.lt", Loc("LOC_KX_RmFixedLt", "LT / RT: a page at a time"), Loc("LOC_KX_RmFixedLtSub", "Playnite sends these as page keys"));
+            fixedRow("f.guide", Loc("LOC_KX_RmFixedGuide", "Guide in a game: the in-game overlay"), Loc("LOC_KX_RmFixedGuideSub", "Set in the overlay's settings"));
             if (SteamDevice.Connected)
-                fixedRow("f.steam", Loc("LOC_KX_RmSteam", "Steam Controller: moved buttons work on it too"), Loc("LOC_KX_RmSteamSub", "Steam's own keyboard copies of each press are still taken out first"));
+                fixedRow("f.steam", Loc("LOC_KX_RmSteam", "Steam Controller: moved buttons work on it too"), Loc("LOC_KX_RmSteamSub", "Steam's own keyboard copies are still removed first"));
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecReset", "RESET") });
-            rows.Add(new PickRow { Key = "padreset", Icon = "refresh", Text = Loc("LOC_KX_ResetThisPage", "Reset this page"), Sub = Loc("LOC_KX_ResetThisPageSub", "Resets this page to default"),
+            rows.Add(new PickRow { Key = "padreset", Icon = "refresh", Text = Loc("LOC_KX_ResetThisPage", "Reset this page"), Sub = Loc("LOC_KX_ResetThisPageSub", "Puts everything on this page back to default"),
                                    Command = new RelayCommand(_ =>
                                    {
                                        ResetControllerButtons();
@@ -425,7 +425,7 @@ namespace KippixHelper
         /// <summary>Hook from OptionsParent.</summary>
         private static string GOptionsParent(string page)
         {
-            if (page == "padbuttons" || page == "handheld") return "general";
+            if (page == "padbuttons" || page == "handheld") return "controller";
             return null;
         }
 
@@ -434,7 +434,7 @@ namespace KippixHelper
         {
             if (padCapture != null && page != "padbuttons") EndPadCapture(null, true);
             Notify("IsOptionsGRows");
-            if (page == "general") { Notify("PadButtonsSummary"); Notify("HandheldSummary"); }
+            if (page == "controller") { Notify("PadButtonsSummary"); Notify("HandheldSummary"); }
             if (!IsOptionsGRows) return;
             GRows.Clear();
             var rows = new List<PickRow>();

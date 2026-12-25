@@ -350,7 +350,7 @@ namespace KippixHelper
                 {
                     Key = "done:" + kind, Icon = kind == "100" ? "trophy" : kind == "dropped" ? "remove" : "flag",
                     Text = string.Format(Loc("LOC_KX_DoneMeans", "{0} means"), CompletionKindName(kind)),
-                    Sub = Loc("LOC_KX_DoneMeansSub", "Pick another of your Playnite statuses (Automatic goes by the names)"),
+                    Sub = Loc("LOC_KX_DoneMeansSub", "Pick another of your Playnite statuses"),
                     Right = right,
                     Command = new RelayCommand(_ =>
                     {
@@ -412,7 +412,6 @@ namespace KippixHelper
         public string HubShelfTitle { get; private set; }
         public string HubShelfLine { get; private set; }
         public bool HasHubShelf { get; private set; }
-        public bool HasHubShelfLine { get { return !string.IsNullOrEmpty(HubShelfLine); } }
         public bool HasHubShelfTiles { get { return HubShelfTiles != null && HubShelfTiles.Count > 0; } }
 
         private void ClearHubShelf()
@@ -427,7 +426,7 @@ namespace KippixHelper
 
         private void NotifyHubShelf()
         {
-            foreach (string n in new[] { "HubShelfTiles", "HubShelfTitle", "HubShelfLine", "HasHubShelf", "HasHubShelfLine", "HasHubShelfTiles" }) Notify(n);
+            foreach (string n in new[] { "HubShelfTiles", "HubShelfTitle", "HubShelfLine", "HasHubShelf", "HasHubShelfTiles" }) Notify(n);
         }
 
         /// <summary>Puts the Finished this year (or in that year) shelf on the page.</summary>

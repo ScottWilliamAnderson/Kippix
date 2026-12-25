@@ -39,7 +39,7 @@ namespace KippixHelper
     }
 
     /// <summary>
-    /// Reads every game's achievements. Playnite Achievements first (its AchievementDataService, through reflection,
+    /// Reads every game's achievements. Playnite Achievements first (its AchievementDataService, by name at run time,
     /// so nothing breaks when it isn't installed), then SuccessStory game by game.
     /// </summary>
     internal static class AchievementSource
@@ -50,7 +50,7 @@ namespace KippixHelper
         public static List<AchGameData> LoadAll(IPlayniteAPI api, out string source)
         {
             List<AchGameData> list = null;
-            try { list = FromPlayniteAchievements(api); }
+            try { list = FromPlayniteAchievements(api, null); }
             catch (Exception ex) { logger.Error(ex, "Kippix: reading Playnite Achievements failed"); }
             if (list != null && list.Count > 0) { source = "Playnite Achievements"; return list; }
 
@@ -72,7 +72,7 @@ namespace KippixHelper
             if (game == null) return null;
             try
             {
-                var pa = FromPlayniteAchievements(api);
+                var pa = FromPlayniteAchievements(api, game.Id);
                 var d = pa != null ? pa.FirstOrDefault(x => x != null && x.Id == game.Id) : null;
                 if (d != null && d.Items.Count > 0) { source = "Playnite Achievements"; return d; }
             }
@@ -116,7 +116,48 @@ namespace KippixHelper
 
         // ---------------- Playnite Achievements ----------------
 
-        private static List<AchGameData> FromPlayniteAchievements(IPlayniteAPI api)
+        /// <summary>
+        /// The games its data service has. Up to 4.3.0 it gave them all in one go (GetAllGameAchievementData); 4.3.1 took that out,
+        /// so with a newer one its list of games is read and each game asked for on its own (issue #85: the page was empty).
+        /// </summary>
+        private static IEnumerable PaGames(object service, Guid? only)
+        {
+            Type t = service.GetType();
+            MethodInfo one = t.GetMethod("GetGameAchievementData", new[] { typeof(Guid) });
+            if (only.HasValue && one != null) return new[] { one.Invoke(service, new object[] { only.Value }) };
+            MethodInfo all = t.GetMethod("GetAllGameAchievementData", Type.EmptyTypes);
+            if (all != null) return all.Invoke(service, null) as IEnumerable;
+            MethodInfo ids = t.GetMethod("GetCachedGameIds", Type.EmptyTypes);
+            var known = ids != null && one != null ? ids.Invoke(service, null) as IEnumerable : null;
+            if (known == null)
+            {
+                logger.Warn("Kippix: this version of Playnite Achievements (" + t.Assembly.GetName().Version + ") can't be read: its data service has changed");
+                return null;
+            }
+            return PaOneByOne(service, one, known);
+        }
+
+        private static IEnumerable PaOneByOne(object service, MethodInfo one, IEnumerable ids)
+        {
+            bool logged = false;
+            foreach (object o in ids)
+            {
+                Guid id;
+                if (!Guid.TryParse(Convert.ToString(o), out id) || id == Guid.Empty) continue;
+                object g = null;
+                try { g = one.Invoke(service, new object[] { id }); }
+                catch (Exception ex)
+                {
+                    // (one game that can't be read doesn't take the rest with it)
+                    if (!logged) logger.Warn("Kippix: Playnite Achievements, one game: " + (ex.InnerException ?? ex).Message);
+                    logged = true;
+                }
+                if (g != null) yield return g;
+            }
+        }
+
+        /// <summary>Every game with achievements, or just the one asked for.</summary>
+        private static List<AchGameData> FromPlayniteAchievements(IPlayniteAPI api, Guid? only)
         {
             Plugin plugin = api.Addons.Plugins.FirstOrDefault(p => p.GetType().FullName == "PlayniteAchievements.PlayniteAchievementsPlugin");
             if (plugin == null) return null;
@@ -125,8 +166,7 @@ namespace KippixHelper
             try { dataDir = plugin.GetPluginUserDataPath(); } catch (Exception) { }
             object service = Get(plugin, "AchievementDataService");
             if (service == null) { logger.Warn("Kippix: Playnite Achievements has no AchievementDataService"); return null; }
-            MethodInfo all = service.GetType().GetMethod("GetAllGameAchievementData", Type.EmptyTypes);
-            var games = all != null ? all.Invoke(service, null) as IEnumerable : null;
+            var games = PaGames(service, only);
             if (games == null) return null;
 
             var result = new List<AchGameData>();

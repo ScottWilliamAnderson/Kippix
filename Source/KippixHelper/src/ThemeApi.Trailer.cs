@@ -179,37 +179,11 @@ namespace KippixHelper
         }
         private int detOpenGen;
 
-        /// <summary>
-        /// 0.82: the whole game page fades in (a third of a second, easing out) over its own entrance animation, so what's filled
-        /// in a moment later (the trailer, play history, How long to beat, badges, More like this...) comes in with the fade
-        /// instead of popping in after it.
-        /// </summary>
-        private void DetailsFadeIn(FrameworkElement details)
-        {
-            try
-            {
-                // (0.82: it starts at 0 now, before it's drawn: the animation only takes over on the next frame, so the first frame
-                // was drawn whole and the page flashed, then faded)
-                details.BeginAnimation(UIElement.OpacityProperty, null);
-                details.Opacity = 0;
-                // (0.99.68) the one fade the whole page has (the template's own fade of its root is gone: two at once looked uneven)
-                var a = new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(380))
-                {
-                    EasingFunction = new System.Windows.Media.Animation.QuadraticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
-                };
-                DetEntranceCache(details);
-                a.Completed += (s, e) => DetailsFadeDone(details);
-                details.BeginAnimation(UIElement.OpacityProperty, a);
-            }
-            catch (Exception) { DetailsFadeDone(details); }
-        }
-
         /// <summary>The fade's over (or the page closed meanwhile): fully shown, nothing left on its opacity.</summary>
         private static void DetailsFadeDone(FrameworkElement details)
         {
             try { details.BeginAnimation(UIElement.OpacityProperty, null); details.ClearValue(UIElement.OpacityProperty); } catch (Exception) { }
         }
-
 
         private void DetailsClosed()
         {

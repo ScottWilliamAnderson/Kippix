@@ -53,25 +53,6 @@ namespace KippixHelper
         public string KeyboardHint { get { return keyboardHint; } }
         public bool HasKeyboardHint { get { return keyboardHint.Length > 0; } }
 
-        /// <summary>The on-screen keyboard with a line above the box saying what to type.</summary>
-        private string AskText(string hint, string title, string current)
-        {
-            keyboardHint = hint ?? "";
-            Notify("KeyboardHint");
-            Notify("HasKeyboardHint");
-            try
-            {
-                var r = api.Dialogs.SelectString(hint ?? "", title ?? "", current ?? "");
-                return r != null && r.Result ? (r.SelectedString ?? "") : null;
-            }
-            finally
-            {
-                keyboardHint = "";
-                Notify("KeyboardHint");
-                Notify("HasKeyboardHint");
-            }
-        }
-
         // ---------------- asking ----------------
 
         private void AskWeatherTown()

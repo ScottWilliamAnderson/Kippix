@@ -14,7 +14,7 @@ namespace KippixOverlay
 
         private UIElement StatRow(string glyph, double progress, string right)
         {
-            var row = new Grid { Margin = new Thickness(0, 10, 0, 0) };
+            var row = new Grid { Margin = new Thickness(0, docked ? 6 : 10, 0, 0) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

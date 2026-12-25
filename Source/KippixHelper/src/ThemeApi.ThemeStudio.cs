@@ -389,7 +389,7 @@ namespace KippixHelper
                 PlaySound("select");
                 StudioChanged("all");
             });
-            StudioAction("studio:reset", Loc("LOC_KX_ResetThisPage", "Reset this page"), () => Loc("LOC_KX_ResetThisPageSub", "Resets this page to default"), AskLookReset);
+            StudioAction("studio:reset", Loc("LOC_KX_ResetThisPage", "Reset this page"), () => Loc("LOC_KX_ResetThisPageSub", "Puts everything on this page back to default"), AskLookReset);
         }
 
         private int FontIndex(bool title, string id)
@@ -558,7 +558,7 @@ namespace KippixHelper
 
             StudioHeader(Loc("LOC_KX_SecMore", "MORE"));
             if (StudioCanFollowAccent(target))
-                StudioAction("studio:followaccent", Loc("LOC_KX_StudioUseAccent", "Use the accent colour"), () => string.IsNullOrEmpty(StudioGetColour(LookNow, target)) ? Loc("LOC_KX_StudioUsingAccent", "In use: it follows the accent (and Accent from the game)") : Loc("LOC_KX_StudioUseAccentSub", "It follows the accent (and Accent from the game)"), () =>
+                StudioAction("studio:followaccent", Loc("LOC_KX_StudioUseAccent", "Use the accent colour"), () => string.IsNullOrEmpty(StudioGetColour(LookNow, target)) ? Loc("LOC_KX_StudioUsingAccent", "In use: it follows the accent (and Accent from the game)") : Loc("LOC_KX_StudioUseAccentSub", "Follows the accent colour"), () =>
                 {
                     StudioSetColour(LookNow, target, "");
                     PlaySound("select");
@@ -566,7 +566,7 @@ namespace KippixHelper
                     StudioChanged(StudioColourPart(target));
                     foreach (var r in studioRows) if (r.Refresh != null) r.Refresh();
                 });
-            StudioAction("studio:hex", Loc("LOC_KX_StudioTypeCode", "Type a colour code"), () => Loc("LOC_KX_StudioTypeCodeSub", "#RRGGBB, with the keyboard (Y does this too)"), () => StudioTypeHex(target));
+            StudioAction("studio:hex", Loc("LOC_KX_StudioTypeCode", "Type a colour code"), () => Loc("LOC_KX_StudioTypeCodeSub", "Type in a colour code (#RRGGBB)"), () => StudioTypeHex(target));
             StudioAction("studio:done", Loc("LOC_KX_Done", "Done"), null, () => { PlaySound("back"); studioColorKey = null; StudioRebuild("studio:c:" + target); });
         }
 

@@ -832,7 +832,7 @@ namespace KippixHelper
             var d = new WidgetData { Lines = new List<WidgetLine>() };
             if (settings.WeatherLat == 0 && settings.WeatherLon == 0)
             {
-                d.Status = Loc("LOC_KX_WeatherSetTown", "Set your town in Settings & Customisation › Home settings › Widgets.");
+                d.Status = Loc("LOC_KX_WeatherSetTown", "Set your town in Settings › Home settings › Widgets.");
                 return d;
             }
             string unit = settings.WeatherFahrenheit ? "&temperature_unit=fahrenheit" : "";
@@ -1071,7 +1071,7 @@ namespace KippixHelper
         {
             var local = when.Kind == DateTimeKind.Utc ? when.ToLocalTime() : when;
             int days = (int)(DateTime.Now.Date - local.Date).TotalDays;
-            return days <= 0 ? Loc("LOC_KX_Today", "today")
+            return days <= 0 ? Loc("LOC_KX_TodayLow", "today")
                  : days == 1 ? Loc("LOC_KX_Yesterday", "yesterday")
                  : days < 14 ? string.Format(Loc("LOC_KX_DaysAgo", "{0} days ago"), days)
                  : local.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
@@ -1187,7 +1187,7 @@ namespace KippixHelper
             var d = new WidgetData { Lines = new List<WidgetLine>() };
             if (sessions.Count == 0)
             {
-                d.Status = Loc("LOC_KX_SpNoSessions", "Play something and it starts counting.");
+                d.Status = Loc("LOC_KX_SpNoSessions", "Nothing played in the last two weeks yet. It counts games you start from Playnite, and picks up play outside it too.");
                 d.Big = "0 h";
                 d.Sub = Loc("LOC_KX_SpThisWeek", "this week");
                 return d;

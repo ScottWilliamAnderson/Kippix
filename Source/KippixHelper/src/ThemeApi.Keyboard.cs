@@ -32,15 +32,12 @@ namespace KippixHelper
 
         public bool IsKeyboardOpen { get { return kbOpen; } }
         public string KeyboardTitle { get { return kbTitle; } }
-        public string KeyboardText { get { return kbText.ToString(); } }
-        public bool KeyboardHasText { get { return kbText.Length > 0; } }
 
         // (1.0.7) the half keyboard: Keyboard search's Console design (Settings › Layout changes WIP › Keyboard search, 2 of 2) for
         // every other box too (the Store's search, the settings' search, names…). ‹ › move the caret, &#? the symbols.
         private bool kbV2, kbSymbols;
         private int kbCaret;
         public bool KbDesign2 { get { return kbV2; } }
-        public bool KbDesignDefault { get { return !kbV2; } }
         private bool KbIsSearch { get { return kbTitle.StartsWith(Loc("LOC_KX_Search", "Search"), StringComparison.CurrentCultureIgnoreCase); } }
         public string KbStartHint { get { return KbIsSearch ? Loc("LOC_KX_Search", "Search") : Loc("LOC_KX_KeyDoneV2", "Done"); } }
         private string KbKeysName { get { return "KX_KbKeys2"; } }   // (the old full keyboard was taken out)
@@ -181,7 +178,7 @@ namespace KippixHelper
 
         private void NotifyKeyboard()
         {
-            foreach (string n in new[] { "IsKeyboardOpen", "KeyboardTitle", "KeyboardText", "KeyboardHasText", "KbKeyRows", "KbDesign2", "KbDesignDefault", "KbStartHint", "KeyboardTextBefore", "KeyboardTextAfter" }) Notify(n);
+            foreach (string n in new[] { "IsKeyboardOpen", "KeyboardTitle", "KbKeyRows", "KbDesign2", "KbStartHint", "KeyboardTextBefore", "KeyboardTextAfter" }) Notify(n);
         }
 
         private void FocusKbKey(SearchKey k)
@@ -251,8 +248,6 @@ namespace KippixHelper
 
         private void KbChanged()
         {
-            Notify("KeyboardText");
-            Notify("KeyboardHasText");
             NotifyKbCaret();
             if (kbLive == null) return;
             if (kbLiveNow) { kbLive(kbText.ToString()); return; }   // shown where it goes, letter by letter

@@ -102,7 +102,7 @@ namespace KippixHelper
         }
 
         /// <summary>Straight to the edit rows, from anywhere (once Playnite's menu has closed).</summary>
-        private void OpenGameEdit(Guid id)
+        private void OpenGameEdit(Guid id, string focusKey = null)
         {
             if (ui == null) return;
             var timer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(250) };
@@ -116,7 +116,7 @@ namespace KippixHelper
                 if (openPanel != "options") return;   // (the profile's PIN was asked for instead)
                 GameMoreTitle = g.Name;
                 Notify("GameMoreTitle");
-                if (collectionsShown) { collectionsShown = false; Notify("GameCollectionsShown"); Notify("GameMoreListShown"); }
+                if (collectionsShown) { collectionsShown = false; }
                 gameAddLevel = null;
                 moreSnapshot = null;
                 gameEditId = g.Id;
@@ -125,6 +125,8 @@ namespace KippixHelper
                 GameMoreRows.Clear();
                 foreach (var r in GameEditRows(g)) GameMoreRows.Add(r);
                 SetOptionsPage("gamemore");
+                var row = focusKey != null ? GameEditRow(focusKey) : null;
+                if (row != null) FocusListItemSure("KX_GameMoreList", row);
             };
             timer.Start();
         }

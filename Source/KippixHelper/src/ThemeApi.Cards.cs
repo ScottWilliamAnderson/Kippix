@@ -37,7 +37,6 @@ namespace KippixHelper
                 ApplyCardLayoutSoon();
                 RefreshTileArtSoon();
                 RebuildExtraRowsSoon();
-                Notify("IsTriangleShape");
                 try { if (carActive) { carGeoSig = null; CarouselUpdate(); CarRedress(); } } catch (Exception) { }   // (0.89: Tall / Full Screen's cards take the shape too; 0.90: Tall's size follows it)
                 RefreshCardShapesNow();   // (0.90) Row's own cards: straight away, not on the next move
             });
@@ -60,7 +59,6 @@ namespace KippixHelper
                 Notify("BadgeFeatures");
                 Notify("BadgeStore");
                 RefreshBadgesSoon();
-                Notify("IsTriangleShape");
                 Notify("FolderTileCountText");
                 // and their size: the list's games and its height, as they come
                 settings.ListTileH = 0; settings.ListTileW = 0; settings.ListInfoShare = 50; settings.ListShowInfo = true; Notify("ListShowInfo");
@@ -141,7 +139,7 @@ namespace KippixHelper
 
         private void NotifyCardSettings()
         {
-            foreach (string n in new[] { "CardSizeText", "CardSizeFillWidth", "CardSizeKnobMargin", "CardShapeText", "IsTriangleShape", "IsNotTriangleShape", "TriArrangeText", "ShowCardSpacing", "ShowTriArrange", "ShowTriSpacing" }) Notify(n);
+            foreach (string n in new[] { "CardSizeText", "CardSizeFillWidth", "CardSizeKnobMargin", "CardShapeText", "TriArrangeText", "ShowCardSpacing", "ShowTriArrange", "ShowTriSpacing" }) Notify(n);
         }
 
         // ---------------- applying it to the cover row ----------------

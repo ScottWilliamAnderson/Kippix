@@ -16,9 +16,6 @@ namespace KippixHelper
     /// <summary>Options › Help: GitHub, checking for updates, a support log, extra logging, donate, who made it.</summary>
     public partial class ThemeApi
     {
-        // (1.0.0) the public repository: the GitHub link, update checks (its latest release) and the Community gallery
-        private const string GitHubUrl = "https://github.com/Kipping0/Kippix";
-        private const string GitHubRepo = "Kipping0/Kippix";
         private const string DonateUrl = "";   // (none: the Donate row is hidden)
 
         public ICommand HelpGitHubCommand { get; private set; }
@@ -31,7 +28,9 @@ namespace KippixHelper
 
         private void InitHelpCommands()
         {
-            HelpGitHubCommand = new RelayCommand(_ => OpenHelpLink(GitHubUrl));
+            KippixHome.Remember(settings.KippixRepo);
+            KippixHome.Moved = repo => OnUi(() => { settings.KippixRepo = repo; SaveSettings(); Notify("MadeByText"); });
+            HelpGitHubCommand = new RelayCommand(_ => OpenHelpLink(KippixHome.Url));
             HelpDonateCommand = new RelayCommand(_ => OpenHelpLink(DonateUrl));
             HelpUpdatesCommand = new RelayCommand(_ => CheckForUpdates());
             HelpLogCommand = new RelayCommand(_ => SaveSupportLog());
@@ -75,18 +74,35 @@ namespace KippixHelper
         private ICommand cycleOverlayWhenOpened;
         public ICommand CycleOverlayWhenOpenedCommand
         {
-            get { if (cycleOverlayWhenOpened == null) cycleOverlayWhenOpened = new RelayCommand(_ => CycleOverlayWhenOpened()); return cycleOverlayWhenOpened; }
+            get { if (cycleOverlayWhenOpened == null) cycleOverlayWhenOpened = new RelayCommand(_ => ChangeOverlayConfig("OverlayWhenOpenedText", c => c.WhenOpened = (c.WhenOpened + 1) % KippixOverlay.OverlayConfig.WhenOpenedNames.Length)); return cycleOverlayWhenOpened; }
         }
 
-        private void CycleOverlayWhenOpened()
+        /// <summary>(1.2.0, issue #78) The overlay's look: Side panel (from the left) or Bottom bar (from the bottom).</summary>
+        public string OverlayLookText
+        {
+            get
+            {
+                int m = 0;
+                try { var c = OverlayConfigNow(); if (c != null) m = c.Look; } catch (Exception) { }
+                return m == 1 ? Loc("LOC_KX_OverlayLookBottom", "Bottom bar") : Loc("LOC_KX_OverlayLookSide", "Side panel");
+            }
+        }
+
+        private ICommand cycleOverlayLook;
+        public ICommand CycleOverlayLookCommand
+        {
+            get { return cycleOverlayLook ?? (cycleOverlayLook = new RelayCommand(_ => ChangeOverlayConfig("OverlayLookText", c => c.Look = (c.Look + 1) % KippixOverlay.OverlayConfig.LookNames.Length))); }
+        }
+
+        /// <summary>One of the overlay's own options changed from the settings here: in the overlay that's running, or in its file.</summary>
+        private void ChangeOverlayConfig(string shown, Action<KippixOverlay.OverlayConfig> change)
         {
             try
             {
                 var ov = plugin.Overlay;
                 if (ov != null)
                 {
-                    var c = ov.ReloadConfig();
-                    c.WhenOpened = (c.WhenOpened + 1) % KippixOverlay.OverlayConfig.WhenOpenedNames.Length;
+                    change(ov.ReloadConfig());
                     ov.SaveConfig();
                 }
                 else
@@ -94,14 +110,14 @@ namespace KippixHelper
                     string path = Path.Combine(api.Paths.ExtensionsDataPath, KippixOverlay.OverlayPlugin.PluginId.ToString(), "config.json");
                     var c = KippixOverlay.OverlayConfig.TryLoad(path);
                     if (c == null) { PlaySound("back"); return; }   // (being written just then: nothing saved over it)
-                    c.WhenOpened = (c.WhenOpened + 1) % KippixOverlay.OverlayConfig.WhenOpenedNames.Length;
+                    change(c);
                     c.Clamp();
                     c.Save(path);
                 }
             }
             catch (Exception ex) { logger.Warn("Kippix: overlay setting: " + ex.Message); }
             PlaySound("move");
-            Notify("OverlayWhenOpenedText");
+            Notify(shown);
         }
 
         /// <summary>(1.0.4) The overlay's "Freeze the game while it's open": Off / Emulators only / All games.</summary>
@@ -123,34 +139,7 @@ namespace KippixHelper
         private ICommand cycleOverlayFreeze;
         public ICommand CycleOverlayFreezeCommand
         {
-            get { if (cycleOverlayFreeze == null) cycleOverlayFreeze = new RelayCommand(_ => CycleOverlayFreeze()); return cycleOverlayFreeze; }
-        }
-
-        private void CycleOverlayFreeze()
-        {
-            try
-            {
-                int n = KippixOverlay.GameFreeze.ModeNames.Length;
-                var ov = plugin.Overlay;
-                if (ov != null)
-                {
-                    var c = ov.ReloadConfig();
-                    c.FreezeGame = (c.FreezeGame + 1) % n;
-                    ov.SaveConfig();
-                }
-                else
-                {
-                    string path = Path.Combine(api.Paths.ExtensionsDataPath, KippixOverlay.OverlayPlugin.PluginId.ToString(), "config.json");
-                    var c = KippixOverlay.OverlayConfig.TryLoad(path);
-                    if (c == null) { PlaySound("back"); return; }   // (being written just then: nothing saved over it)
-                    c.FreezeGame = (c.FreezeGame + 1) % n;
-                    c.Clamp();
-                    c.Save(path);
-                }
-            }
-            catch (Exception ex) { logger.Warn("Kippix: overlay setting: " + ex.Message); }
-            PlaySound("move");
-            Notify("OverlayFreezeText");
+            get { if (cycleOverlayFreeze == null) cycleOverlayFreeze = new RelayCommand(_ => ChangeOverlayConfig("OverlayFreezeText", c => c.FreezeGame = (c.FreezeGame + 1) % KippixOverlay.GameFreeze.ModeNames.Length)); return cycleOverlayFreeze; }
         }
 
         /// <summary>Under the switch: running, or what happens at the next start.</summary>
@@ -162,7 +151,7 @@ namespace KippixHelper
                 if (h != null && h.OldOverlayInstalled) return Loc("LOC_KX_OverlayOld", "The separate KippixOverlay add-on is still installed: uninstall it and restart Playnite to use this one.");
                 bool running = h != null && h.OverlayRunning;
                 if (running == settings.OverlayEnabled)
-                    return running ? Loc("LOC_KX_OverlayRunning", "On.") : Loc("LOC_KX_OverlayOff", "Off.");
+                    return running ? Loc("LOC_KX_OverlayRunning", "On. More overlay settings: Playnite desktop › Add-ons › Extension settings › Kippix Helper › Overlay.") : Loc("LOC_KX_OverlayOff", "Off.");
                 return settings.OverlayEnabled ? Loc("LOC_KX_OverlayRestartOn", "Turns on the next time Playnite starts.") : Loc("LOC_KX_OverlayRestartOff", "Turns off the next time Playnite starts.");
             }
         }
@@ -181,6 +170,8 @@ namespace KippixHelper
         {
             if (settings.DebugLogging) logger.Info("Kippix [debug]: " + text);
         }
+
+        public string MadeByText { get { return string.Format(Loc("LOC_KX_MadeBy", "Made by {0}"), KippixHome.Owner); } }
 
         public string HelpVersionText
         {
@@ -203,7 +194,6 @@ namespace KippixHelper
             var m = Regex.Match(File.ReadAllText(file), @"(?m)^Version:\s*([0-9][0-9A-Za-z.\-]*)");
             return m.Success ? m.Groups[1].Value : null;
         }
-
 
         // ---------------- links ----------------
 
@@ -241,7 +231,7 @@ namespace KippixHelper
         /// <summary>(1.0.1) Opening Help looks for a new version by itself, once a session.</summary>
         private void CheckForUpdatesOnce()
         {
-            if (updateCheckedOnce || string.IsNullOrEmpty(GitHubRepo)) return;
+            if (updateCheckedOnce) return;
             updateCheckedOnce = true;
             CheckForUpdates();
         }
@@ -249,15 +239,14 @@ namespace KippixHelper
         private void CheckForUpdates()
         {
             if (checkingUpdates || updateInstalling) return;
-            if (string.IsNullOrEmpty(GitHubRepo)) { SetHelpStatus(Loc("LOC_KX_HelpNoRepo", "Update checks start once Kippix is on GitHub.")); return; }
             checkingUpdates = true;
             SetHelpStatus(Loc("LOC_KX_HelpChecking", "Checking for updates…"));
             string theme = ThemeVersion(), helper = HelperVersion();
             var t = new Thread(() =>
             {
-                GitHubApi.Release rel = null;
+                GitHubApi.Release rel = null;   // (KippixHome.Find: only ever from the maker's own account, whatever its name is now)
                 bool failed = false;
-                try { rel = GitHubApi.Latest(GitHubRepo); }
+                try { rel = GitHubApi.Latest(KippixHome.Find()); }
                 catch (Exception ex) { failed = true; logger.Warn("Kippix: update check: " + ex.Message); }
                 OnUi(() =>
                 {

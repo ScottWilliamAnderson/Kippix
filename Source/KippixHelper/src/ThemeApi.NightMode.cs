@@ -31,8 +31,6 @@ namespace KippixHelper
         private double MusicVolumeNow { get { return settings.MusicVolume * NightVolumeFactor; } }
         /// <summary>Night mode is on and holds trailers back from starting by themselves.</summary>
         private bool NightNoAutoplayNow { get { return nightOn && settings.NightNoAutoplay; } }
-        /// <summary>For other parts of the theme (Look packs, Theme Studio): Night mode is on right now.</summary>
-        public bool IsNightNow { get { return nightOn; } }
 
         /// <summary>Starts the minute check (once fullscreen is up), or stops it when Night mode is Off.</summary>
         private void StartNightMode()
@@ -83,7 +81,6 @@ namespace KippixHelper
                 logger.Info("Kippix: night mode " + (should ? "on" : "off"));
                 ApplyNightVolume();
                 Notify("NightSummary");
-                Notify("IsNightNow");
             }
         }
 
@@ -156,7 +153,7 @@ namespace KippixHelper
             rows.Add(new PickRow
             {
                 Key = "nightmode", Icon = "moon", Text = string.Format(Loc("LOC_KX_NightModeRow", "Night mode: {0}"), NightModeName(settings.NightMode)),
-                Sub = Loc("LOC_KX_NightModeRowSub", "Left / Right: off, automatic between two times, or always on"),
+                Sub = Loc("LOC_KX_NightModeRowSub", "Off, between two times, or always on"),
                 Command = new RelayCommand(_ => { settings.NightMode = (settings.NightMode + 1) % 3; NightSettingChanged("nightmode"); })
             });
             if (settings.NightMode == 0) { AddNightReset(rows); return; }
@@ -164,21 +161,21 @@ namespace KippixHelper
             {
                 rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecNightWhen", "WHEN") });
                 rows.Add(new PickRow { Key = "nightfrom", Icon = "clock", Text = string.Format(Loc("LOC_KX_NightFrom", "From {0}"), HhMm(settings.NightFrom)),
-                                       Sub = Loc("LOC_KX_NightTimeSub", "Left / Right: half an hour earlier or later"),
+                                       Sub = Loc("LOC_KX_NightTimeSub", "Changes in half-hour steps"),
                                        Command = new RelayCommand(_ => NightNudge("nightfrom", 1)) });
                 rows.Add(new PickRow { Key = "nightto", Icon = "clock", Text = string.Format(Loc("LOC_KX_NightTo", "Until {0}"), HhMm(settings.NightTo)),
-                                       Sub = Loc("LOC_KX_NightTimeSub", "Left / Right: half an hour earlier or later"),
+                                       Sub = Loc("LOC_KX_NightTimeSub", "Changes in half-hour steps"),
                                        Command = new RelayCommand(_ => NightNudge("nightto", 1)) });
                 rows.Add(new PickRow { IsInfo = true, Icon = "info", Key = "nightnow",
                                        Text = nightOn ? Loc("LOC_KX_NightIsOn", "It's on now") : string.Format(Loc("LOC_KX_NightStartsAt", "It comes on at {0}"), HhMm(settings.NightFrom)) });
             }
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SecNightHow", "WHILE IT'S ON") });
             rows.Add(new PickRow { Key = "nightdim", Icon = "sun", Text = string.Format(Loc("LOC_KX_NightDim", "Darker: {0}%"), settings.NightDim),
-                                   Sub = Loc("LOC_KX_AmountSub", "Left / Right: less or more"), Command = new RelayCommand(_ => NightNudge("nightdim", 1)) });
+                                   Sub = Loc("LOC_KX_AmountSub", "How strong it is"), Command = new RelayCommand(_ => NightNudge("nightdim", 1)) });
             rows.Add(new PickRow { Key = "nightwarm", Icon = "palette", Text = string.Format(Loc("LOC_KX_NightWarm", "Warmer colours: {0}%"), settings.NightWarm),
-                                   Sub = Loc("LOC_KX_AmountSub", "Left / Right: less or more"), Command = new RelayCommand(_ => NightNudge("nightwarm", 1)) });
+                                   Sub = Loc("LOC_KX_AmountSub", "How strong it is"), Command = new RelayCommand(_ => NightNudge("nightwarm", 1)) });
             rows.Add(new PickRow { Key = "nightquiet", Icon = "speaker", Text = string.Format(Loc("LOC_KX_NightQuiet", "Quieter sounds and music: {0}%"), settings.NightQuiet),
-                                   Sub = Loc("LOC_KX_NightQuietSub", "Menu sounds and the home screen music (Left / Right: less or more)"), Command = new RelayCommand(_ => NightNudge("nightquiet", 1)) });
+                                   Sub = Loc("LOC_KX_NightQuietSub", "Quieter menu sounds and home screen music"), Command = new RelayCommand(_ => NightNudge("nightquiet", 1)) });
             rows.Add(BoardSwitch("video", "nightnoplay", Loc("LOC_KX_NightNoAutoplay", "No trailers by themselves"), settings.NightNoAutoplay,
                                  Loc("LOC_KX_NightNoAutoplayOn", "Trailers, previews and live backgrounds wait for you to press play"), Loc("LOC_KX_NightNoAutoplayOff", "Trailers start as usual"),
                                  () => { settings.NightNoAutoplay = !settings.NightNoAutoplay; NightSettingChanged("nightnoplay"); }));

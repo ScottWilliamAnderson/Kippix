@@ -73,6 +73,14 @@ restart when asked.
    Kippix's **Check for updates** (Settings › Help) compares this tag with the installed version, so keep the tag and the
    two `Version:` lines the same.
 
+## If the GitHub account is renamed
+
+Nothing in the code has to change. Kippix looks for its repository under both `Kipping0` and `kipping1`, and checks with GitHub
+that it belongs to the same account by the account's number, which a rename doesn't change (`src/KippixHome.cs`). The workflows
+use the repository's own owner name. The theme's id stays `Kippix_Kipping0`: a different id would install as a second theme next to
+the old one. The links in `README.md` keep working, because GitHub sends the old name on to the new one for as long as nobody
+else takes it, so change them when convenient.
+
 ## The Community gallery
 
 The theme reads the gallery from `community/index.json` on the `main` branch. People upload from fullscreen

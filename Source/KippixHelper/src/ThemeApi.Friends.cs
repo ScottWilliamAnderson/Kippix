@@ -71,14 +71,6 @@ namespace KippixHelper
         }
 
         public bool HasSteamKey { get { return !string.IsNullOrEmpty(SteamKey); } }
-        public string SteamKeyText
-        {
-            get
-            {
-                if (!HasSteamKey) return Loc("LOC_KX_SteamKeyNone", "Not set");
-                return friendsError.Length > 0 ? friendsError : Loc("LOC_KX_SteamKeySet", "Set");
-            }
-        }
 
         private void AskSteamKey() { AskSteamKey(null); }
 
@@ -110,7 +102,6 @@ namespace KippixHelper
             }
             friendsError = "";
             Notify("HasSteamKey");
-            Notify("SteamKeyText");
             Notify("FriendsSourceText");
             UpdateDetFriends();
         }
@@ -280,7 +271,7 @@ namespace KippixHelper
             if (lastUnix <= 0) return time;
             var when = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(lastUnix).ToLocalTime();
             int days = (int)(DateTime.Now.Date - when.Date).TotalDays;
-            string ago = days <= 0 ? Loc("LOC_KX_Today", "today")
+            string ago = days <= 0 ? Loc("LOC_KX_TodayLow", "today")
                        : days == 1 ? Loc("LOC_KX_Yesterday", "yesterday")
                        : days < 14 ? string.Format(Loc("LOC_KX_DaysAgo", "{0} days ago"), days)
                        : days < 60 ? string.Format(Loc("LOC_KX_WeeksAgo", "{0} weeks ago"), days / 7)
@@ -435,7 +426,7 @@ namespace KippixHelper
                     {
                         var resp = ex.Response as HttpWebResponse;
                         error = resp != null && (resp.StatusCode == HttpStatusCode.Forbidden || resp.StatusCode == HttpStatusCode.Unauthorized)
-                            ? Loc("LOC_KX_SteamKeyBad", "Key not accepted (or friends list private)") : "";
+                            ? Loc("LOC_KX_SteamKeyBad", "Key not accepted, or your friends list is private") : "";
                         logger.Warn("Kippix: Steam friends failed: " + ex.Message);
                     }
                     catch (Exception ex) { logger.Warn("Kippix: Steam friends failed: " + ex.Message); }
@@ -443,7 +434,7 @@ namespace KippixHelper
                     friendsBusy = false;
                     OnUi(() =>
                     {
-                        if (error != friendsError) { friendsError = error; Notify("SteamKeyText"); }
+                        if (error != friendsError) { friendsError = error; }
                         RebuildFriendsIfOpen();
                         RefreshWidgetsOfType("friends");   // the Friends online widget fills in now, not at its next turn
                         StartLibraries(key);

@@ -80,17 +80,17 @@ namespace KippixHelper
                 case "desc": return Loc("LOC_KX_PartDesc", "Description");
                 case "media": return Loc("LOC_KX_PartMedia", "Cover / trailer");
                 case "friends": return Loc("LOC_KX_PartFriends", "Friends who play it");
-                case "history": return Loc("LOC_KX_SecPlayHistory", "Play history");
-                case "hltb": return Loc("LOC_KX_SecHltb", "How long to beat");
-                case "ach": return Loc("LOC_KX_SecAchHighlights", "Achievements");
-                case "status": return Loc("LOC_KX_SecStatusRating", "Status and rating");
-                case "notes": return Loc("LOC_KX_SecNotes", "Notes");
-                case "scores": return Loc("LOC_KX_SecScores", "Scores");
+                case "history": return Loc("LOC_KX_SecPlayHistory", "PLAY HISTORY");
+                case "hltb": return Loc("LOC_KX_SecHltb", "HOW LONG TO BEAT");
+                case "ach": return Loc("LOC_KX_SecAchHighlights", "ACHIEVEMENTS");
+                case "status": return Loc("LOC_KX_SecStatusRating", "STATUS AND RATING");
+                case "notes": return Loc("LOC_KX_SecNotes", "NOTES");
+                case "scores": return Loc("LOC_KX_SecScores", "SCORES");
                 case "saves": return Loc("LOC_KX_SecSaves", "Save backups");
                 case "mods": return Loc("LOC_KX_PartMods", "Mods");
                 case "news": return Loc("LOC_KX_PartNews", "News");
-                case "captures": return Loc("LOC_KX_SecYourCaptures", "Your captures");
-                case "similar": return Loc("LOC_KX_SecMoreLikeThis", "More like this");
+                case "captures": return Loc("LOC_KX_SecYourCaptures", "YOUR CAPTURES");
+                case "similar": return Loc("LOC_KX_SecMoreLikeThis", "MORE LIKE THIS IN YOUR LIBRARY");
                 case "buttons": return Loc("LOC_KX_CatGameExtras", "Buttons & extras");
             }
             return key;
@@ -543,7 +543,7 @@ namespace KippixHelper
             var sessions = LoadSessionsFor(g.Id).OrderByDescending(s => s.Start).ToList();
             if (sessions.Count == 0)
             {
-                DetHistoryRows.Add(new PickRow { Text = Loc("LOC_KX_NoSessions", "No sessions recorded for this game yet."), Sub = Loc("LOC_KX_NoSessionsSub", "Sessions are kept from when the add-on was installed."), Icon = "info", IsInfo = true });
+                DetHistoryRows.Add(new PickRow { Text = Loc("LOC_KX_NoSessions", "No sessions recorded for this game yet."), Sub = Loc("LOC_KX_NoSessionsSub", "Tracked since the add-on was installed"), Icon = "info", IsInfo = true });
                 return;
             }
             DetHistoryRows.Add(new PickRow
@@ -621,7 +621,7 @@ namespace KippixHelper
             DetPartRows.Add(new PickRow
             {
                 Text = Loc("LOC_KX_PartShow", "Show it"), IsSelected = on, IsSwitch = true, Icon = DetPartIcon(k), Key = "show",
-                Sub = on ? "" : Loc("LOC_KX_PartHiddenSub", "Off: it's hidden, and its settings with it"),
+                Sub = on ? "" : Loc("LOC_KX_PartHiddenSub", "Off: it's hidden, with its settings"),
                 Command = new RelayCommand(_ => { SetDetPartOn(k, !DetPartOn(k)); PlaySound("move"); RebuildDetPart("show"); })
             });
             // (no lower page: nothing can be sent down to it; a part already there can still come up)
@@ -640,9 +640,9 @@ namespace KippixHelper
             }
             // (r12) where the News and Mods cards get what they show
             if (k == "news")
-                DetPartRows.Add(new PickRow { Text = Loc("LOC_KX_NewsPartInfo", "The game's latest Steam news and patch notes"), Sub = Loc("LOC_KX_NewsPartInfoSub", "Steam games (or games with a link to their Steam page)"), Icon = "info", IsInfo = true, Key = "newsinfo" });
+                DetPartRows.Add(new PickRow { Text = Loc("LOC_KX_NewsPartInfo", "The game's latest Steam news and patch notes"), Sub = Loc("LOC_KX_NewsPartInfoSub", "Steam games, or games linked to Steam"), Icon = "info", IsInfo = true, Key = "newsinfo" });
             if (k == "mods")
-                DetPartRows.Add(new PickRow { Text = Loc("LOC_KX_ModsPartInfo", "The game on Nexus Mods"), Sub = Loc("LOC_KX_ModsPartInfoSub", "Found by the Nexus Mods checker add-on's link, or in Nexus Mods' list of games (checked once a week). Vortex and Mod Organizer 2 get a button when they're installed"), Icon = "info", IsInfo = true, Key = "modsinfo" });
+                DetPartRows.Add(new PickRow { Text = Loc("LOC_KX_ModsPartInfo", "The game on Nexus Mods"), Sub = Loc("LOC_KX_ModsPartInfoSub", "Games found on Nexus Mods"), Icon = "info", IsInfo = true, Key = "modsinfo" });
             if (k == "similar")
             {
                 DetPartRows.Add(new PickRow
@@ -664,7 +664,7 @@ namespace KippixHelper
                 DetPartRows.Add(new PickRow
                 {
                     Text = Loc("LOC_KX_PartInteractive", "Can be selected and pressed"),
-                    Sub = Loc("LOC_KX_PartInteractiveSub", "Off: it's just for show, and the controller skips over it"),
+                    Sub = Loc("LOC_KX_PartInteractiveSub", "Off: it's just for show and gets skipped"),
                     IsSelected = DetInteractive(k), IsSwitch = true, Icon = "select", Key = "interact",
                     Command = new RelayCommand(_ =>
                     {
@@ -886,7 +886,7 @@ namespace KippixHelper
         {
             switch (k)
             {
-                case "playtime": return Loc("LOC_KX_InfoPlaytime", "Play time");
+                case "playtime": return Loc("LOC_KX_DetInfoPlaytime", "Play time");
                 case "last": return Loc("LOC_KX_InfoLastPlayed", "Last played");
                 case "ach": return Loc("LOC_KX_InfoAch", "Achievements");
                 case "status": return Loc("LOC_KX_InfoStatus", "Completion status");
@@ -900,8 +900,8 @@ namespace KippixHelper
                 case "pub": return Loc("LOC_KX_InfoPub", "Publishers");
                 case "release": return Loc("LOC_KX_InfoRelease", "Release date");
                 case "genres": return Loc("LOC_KX_InfoGenres", "Genres");
-                case "platform": return Loc("LOC_KX_InfoPlatform", "Platform");
-                case "source": return Loc("LOC_KX_InfoSource", "Source");
+                case "platform": return Loc("LOC_KX_DetInfoPlatform", "Platform");
+                case "source": return Loc("LOC_KX_DetInfoSource", "Library");
                 case "players": return Loc("LOC_KX_InfoPlayers", "Players online now");
                 case "progress": return Loc("LOC_KX_InfoProgress", "Story progress");
                 case "friends": return Loc("LOC_KX_InfoFriends", "Friends playing it");
@@ -916,14 +916,14 @@ namespace KippixHelper
             switch (k)
             {
                 case "ach": return Loc("LOC_KX_InfoAchSub", "Needs the Playnite Achievements add-on");
-                case "hltb": return Loc("LOC_KX_InfoHltbSub3", "From the HowLongToBeat add-on, on its own line directly under the play time. The How long to beat card stays too");
-                case "players": return Loc("LOC_KX_InfoPlayersSub", "How many people are playing it on Steam right now (Steam games)");
-                case "progress": return Loc("LOC_KX_InfoProgressSub", "How far through it you are: from its story achievements, or play time against HowLongToBeat");
-                case "friends": return Loc("LOC_KX_InfoFriendsSub", "2 friends playing now, or 3 friends play this (Steam friends with your Steam key, and PlayerActivities)");
-                case "features": return Loc("LOC_KX_InfoFeaturesSub2", "Controller, co-op, split screen, online, VR and Steam Deck, on their own line under How long to beat");
-                case "hltblabel": return Loc("LOC_KX_InfoHltbLabelSub", "Off: just the times on that line");
-                case "size": return Loc("LOC_KX_InfoSizeSub2", "How much room it takes on the drive (Not installed when it isn't)");
-                case "engine": return Loc("LOC_KX_InfoEngineSub", "When Game Engine Checker or NVIDIA Freestyle checker has marked the game");
+                case "hltb": return Loc("LOC_KX_InfoHltbSub3", "From the HowLongToBeat add-on, under the play time");
+                case "players": return Loc("LOC_KX_InfoPlayersSub", "How many are playing it on Steam right now");
+                case "progress": return Loc("LOC_KX_InfoProgressSub", "How far through the story you are, from achievements or play time");
+                case "friends": return Loc("LOC_KX_InfoFriendsSub", "How many of your Steam friends play this");
+                case "features": return Loc("LOC_KX_InfoFeaturesSub2", "Controller, co-op, online, VR and more on their own line");
+                case "hltblabel": return Loc("LOC_KX_InfoHltbLabelSub", "Off shows just the times");
+                case "size": return Loc("LOC_KX_InfoSizeSub2", "How much drive space it takes");
+                case "engine": return Loc("LOC_KX_InfoEngineSub", "From Game Engine Checker or NVIDIA Freestyle checker");
             }
             return "";
         }
@@ -1167,7 +1167,6 @@ namespace KippixHelper
             PlaySound("select");
             Notify("");   // every binding on the page reads again
             RefreshMasterItems();
-            NotifyMoved();
             ApplyDetPlacement();
             ApplyMasterOffsets();
             if (which == "media") { try { UpdateTrailer(); } catch (Exception) { } }

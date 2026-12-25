@@ -95,7 +95,7 @@ namespace KippixHelper
             GameMoreRows.Add(new PickRow
             {
                 Text = pinned ? Loc("LOC_KX_Unpin", "Unpin from the home screen") : Loc("LOC_KX_Pin", "Pin to the home screen"),
-                Sub = pinned ? Loc("LOC_KX_UnpinSub", "It goes back among your other games") : Loc("LOC_KX_PinHomeSub", "Pins to the home screen, accessible when moving in the opposite direction of viewing more games, i.e. left, up etc."),
+                Sub = pinned ? Loc("LOC_KX_UnpinSub", "It goes back among your other games") : Loc("LOC_KX_PinHomeSub", "Pins it to the home screen, before your games"),
                 Icon = "pin", Key = "pin",
                 Command = new RelayCommand(_ => { ClosePanels(); TogglePin(game); })
             });
@@ -112,7 +112,7 @@ namespace KippixHelper
             GameMoreRows.Add(new PickRow
             {
                 Text = Loc("LOC_KX_AddToCollection", "Add to a collection"),
-                Sub = on.Count > 0 ? string.Format(Loc("LOC_KX_OnCollections", "On: {0}"), string.Join(", ", on.ToArray())) : Loc("LOC_KX_AddToCollectionSub2", "Your own shelves of games (profile menu › More pages › Collections)"),
+                Sub = on.Count > 0 ? string.Format(Loc("LOC_KX_OnCollections", "On: {0}"), string.Join(", ", on.ToArray())) : Loc("LOC_KX_AddToCollectionSub2", "Your own shelves of games"),
                 Icon = "shelf", Key = "collection",
                 Command = new RelayCommand(_ => ShowCollectionChoices(game, null))
             });

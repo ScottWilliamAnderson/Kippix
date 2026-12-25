@@ -35,33 +35,14 @@ namespace KippixHelper
             return Loc("LOC_KX_SizeMedium", "Medium");
         }
 
-        public string HintsSizeText { get { return SizeText(settings.HintsSize); } }
-        public string LogoSizeText { get { return SizeText(settings.LogoSize); } }
-        public string InfoSizeText { get { return SizeText(settings.InfoSize); } }
-
         // ---------------- card placement ----------------
 
         private const int CardOffsetMin = -120, CardOffsetMax = 240, CardOffsetStep = 10;
-        private const double CardTrackWidth = 480;   // width of the bar in the theme
 
         public ICommand CardOffsetResetCommand { get; private set; }
 
         /// <summary>The cover row's margin: Playnite's own spot is 55 px below the bottom edge.</summary>
         public Thickness CardsMargin { get { return CardsMarginFor(cardsLeft); } }
-
-        public string CardOffsetText
-        {
-            get
-            {
-                int o = settings.CardOffset;
-                if (o == 0) return Loc("LOC_KX_CardsDefault", "Default");
-                return o > 0 ? string.Format(Loc("LOC_KX_CardsUp", "{0} px higher"), o) : string.Format(Loc("LOC_KX_CardsDown", "{0} px lower"), -o);
-            }
-        }
-
-        private double CardFraction { get { return (double)(settings.CardOffset - CardOffsetMin) / (CardOffsetMax - CardOffsetMin); } }
-        public double CardFillWidth { get { return CardFraction * CardTrackWidth; } }
-        public Thickness CardKnobMargin { get { return new Thickness(CardFraction * CardTrackWidth - 12, 0, 0, 0); } }
 
         private void NudgeCards(int delta)
         {
@@ -74,7 +55,7 @@ namespace KippixHelper
 
         private void NotifyCards()
         {
-            foreach (string n in new[] { "CardsMargin", "CardOffsetText", "CardKnobMargin", "CardFillWidth" }) Notify(n);
+            foreach (string n in new[] { "CardsMargin" }) Notify(n);
             ApplyHomeLayoutSoon();
         }
 
@@ -175,7 +156,7 @@ namespace KippixHelper
                     above = below = new Thickness(want.Left, 0, want.Right, want.Bottom + 330 + 16);
                 }
                 if (above != filterAboveMargin && !library) { filterAboveMargin = above; Notify("FilterAboveMargin"); }
-                if (below != filterBelowMargin && !library) { filterBelowMargin = below; Notify("FilterBelowMargin"); }
+                if (below != filterBelowMargin && !library) { filterBelowMargin = below; }
                 // Row › Lower with Loop: the carousel sits exactly where Playnite's row is (and the tiles are in it)
                 if (CarouselOn) { CarouselUpdate(); return; }
                 // tiles before the games: Always show puts them up once the cards are there; otherwise follow the card size
@@ -256,7 +237,6 @@ namespace KippixHelper
         private Thickness filterAboveMargin = new Thickness(72, 0, 72, 440);
         private Thickness filterBelowMargin = new Thickness(72, 0, 72, 8);
         public Thickness FilterAboveMargin { get { return filterAboveMargin; } }
-        public Thickness FilterBelowMargin { get { return filterBelowMargin; } }
 
         // ---------------- quick first frame ----------------
 
