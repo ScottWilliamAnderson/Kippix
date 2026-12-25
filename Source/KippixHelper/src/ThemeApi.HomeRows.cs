@@ -532,7 +532,8 @@ namespace KippixHelper
                     {
                         if (appsRowFlipping) return;   // (the highlight going into or out of the Apps row: nothing to build again)
                         if (IsBoardMode) { BoardRefreshLater(); return; }   // the Board's "All games" follows Playnite's list
-                        if (!ExtraRowsWanted) return;
+                        if (!ExtraRowsWanted || (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset && !ExtraRowsNeedFilter())) return;
+                        if (LibraryOpen) return;
                         if (rowsChangeTimer == null)
                         {
                             rowsChangeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
@@ -548,6 +549,14 @@ namespace KippixHelper
         }
         private bool rowsListHooked;
         private DispatcherTimer rowsChangeTimer;
+
+        private bool ExtraRowsNeedFilter()
+        {
+            if (!settings.ExtraRows) return false;
+            foreach (string k in ExtraKeys())
+                if (k != "running" && k != "apps") return true;
+            return false;
+        }
 
         private void RebuildExtraRowsSoon()
         {
