@@ -138,6 +138,7 @@ namespace KippixHelper
 
         private void DetailsOpened(FrameworkElement details)
         {
+            try { FlushPreloadBackground(true); } catch (Exception) { }
             try { DetEntranceStart(details); } catch (Exception) { DetailsFadeDone(details); }   // (0.99.69) waits until the page is drawn, then plays
             try { ShufflePageCover(SelectedGameNow()); } catch (Exception) { }   // Shuffle covers: the cover picked for now
             try { DetCoverHold(details); } catch (Exception) { }   // (0.99.66) the cover fades in once it's the new game's

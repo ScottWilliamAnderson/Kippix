@@ -96,8 +96,9 @@ namespace KippixHelper
         // it (bound to the selected game; never touched now: 0.99.19-0.99.20 moved its binding and that broke it), but out of
         // sight; Kippix's own picture just above it (KX_BgDelayedHost › a FadeImage of its own) shows what Playnite's has, the
         // chosen time after it changed (moving on meanwhile starts the wait again). Playnite's blur and darkening are copied over.
-        private FrameworkElement bgPlaynite, bgMine;
-        private DependencyProperty bgSourceDp;
+        private FrameworkElement bgPlaynite, bgMine, bgMineGcDetached;
+        private DependencyProperty bgSourceDp, bgAnimDp;
+        private bool bgWantAnim = true;
         private bool bgMineLogged;
         private EventHandler bgWatchHandler;
 
@@ -121,12 +122,25 @@ namespace KippixHelper
                 var spf = theirs.GetType().GetField("SourceProperty", BindingFlags.Public | BindingFlags.Static);
                 var sp = spf != null ? spf.GetValue(null) as DependencyProperty : null;
                 if (sp == null) return;
+                bool sameTheirs = ReferenceEquals(theirs, bgPlaynite);
                 // (left over from 0.99.19-0.99.20 in this session: never; a new start has Playnite's binding as it should be)
                 if (bgPlaynite != null && bgWatchHandler != null && bgSourceDp != null)
                     System.ComponentModel.DependencyPropertyDescriptor.FromProperty(bgSourceDp, bgPlaynite.GetType()).RemoveValueChanged(bgPlaynite, bgWatchHandler);
                 bgPlaynite = theirs;
                 bgMine = mine;
                 bgSourceDp = sp;
+                var af = theirs.GetType().GetField("AnimationEnabledProperty", BindingFlags.Public | BindingFlags.Static);
+                bgAnimDp = af != null ? af.GetValue(null) as DependencyProperty : null;
+                if (bgAnimDp != null)
+                {
+                    if (!sameTheirs)
+                    {
+                        object curAnim = theirs.GetValue(bgAnimDp);
+                        if (curAnim is bool) bgWantAnim = (bool)curAnim;
+                    }
+                    theirs.SetValue(bgAnimDp, false);
+                }
+                BgDetachFadeGc(mine);
                 bgWatchHandler = (s, e) => BgPlayniteChanged();
                 System.ComponentModel.DependencyPropertyDescriptor.FromProperty(sp, theirs.GetType()).AddValueChanged(theirs, bgWatchHandler);
                 BgSetDelayZero(mine);
@@ -150,11 +164,36 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
+        // Playnite's FadeImage.Image1FadeOut_Completed calls GC.Collect() on the UI thread; keep the cleanup, drop the GC.
+        private void BgDetachFadeGc(FrameworkElement fe)
+        {
+            if (fe == null || ReferenceEquals(bgMineGcDetached, fe)) return;
+            try
+            {
+                var ty = fe.GetType();
+                var sbf = ty.GetField("Image1FadeOut", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                var sb = sbf != null ? sbf.GetValue(fe) as System.Windows.Media.Animation.Storyboard : null;
+                var mi = ty.GetMethod("Image1FadeOut_Completed", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                var img1 = fe.FindName("Image1") as System.Windows.Controls.Image;
+                if (img1 == null)
+                {
+                    var imf = ty.GetField("Image1", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                    img1 = imf != null ? imf.GetValue(fe) as System.Windows.Controls.Image : null;
+                }
+                if (sb == null || sb.IsFrozen || mi == null || img1 == null) return;
+                var orig = (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), fe, mi);
+                sb.Completed -= orig;
+                sb.Completed += (s, e) => { img1.Source = null; img1.UpdateLayout(); };
+                bgMineGcDetached = fe;
+            }
+            catch (Exception) { }
+        }
+
         /// <summary>Playnite's blur, darkening and fade settings on Kippix's picture too (they change with Playnite's own settings).</summary>
         private void BgCopyLook()
         {
             if (bgPlaynite == null || bgMine == null) return;
-            foreach (string name in new[] { "IsBlurEnabled", "BlurAmount", "HighQualityBlur", "ImageDarkeningBrush", "ImageOpacityMask", "AnimationEnabled" })
+            foreach (string name in new[] { "IsBlurEnabled", "BlurAmount", "HighQualityBlur", "ImageDarkeningBrush", "ImageOpacityMask" })
             {
                 try
                 {
@@ -163,6 +202,16 @@ namespace KippixHelper
                     if (dp == null) continue;
                     object v = bgPlaynite.GetValue(dp);
                     if (!Equals(bgMine.GetValue(dp), v)) bgMine.SetValue(dp, v);
+                }
+                catch (Exception) { }
+            }
+            if (bgAnimDp != null)
+            {
+                try
+                {
+                    // hidden FadeImage stays non-animated; visible bgMine keeps crossfade (its GC.Collect is detached)
+                    if (!Equals(bgPlaynite.GetValue(bgAnimDp), false)) bgPlaynite.SetValue(bgAnimDp, false);
+                    if (!Equals(bgMine.GetValue(bgAnimDp), bgWantAnim)) bgMine.SetValue(bgAnimDp, bgWantAnim);
                 }
                 catch (Exception) { }
             }
