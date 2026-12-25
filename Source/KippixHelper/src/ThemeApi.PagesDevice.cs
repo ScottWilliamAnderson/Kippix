@@ -241,6 +241,7 @@ namespace KippixHelper
             string wifi = WifiState();
             QuickRows.Add(new PickRow { Text = Loc("LOC_KX_QuickWifi", "Wi‑Fi"), Sub = wifi, Icon = "wifi", Key = "wifi", Command = new RelayCommand(_ => OpenWindowsSettings("ms-settings:network-wifi")) });
             AddQuickHdrRows();   // (0.99.72) HDR on / off, per display that can show it
+            QuickRows.Add(new PickRow { Text = Loc("LOC_KX_QuickCast", "Cast screen"), Sub = Loc("LOC_KX_QuickCastSub", "Connect to a TV or wireless display"), Icon = "desktop", Key = "cast", Command = new RelayCommand(_ => OpenWindowsSettingsAfterClose("ms-settings-connectabledevices:devicediscovery")) });
             // (0.99.72) Kippix's own Bluetooth page: on / off and connecting headphones and speakers (pairing is still Windows')
             var btRow = new PickRow { Text = Loc("LOC_KX_QuickBluetooth", "Bluetooth"), Sub = Loc("LOC_KX_QuickBluetoothSub2", "Connect headphones and speakers, pair new devices"), Icon = "bluetooth", Key = "bluetooth", Command = new RelayCommand(_ => { ClosePanels(); OpenPageFromShortcut("bluetooth"); }) };
             QuickRows.Add(btRow);
@@ -296,6 +297,18 @@ namespace KippixHelper
             PlaySound("select");
             ClosePanels();
             try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); } catch (Exception ex) { logger.Warn("Kippix: " + uri + ": " + ex.Message); }
+        }
+
+        /// <summary>For Windows flyouts that close when they lose focus: opens after ClosePanels has put the focus back.</summary>
+        private void OpenWindowsSettingsAfterClose(string uri)
+        {
+            PlaySound("select");
+            ClosePanels();
+            Action open = () =>
+            {
+                try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); } catch (Exception ex) { logger.Warn("Kippix: " + uri + ": " + ex.Message); }
+            };
+            if (ui == null) open(); else ui.BeginInvoke(open, DispatcherPriority.ContextIdle);
         }
 
         /// <summary>Quick settings: Left / Right on the volume row turns it down / up; on Sound input it changes the microphone.</summary>

@@ -1124,6 +1124,8 @@
     <sys:String x:Key="LOC_KX_QuickDisplay">Display</sys:String>
     <sys:String x:Key="LOC_KX_QuickDisplaySub">Brightness, night light and resolution</sys:String>
     <sys:String x:Key="LOC_KX_QuickWifi">Wi‑Fi</sys:String>
+    <sys:String x:Key="LOC_KX_QuickCast">Cast screen</sys:String>
+    <sys:String x:Key="LOC_KX_QuickCastSub">Connect to a TV or wireless display</sys:String>
     <sys:String x:Key="LOC_KX_QuickBluetooth">Bluetooth</sys:String>
     <sys:String x:Key="LOC_KX_QuickCtrlSub">Test buttons and sticks</sys:String>
     <sys:String x:Key="LOC_KX_WifiConnected">Connected</sys:String>
