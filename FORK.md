@@ -7,12 +7,11 @@
 | Branch | What it does | Upstream |
 |---|---|---|
 | `fix/switcher-shows-playnite` | The Xbox task switcher shows Playnite's screen, not a white window | not reported yet |
-| `fix/play-sleep-other-game-running` | Playnite's screen stays hidden while another game still runs | not reported yet |
 | `fix/x-starts-from-rows` | X starts a game from the rows under the games | not reported yet |
 | `feat/browser-own-controls` | Media: the browser can be left to the device's own controls | not reported yet |
-| `perf/tile-corners-cached` | Covers are kept as pictures, so moving around stays smooth in the handheld's low-power mode | [issue 86](https://github.com/Kipping0/Kippix/issues/86) |
-| `fix/picture-cache-by-size` | The picture cache has a size limit, so Playnite doesn't run out of memory after days | [issue 87](https://github.com/Kipping0/Kippix/issues/87) |
 | `feat/links-addon` | KippixLinks, a separate add-on that puts my own links in the top bar | stays here |
+
+Upstream v1.2.0 took `perf/tile-corners-cached` ([issue 86](https://github.com/Kipping0/Kippix/issues/86)), `fix/picture-cache-by-size` ([issue 87](https://github.com/Kipping0/Kippix/issues/87)) and `fix/play-sleep-other-game-running`, so those three are dropped from `sax`. Upstream's `v1.2.0` commit (`5b40411`) accidentally nested the files under `Source/Source/`, so `v1.2.0-unpacked` restores them to the repo root until upstream fixes the tree.
 
 When upstream releases a new version: move `main` to it, rebase each branch onto it, drop the ones upstream has taken, merge the rest into `sax` again, then build and deploy.
 
