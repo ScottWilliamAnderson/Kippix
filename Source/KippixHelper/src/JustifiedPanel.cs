@@ -358,12 +358,13 @@ namespace KippixHelper
         {
             if (aheadQueued) return;
             aheadQueued = true;
+            // below ContextIdle (3), so async cover bindings land before off-screen buffer rows
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 aheadQueued = false;
                 aheadNow = true;
                 InvalidateMeasure();
-            }), DispatcherPriority.Background);
+            }), DispatcherPriority.ApplicationIdle);
         }
 
         /// <summary>Makes the tiles of a row that aren't there yet, <paramref name="budget"/> of them at most.</summary>
