@@ -780,7 +780,7 @@ namespace KippixHelper
                         try
                         {
                             string lf = Path.Combine(api.Paths.ConfigurationPath, "ExtraMetadata", "games", gid.ToString(), "Logo.png");
-                            if (File.Exists(lf)) logo = Images.Load(lf, 700);
+                            if (File.Exists(lf)) logo = Images.LoadUncached(lf, 700);
                         }
                         catch (Exception) { }
                     break;
