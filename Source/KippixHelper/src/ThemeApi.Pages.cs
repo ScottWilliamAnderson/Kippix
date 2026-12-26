@@ -111,7 +111,7 @@ namespace KippixHelper
 
         private void InitPages()
         {
-            PageRows = pageRows = new PageRowFill(LoadRowThumbs);   // (PageRowFill.cs)
+            PageRows = pageRows = new PageRowFill(LoadRowThumbs);
             PageTiles = new ObservableCollection<PageTile>();
             PageChips = new ObservableCollection<PickRow>();
             PageStats = new List<PageStat>();

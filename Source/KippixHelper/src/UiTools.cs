@@ -208,7 +208,7 @@ namespace KippixHelper
                 var list = FindByName(MainWindow(), listName) as ItemsControl;
                 if (list == null) return;
                 var rows = list.ItemsSource as PageRowFill;
-                if (rows != null && rows.Through(item as PageRow)) list.UpdateLayout();   // (a page still filling: up to this row first)
+                if (rows != null && rows.Through(item as PageRow)) list.UpdateLayout();
                 var container = list.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
                 if (container == null) return;
                 container.BringIntoView();

@@ -9,24 +9,20 @@ using System.Windows.Threading;
 
 namespace KippixHelper
 {
-    /// <summary>
-    /// A page's rows. This is the whole list (count, search and index it as usual); the screen gets its start, then a few more
-    /// at a time, so a long page doesn't freeze. WPF binds to GetList() of an IListSource: the rows on screen so far.
-    /// </summary>
+    // WPF binds to IListSource.GetList(), so the screen only gets the rows shown so far
     internal sealed class PageRowFill : ObservableCollection<PageRow>, IListSource
     {
-        internal const int First = 16, Slice = 4;   // (First: a bit more than a screen shows)
+        internal const int First = 16, Slice = 4;
         private const int Ahead = 8;
-        private readonly ObservableCollection<PageRow> shown = new ObservableCollection<PageRow>();   // always this[0..shown.Count)
-        private readonly Action<List<PageRow>> later;   // rows that came on screen after the first ones
-        private DispatcherTimer timer;   // (made on first use: Kippix has no dispatcher yet when the lists are made)
+        private readonly ObservableCollection<PageRow> shown = new ObservableCollection<PageRow>();
+        private readonly Action<List<PageRow>> later;
+        private DispatcherTimer timer;   // made on first use: no dispatcher yet when the lists are made
         private volatile int version;
 
         internal PageRowFill(Action<List<PageRow>> addedLater) { later = addedLater; }
 
         internal IList<PageRow> Shown { get { return shown; } }
 
-        /// <summary>Another number once the rows were cleared or their page was left (read on any thread).</summary>
         internal int Version { get { return version; } }
 
         internal bool Filling { get { return timer != null && timer.IsEnabled; } }
@@ -34,14 +30,12 @@ namespace KippixHelper
         bool IListSource.ContainsListCollection { get { return false; } }
         IList IListSource.GetList() { return shown; }
 
-        /// <summary>The page is gone: nothing more is added.</summary>
         internal void Stop()
         {
             if (timer != null) timer.Stop();
             version++;
         }
 
-        /// <summary>Puts everything up to this row, and a few after it, on screen now. True when it had to.</summary>
         internal bool Through(PageRow row)
         {
             if (row == null || shown.Count >= Count) return false;
@@ -68,7 +62,7 @@ namespace KippixHelper
             if (shown.Count >= Count) { if (timer != null) timer.Stop(); return; }
             if (timer == null)
             {
-                // ApplicationIdle: after the calls that place the highlight (ContextIdle), never before them
+                // ApplicationIdle: must run after highlight placement (ContextIdle)
                 timer = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromMilliseconds(10) };
                 timer.Tick += (s, e) => Fill(shown.Count + Slice);
             }
@@ -115,11 +109,10 @@ namespace KippixHelper
 
     public partial class ThemeApi
     {
-        private PageRowFill pageRows;   // (PageRows, with what's on screen of it)
+        private PageRowFill pageRows;
         private Task rowThumbs;
         private int rowThumbsFor = -1;
 
-        /// <summary>The rows below this one are on the page before the highlight moves on from it.</summary>
         private void FillRowsThrough(PageRow row)
         {
             if (openPanel != "page" || !pageRows.Through(row)) return;
@@ -127,13 +120,12 @@ namespace KippixHelper
             if (list != null) list.UpdateLayout();
         }
 
-        /// <summary>These rows' pictures, one batch at a time; dropped once the rows are cleared or the page is left.</summary>
         private void LoadRowThumbs(List<PageRow> rows)
         {
             var need = rows.Where(r => !string.IsNullOrEmpty(r.ImagePath) && r.Thumb == null).ToList();
             if (need.Count == 0) return;
             int list = pageRows.Version;
-            if (rowThumbsFor != list) rowThumbs = Task.FromResult(true);   // (a slow one from the page before holds nothing up)
+            if (rowThumbsFor != list) rowThumbs = Task.FromResult(true);
             rowThumbsFor = list;
             rowThumbs = rowThumbs.ContinueWith(_ =>
             {
