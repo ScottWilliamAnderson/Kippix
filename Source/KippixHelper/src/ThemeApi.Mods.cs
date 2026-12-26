@@ -26,7 +26,7 @@ namespace KippixHelper
     {
         private class NexusGame
         {
-            public string Name, Domain, Key, OwnUrl;   // Key: NormName(Name); OwnUrl: null when the page is the usual one
+            public string Name, Domain, Key, OwnUrl;
             public long Mods, Downloads;
             public string Url { get { return OwnUrl ?? NexusSite + Domain; } }
         }
@@ -241,19 +241,15 @@ namespace KippixHelper
                     nexusWaiting = null;
                 }
                 if (ok && then != null) then();
-                if (toSave != null && stamp != null) SaveNexusCompact(path, stamp, toSave);   // (after the card, which needn't wait for it)
+                if (toSave != null && stamp != null) SaveNexusCompact(path, stamp, toSave);
             });
         }
 
-        /// <summary>Reads the list kept at <paramref name="path"/>, from its compact copy if that's up to date. Else returns the games to save in one.</summary>
         private static List<NexusGame> ReadNexusFile(string path, out string stamp)
         {
             stamp = NexusStamp(path);
             return LoadNexusCompact(path, stamp) ? null : ParseNexusGames(File.ReadAllText(path));
         }
-
-        // ---- the compact copy, much quicker to read than the JSON. A checksum line, a stamp line, then a line per game:
-        // name, domain, key ("=": the domain), page ("=": the usual one), mods, downloads. Anything amiss: the JSON is read instead.
 
         private const string NexusCompactVersion = "KXN1";   // change it with the format, NormName or ParseNexusGames
 
@@ -309,7 +305,6 @@ namespace KippixHelper
             return s.IndexOf('%') < 0 ? s : s.Replace("%t", "\t").Replace("%n", "\n").Replace("%e", "=").Replace("%p", "%");
         }
 
-        /// <summary>A text as a field of the compact copy: never a tab, a line break or a lone "=".</summary>
         private static string NexusEsc(string s)
         {
             return s == "=" ? "%e" : s.Replace("%", "%p").Replace("\t", "%t").Replace("\n", "%n");
@@ -323,7 +318,7 @@ namespace KippixHelper
             for (; b[at] != end; at++)
             {
                 if (b[at] < '0' || b[at] > '9') throw new FormatException("not a number");
-                v = unchecked(v * 10 - (b[at] - '0'));   // (negative, so that long.MinValue fits)
+                v = unchecked(v * 10 - (b[at] - '0'));   // negative, so that long.MinValue fits
             }
             at++;
             return minus ? v : unchecked(-v);
@@ -338,7 +333,7 @@ namespace KippixHelper
                 foreach (var g in games)
                     sb.Append(NexusEsc(g.Name)).Append('\t').Append(NexusEsc(g.Domain)).Append('\t').Append(g.Key == g.Domain ? "=" : g.Key).Append('\t')
                       .Append(g.OwnUrl == null ? "=" : NexusEsc(g.OwnUrl)).Append('\t').Append(g.Mods).Append('\t').Append(g.Downloads).Append('\n');
-                byte[] b = new UTF8Encoding(false, true).GetBytes("00000000\n" + sb);   // (throws on text UTF-8 can't hold)
+                byte[] b = new UTF8Encoding(false, true).GetBytes("00000000\n" + sb);
                 Encoding.ASCII.GetBytes(Fnv(b, 9).ToString("x8"), 0, 8, b, 0);
                 File.WriteAllBytes(tmp, b);
                 if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
@@ -369,7 +364,7 @@ namespace KippixHelper
             return true;
         }
 
-        /// <summary>The list's games: name, page, number of mods and downloads (whatever of those it has). Returns them in order, or null if there are none.</summary>
+        /// <summary>The list's games: name, page, number of mods and downloads (whatever of those it has).</summary>
         private static List<NexusGame> ParseNexusGames(string json)
         {
             object root = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json);
