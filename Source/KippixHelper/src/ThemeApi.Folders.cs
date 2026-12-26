@@ -1384,8 +1384,29 @@ namespace KippixHelper
             return new HashSet<Guid>(all.Where(g => installed == 0 || (installed == 1) == g.IsInstalled).Select(g => g.Id));
         }
 
+        /// <summary>The ids in one list, once per refresh. Same lists as BoardSourceGames, whose order a folder doesn't need.</summary>
+        private HashSet<Guid> FolderSourceSet(string key, List<Game> all, Dictionary<string, GameShelf> shelves, Dictionary<string, HashSet<Guid>> sourceBy)
+        {
+            HashSet<Guid> set;
+            if (sourceBy.TryGetValue(key, out set)) return set;
+            Func<Game, bool> has = null;
+            switch (key)
+            {
+                case "all":
+                case "random": has = g => true; break;
+                case "played": has = g => LastPlayedNow(g).HasValue; break;
+                case "favourites": has = IsFavouriteNow; break;
+                case "recent": has = g => g.Added.HasValue; break;
+                case "installed": has = g => g.IsInstalled; break;
+                case "never": has = g => g.Playtime == 0; break;
+            }
+            set = new HashSet<Guid>(has != null ? all.Where(has).Select(g => g.Id) : BoardSourceGames(key, all, null, null, shelves));
+            sourceBy[key] = set;
+            return set;
+        }
+
         /// <summary>One folder's games (safe from any thread): each list on its own, then the games picked by hand.</summary>
-        private FolderResult FolderCompute(FolderJob j, List<Game> all, Dictionary<string, HashSet<Guid>> allowedBy, Dictionary<string, GameShelf> shelves)
+        private FolderResult FolderCompute(FolderJob j, List<Game> all, Dictionary<string, HashSet<Guid>> allowedBy, Dictionary<string, HashSet<Guid>> sourceBy, Dictionary<string, GameShelf> shelves)
         {
             var r = new FolderResult { Sig = j.Sig };
             int inst = j.Installed < 0 || j.Installed > 2 ? 0 : j.Installed;
@@ -1399,7 +1420,7 @@ namespace KippixHelper
                 var set = new HashSet<Guid>();
                 try
                 {
-                    foreach (var id in BoardSourceGames(k, all, null, null, shelves))   // (the Library tile's lists)
+                    foreach (var id in FolderSourceSet(k, all, shelves, sourceBy))   // (the Library tile's lists)
                         if (allowed.Contains(id)) set.Add(id);
                 }
                 catch (Exception ex) { logger.Warn("Kippix: folder list " + k + ": " + ex.Message); }   // (one list that can't be read doesn't empty the folder)
@@ -1428,7 +1449,7 @@ namespace KippixHelper
             {
                 var job = FolderJobFor(f);
                 var all = FolderLibrary();
-                r = FolderCompute(job, all, new Dictionary<string, HashSet<Guid>>(), FolderShelves(new[] { job }));
+                r = FolderCompute(job, all, new Dictionary<string, HashSet<Guid>>(), new Dictionary<string, HashSet<Guid>>(), FolderShelves(new[] { job }));
                 folderCache[f.Id] = r;
                 return r;
             }
@@ -1457,7 +1478,8 @@ namespace KippixHelper
                 {
                     var all = FolderLibrary();
                     var allowedBy = new Dictionary<string, HashSet<Guid>>();
-                    foreach (var j in jobs) done.Add(new KeyValuePair<string, FolderResult>(j.Id, FolderCompute(j, all, allowedBy, shelves)));
+                    var sourceBy = new Dictionary<string, HashSet<Guid>>();
+                    foreach (var j in jobs) done.Add(new KeyValuePair<string, FolderResult>(j.Id, FolderCompute(j, all, allowedBy, sourceBy, shelves)));
                 }
                 catch (Exception ex) { logger.Warn("Kippix: folder games: " + ex.Message); }
                 OnUi(() => { if (gen == folderWorkGen) FolderResultsArrived(done); });
