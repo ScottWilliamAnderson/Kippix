@@ -111,7 +111,7 @@ namespace KippixHelper
 
         private void InitPages()
         {
-            PageRows = new ObservableCollection<PageRow>();
+            PageRows = pageRows = new PageRowFill(LoadRowThumbs);   // (PageRowFill.cs)
             PageTiles = new ObservableCollection<PageTile>();
             PageChips = new ObservableCollection<PickRow>();
             PageStats = new List<PageStat>();
@@ -348,6 +348,7 @@ namespace KippixHelper
             pageStack.Clear();
             pageKey = "";
             pageGen++;   // anything still loading for a page is dropped
+            pageRows.Stop();
             LeaveHub();
             CommunityChrome();
             Notify("IsControllerPage");
@@ -440,7 +441,7 @@ namespace KippixHelper
         private void LoadPageImages()
         {
             int gen = pageGen;
-            var rows = PageRows.Where(r => !string.IsNullOrEmpty(r.ImagePath) && r.Thumb == null).ToList();
+            var rows = pageRows.Shown.Where(r => !string.IsNullOrEmpty(r.ImagePath) && r.Thumb == null).ToList();
             var tiles = PageTiles.Where(t => !string.IsNullOrEmpty(t.CoverPath) && t.Cover == null).ToList();
             if (rows.Count == 0 && tiles.Count == 0) return;
             KippixShared.SafeWork.Queue(_ =>
