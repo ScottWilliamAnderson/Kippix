@@ -79,10 +79,10 @@ namespace KippixHelper
         /// <summary>LB / RB (or the arrows on screen): previous or next achievement in the current list.</summary>
         private void StepAchItem(int delta)
         {
-            if (achPage != "item" || achItemRow == null || AchItems.Count == 0) return;
-            int i = AchItems.IndexOf(achItemRow);
-            int j = i < 0 ? 0 : (i + delta + AchItems.Count) % AchItems.Count;
-            achItemRow = AchItems[j];
+            if (achPage != "item" || achItemRow == null || achCards.All.Count == 0) return;
+            int i = achCards.All.IndexOf(achItemRow);
+            int j = i < 0 ? 0 : (i + delta + achCards.All.Count) % achCards.All.Count;
+            achItemRow = achCards.All[j];
             achReveal = false;
             FillAchDetail();
         }
@@ -121,8 +121,8 @@ namespace KippixHelper
             AchDetailProgressText = HasAchDetailProgress ? string.Format(Loc("LOC_KX_Progress", "Progress  {0} / {1}"), i.ProgressNum.Value, i.ProgressDenom.Value) : "";
             AchDetailProgressWidth = HasAchDetailProgress ? Math.Min(1.0, (double)i.ProgressNum.Value / i.ProgressDenom.Value) * 420 : 0;
 
-            int pos = AchItems.IndexOf(row);
-            AchDetailPosition = pos >= 0 ? (pos + 1) + " / " + AchItems.Count : "";
+            int pos = achCards.All.IndexOf(row);
+            AchDetailPosition = pos >= 0 ? (pos + 1) + " / " + achCards.All.Count : "";
 
             RefreshAchGuide();
             NotifyAchDetail();

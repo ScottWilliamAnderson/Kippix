@@ -218,7 +218,9 @@ namespace KippixHelper
         private bool storeListHooked;
         private bool storeSettingsFromStore;
 
-        public ObservableCollection<StoreItem> StoreItems { get; private set; }
+        public ObservableCollection<StoreItem> StoreItems { get; private set; }   // the cards on screen so far
+        private CardFill<StoreItem> storeCards;                                   // .All: the whole list
+        private int storeCardsGen;
         public ObservableCollection<PickOption> StoreChips { get; private set; }
         public ObservableCollection<StorePrice> StorePrices { get; private set; }
         public ObservableCollection<StoreMedia> StoreMedia { get; private set; }
@@ -241,6 +243,8 @@ namespace KippixHelper
         {
             InitStoreExtras();
             StoreItems = new ObservableCollection<StoreItem>();
+            storeCards = new CardFill<StoreItem>(StoreItems, ui, () =>
+                openPanel == null || storeCardsGen != storeListGen ? (bool?)null : openPanel == "store" && storePage == "list");
             StoreChips = new ObservableCollection<PickOption>();
             StorePrices = new ObservableCollection<StorePrice>();
             StoreMedia = new ObservableCollection<StoreMedia>();
@@ -370,7 +374,7 @@ namespace KippixHelper
             storeId = "";
             storeQuery = new StoreQuery();
             storeRequest++;
-            StoreItems.Clear();
+            storeCards.Clear();
             StoreChips.Clear();
             MeasureStoreScale();
             if (libraryKeys == null) BuildLibraryKeys();   // quick, and needed for "owned" right away
@@ -427,19 +431,19 @@ namespace KippixHelper
                 StoreItem nextFocus = null;
                 if (storeId == "wishlist" && storeGame != null && FindWish(storeGame) == null)
                 {
-                    int at = StoreItems.IndexOf(storeGame);
+                    int at = storeCards.All.IndexOf(storeGame);
                     if (at >= 0)
                     {
-                        StoreItems.RemoveAt(at);
+                        storeCards.RemoveAt(at);
                         if (storeTotal > 0) storeTotal--;
                         UpdateSectionTitle();
-                        if (StoreItems.Count == 0) SetStoreStatus(Loc("LOC_KX_WishEmpty", "Your wishlist is empty. Add games with the heart on a game's page."));
-                        else nextFocus = StoreItems[Math.Min(at, StoreItems.Count - 1)];
+                        if (storeCards.All.Count == 0) SetStoreStatus(Loc("LOC_KX_WishEmpty", "Your wishlist is empty. Add games with the heart on a game's page."));
+                        else nextFocus = storeCards.All[Math.Min(at, storeCards.All.Count - 1)];
                     }
                 }
                 NotifyStore();
                 var focus = nextFocus ?? storeListFocus;
-                ui.BeginInvoke(new Action(() => { if (focus != null && StoreItems.Contains(focus)) UiTools.FocusItem("KX_StoreList", focus); else FocusPanelSoon(); }), DispatcherPriority.ContextIdle);
+                ui.BeginInvoke(new Action(() => { if (focus != null && storeCards.All.Contains(focus)) FocusStoreCard(focus); else FocusPanelSoon(); }), DispatcherPriority.ContextIdle);
                 return true;
             }
             if (storePage == "list" && IsSubList(storeId) && DlcBack()) return true;
@@ -523,7 +527,7 @@ namespace KippixHelper
         {
             int request = ++storeRequest;
             int gen = ++storeListGen;
-            StoreItems.Clear();
+            storeCards.Clear();
             storeHasMore = false;
             storeTotal = -1;
             SetStoreStatus(Loc("LOC_KX_Loading", "Loading…"));
@@ -538,7 +542,7 @@ namespace KippixHelper
                     if (request != storeRequest) return;
                     storeDoneRequest = request;
                     if (storeFocusRequest == request && !kbOpen) focusFirst = true;   // the keyboard was put away while this was loading
-                    StoreItems.Clear();
+                    storeCards.Clear();
                     if (res != null)
                     {
                         AddStoreItems(res.Items, gen);
@@ -546,16 +550,16 @@ namespace KippixHelper
                         storeTotal = res.Total;
                     }
                     UpdateSectionTitle();
-                    if (StoreItems.Count < 9 && storeHasMore) ui.BeginInvoke(new Action(LoadMoreStore), DispatcherPriority.Background);   // e.g. every game on the page is one you own
+                    if (storeCards.All.Count < 9 && storeHasMore) ui.BeginInvoke(new Action(LoadMoreStore), DispatcherPriority.Background);   // e.g. every game on the page is one you own
                     SetStoreStatus(error != null ? Loc("LOC_KX_StoreError", "The store didn't answer. Check the internet connection and try again.")
-                                 : StoreItems.Count == 0 && storeId == "wishlist" ? Loc("LOC_KX_WishEmpty", "Your wishlist is empty. Add games with the heart on a game's page.")
-                                 : StoreItems.Count == 0 ? Loc("LOC_KX_StoreNothing", "Nothing found.") : "");
+                                 : storeCards.All.Count == 0 && storeId == "wishlist" ? Loc("LOC_KX_WishEmpty", "Your wishlist is empty. Add games with the heart on a game's page.")
+                                 : storeCards.All.Count == 0 ? Loc("LOC_KX_StoreNothing", "Nothing found.") : "");
                     // only move focus if you're still looking at this list (not the browser, a game page or the picker)
                     bool here = openPanel == "store" && storePage == "list" && !storePickerOpen && gen == storeListGen;
-                    if (here && focusFirst && StoreItems.Count > 0)
+                    if (here && focusFirst && storeCards.All.Count > 0)
                     {
-                        var first = StoreItems[0];   // read now: the list may change before the focus call runs
-                        ui.BeginInvoke(new Action(() => { if (openPanel == "store" && storePage == "list") UiTools.FocusItem("KX_StoreList", first); }), DispatcherPriority.ContextIdle);
+                        var first = storeCards.All[0];   // read now: the list may change before the focus call runs
+                        ui.BeginInvoke(new Action(() => { if (openPanel == "store" && storePage == "list") FocusStoreCard(first); }), DispatcherPriority.ContextIdle);
                     }
                     else if (here && focusFirst) FocusPanelSoon();
                 });
@@ -564,7 +568,8 @@ namespace KippixHelper
 
         private void AddStoreItems(IEnumerable<StoreItem> items, int gen)
         {
-            var have = new HashSet<string>(StoreItems.Select(i => i.Store + "|" + i.Id));
+            var added = new List<StoreItem>();
+            var have = new HashSet<string>(storeCards.All.Select(i => i.Store + "|" + i.Id));
             foreach (var i in items)
             {
                 var item = i;
@@ -574,9 +579,18 @@ namespace KippixHelper
                 if (settings.StoreHideOwned && item.IsOwned && storeId != "wishlist") continue;
                 if (HidesFree && item.PriceText == Loc("LOC_KX_StoreFree", "Free")) continue;
                 item.OpenCommand = new RelayCommand(__ => { storeGameFrom = "list"; OpenStoreGame(item); });
-                StoreItems.Add(item);
+                added.Add(item);
                 LoadItemThumb(item, gen);
             }
+            storeCardsGen = gen;
+            storeCards.Append(added);
+        }
+
+        /// <summary>Highlights a card of the list, also one that isn't on screen yet.</summary>
+        private void FocusStoreCard(StoreItem item)
+        {
+            if (storeCards.Through(item)) UiTools.LayoutNow("KX_StoreList");
+            UiTools.FocusItem("KX_StoreList", item);
         }
 
         /// <summary>The next page, when you reach the last rows of the list.</summary>
@@ -597,10 +611,10 @@ namespace KippixHelper
                     if (request != storeRequest || res == null) return;
                     storePageNo = page;
                     storeHasMore = res.HasMore;
-                    int before = StoreItems.Count;
+                    int before = storeCards.All.Count;
                     AddStoreItems(res.Items, gen);
-                    if (StoreItems.Count - before < 3 && storeHasMore) ui.BeginInvoke(new Action(LoadMoreStore), DispatcherPriority.Background);
-                    if (StoreItems.Count > 0 && before == 0) SetStoreStatus("");
+                    if (storeCards.All.Count - before < 3 && storeHasMore) ui.BeginInvoke(new Action(LoadMoreStore), DispatcherPriority.Background);
+                    if (storeCards.All.Count > 0 && before == 0) SetStoreStatus("");
                 });
             });
         }
@@ -617,8 +631,8 @@ namespace KippixHelper
                 var item = fe != null ? fe.DataContext as StoreItem : null;
                 if (item == null) return;
                 storeListFocus = item;
-                int index = StoreItems.IndexOf(item);
-                if (index >= 0 && index >= StoreItems.Count - 9) LoadMoreStore();   // the last three rows
+                int index = storeCards.All.IndexOf(item);
+                if (index >= 0 && index >= storeCards.All.Count - 9) LoadMoreStore();   // the last three rows
             }), true);
         }
 
@@ -926,10 +940,10 @@ namespace KippixHelper
                              storeSearchShown = null;
                              if (openPanel != "store" || storePage != "list") return;
                              if (storeDoneRequest != storeRequest) storeFocusRequest = storeRequest;   // still loading (the last letters were just sent): the results get the highlight when they come
-                             else if (StoreItems.Count > 0)
+                             else if (storeCards.All.Count > 0)
                              {
-                                 var first = StoreItems[0];
-                                 ui.BeginInvoke(new Action(() => { if (openPanel == "store" && storePage == "list") UiTools.FocusItem("KX_StoreList", first); }), DispatcherPriority.ContextIdle);
+                                 var first = storeCards.All[0];
+                                 ui.BeginInvoke(new Action(() => { if (openPanel == "store" && storePage == "list") FocusStoreCard(first); }), DispatcherPriority.ContextIdle);
                              }
                          }, 80);
         }
@@ -960,7 +974,7 @@ namespace KippixHelper
                 if (text.Length > 0 && storeQuery.Sort == "free") storeQuery.Sort = "";
                 ReloadStoreList(done);
             }
-            else if (done) ui.BeginInvoke(new Action(() => { if (StoreItems.Count > 0) UiTools.FocusItem("KX_StoreList", StoreItems[0]); }), DispatcherPriority.ContextIdle);
+            else if (done) ui.BeginInvoke(new Action(() => { if (storeCards.All.Count > 0) FocusStoreCard(storeCards.All[0]); }), DispatcherPriority.ContextIdle);
         }
 
         private void AskEpicSearch()

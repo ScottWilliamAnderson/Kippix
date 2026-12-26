@@ -199,6 +199,13 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
+        /// <summary>Lays a list out now, so cards just added to it can take the highlight.</summary>
+        public static void LayoutNow(string listName)
+        {
+            var list = FindByName(MainWindow(), listName);
+            if (list != null) list.UpdateLayout();
+        }
+
         /// <summary>Focuses the first button in the row of an ItemsControl that shows the given item (scrolling it into view).</summary>
         public static void FocusItem(string listName, object item)
         {

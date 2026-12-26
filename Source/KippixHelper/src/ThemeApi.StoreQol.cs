@@ -230,14 +230,14 @@ namespace KippixHelper
 
         private void RemoveFromWishlistPage(StoreItem item)
         {
-            int at = StoreItems.IndexOf(item);
+            int at = storeCards.All.IndexOf(item);
             if (at < 0) return;
-            StoreItems.RemoveAt(at);
+            storeCards.RemoveAt(at);
             if (storeTotal > 0) storeTotal--;
             UpdateSectionTitle();
-            if (StoreItems.Count == 0) { SetStoreStatus(Loc("LOC_KX_WishEmpty", "Your wishlist is empty. Add games with the heart on a game's page.")); FocusPanelSoon(); return; }
-            var next = StoreItems[Math.Min(at, StoreItems.Count - 1)];
-            ui.BeginInvoke(new Action(() => UiTools.FocusItem("KX_StoreList", next)), DispatcherPriority.ContextIdle);
+            if (storeCards.All.Count == 0) { SetStoreStatus(Loc("LOC_KX_WishEmpty", "Your wishlist is empty. Add games with the heart on a game's page.")); FocusPanelSoon(); return; }
+            var next = storeCards.All[Math.Min(at, storeCards.All.Count - 1)];
+            ui.BeginInvoke(new Action(() => FocusStoreCard(next)), DispatcherPriority.ContextIdle);
         }
 
         // =====================================================================
@@ -344,10 +344,10 @@ namespace KippixHelper
             if (item == null) return false;
             if (storePage == "list")
             {
-                int i = StoreItems.IndexOf(item);
+                int i = storeCards.All.IndexOf(item);
                 if (i < 0) return false;
-                int to = Math.Max(0, Math.Min(StoreItems.Count - 1, i + dir * 8));   // two rows of four
-                if (to != i) { PlaySound("move"); UiTools.FocusItem("KX_StoreList", StoreItems[to]); }
+                int to = Math.Max(0, Math.Min(storeCards.All.Count - 1, i + dir * 8));   // two rows of four
+                if (to != i) { PlaySound("move"); FocusStoreCard(storeCards.All[to]); }
                 return true;
             }
             if (storePage == "home" && StoreRows != null)
