@@ -341,13 +341,15 @@ namespace KippixHelper
                 layer.Children.Add(stage);
 
                 // the picture, the same as the launch screen: what the game's background is (else its wide art), the shade at the bottom
-                ImageSource bg = null;
                 if (g != null)
                 {
-                    bg = LaunchFile(g.BackgroundImage);
-                    if (bg == null) { string wide = WideArtPath(g); if (wide != null) bg = Images.LoadUncached(wide, 0); }
+                    var bg = new Image { Stretch = Stretch.UniformToFill };
+                    stage.Children.Add(bg);
+                    string file = LaunchFile(g.BackgroundImage);
+                    int sw, sh;
+                    LaunchScreenPixels(out sw, out sh);
+                    KippixShared.SafeWork.Queue(_ => { string from; var pic = LaunchArt.Read(file, () => WideArtPath(g), sw, sh, out from); OnUi(() => bg.Source = pic); });
                 }
-                if (bg != null) stage.Children.Add(new Image { Source = bg, Stretch = Stretch.UniformToFill });
                 var shade = new Border { Background = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0, 0, 0, 0), 0.55), new GradientStop(Color.FromArgb(0xB3, 0, 0, 0), 1) }, 90) };
                 stage.Children.Add(shade);
 
