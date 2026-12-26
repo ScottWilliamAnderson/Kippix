@@ -69,7 +69,7 @@ namespace KippixHelper
             var d = new Dictionary<string, string>();
             foreach (var f in HistoryFields)
             {
-                try { d[f.Name] = js.Serialize(f.GetValue(settings)); }
+                try { d[f.Name] = presetTexts.Of(f.Name, settings, js) ?? js.Serialize(f.GetValue(settings)); }
                 catch (Exception) { }   // (a list a background job is changing: next time)
             }
             foreach (string name in HistoryDicts)
@@ -81,6 +81,92 @@ namespace KippixHelper
                     d[name + DictSep + e.Key] = js.Serialize(e.Value);
             }
             return d;
+        }
+
+        private readonly PresetTexts presetTexts = new PresetTexts();
+
+        // presets are changed in place, so only a comparison with a private copy shows a change
+        private sealed class PresetTexts
+        {
+            private Dictionary<string, PresetSlot> presets;
+            private PresetSlot game;
+            private string fields, presetsText, gameText, fieldsText;
+
+            internal void Clear() { presets = null; game = null; fields = presetsText = gameText = fieldsText = null; }
+
+            internal string Of(string name, HelperSettings s, JavaScriptSerializer js)
+            {
+                if (!Comparable) return null;
+                switch (name)
+                {
+                    case "Presets":
+                        if (presetsText == null || !Same(presets, s.Presets, Same))
+                        {
+                            var c = CopyOf(s.Presets, CopyOf);
+                            presetsText = js.Serialize(c);
+                            presets = c;
+                        }
+                        return presetsText;
+                    case "GamePreset":
+                        if (gameText == null || !Same(game, s.GamePreset))
+                        {
+                            var c = CopyOf(s.GamePreset);
+                            gameText = js.Serialize(c);
+                            game = c;
+                        }
+                        return gameText;
+                    case "PresetBase":
+                        if (fieldsText == null || fields != s.PresetBase)
+                        {
+                            fieldsText = js.Serialize(s.PresetBase);
+                            fields = s.PresetBase;
+                        }
+                        return fieldsText;
+                    default: return null;
+                }
+            }
+
+            // false once PresetSlot has a field that Same and CopyOf don't know
+            private static readonly bool Comparable = AllKnown();
+
+            private static bool AllKnown()
+            {
+                const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                var texts = new[] { "Chosen", "Own", "Cur", "Fp", "Custom", "CustomFrom" };
+                var all = typeof(PresetSlot).GetFields(any);
+                return all.Length == texts.Length + 1 && typeof(PresetSlot).GetProperties(any).Length == 0
+                    && all.All(f => f.Name == "Saved" ? f.FieldType == typeof(Dictionary<string, string>) : f.FieldType == typeof(string) && texts.Contains(f.Name));
+            }
+
+            private static bool Same(PresetSlot a, PresetSlot b)
+            {
+                if (a == null || b == null) return a == b;
+                return a.Chosen == b.Chosen && a.Own == b.Own && a.Cur == b.Cur && a.Fp == b.Fp && a.Custom == b.Custom && a.CustomFrom == b.CustomFrom
+                    && Same(a.Saved, b.Saved, string.Equals);
+            }
+
+            private static bool Same<T>(Dictionary<string, T> a, Dictionary<string, T> b, Func<T, T, bool> same)
+            {
+                if (a == null || b == null) return a == b;
+                if (a.Count != b.Count) return false;
+                using (var x = a.GetEnumerator())
+                    foreach (var y in b)
+                        if (!x.MoveNext() || x.Current.Key != y.Key || !same(x.Current.Value, y.Value)) return false;
+                return true;
+            }
+
+            private static PresetSlot CopyOf(PresetSlot p)
+            {
+                return p == null ? null : new PresetSlot { Chosen = p.Chosen, Own = p.Own, Cur = p.Cur, Fp = p.Fp, Custom = p.Custom, CustomFrom = p.CustomFrom, Saved = CopyOf(p.Saved, x => x) };
+            }
+
+            private static Dictionary<string, T> CopyOf<T>(Dictionary<string, T> d, Func<T, T> one)
+            {
+                if (d == null) return null;
+                var c = new Dictionary<string, T>(d.Count);
+                foreach (var kv in d) c.Add(kv.Key, one(kv.Value));
+                return c;
+            }
         }
 
         private static string ScreenOfKey(string key)
@@ -171,6 +257,7 @@ namespace KippixHelper
             if (historyApplying) return;
             undoSteps.Clear();
             redoSteps.Clear();
+            presetTexts.Clear();
             editBase = null;
         }
 
@@ -210,7 +297,7 @@ namespace KippixHelper
                 PutHistoryValues(redo ? st.After : st.Before);
                 SaveSettings();
             }
-            finally { historyApplying = false; }
+            finally { historyApplying = false; presetTexts.Clear(); }
             try { AfterHistory(keys); } catch (Exception ex) { logger.Warn("Kippix: undo: " + ex.Message); }
             try { editBase = EditSnapshot(); } catch (Exception) { editBase = null; }
             PlaySound("move");
