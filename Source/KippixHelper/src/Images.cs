@@ -39,7 +39,7 @@ namespace KippixHelper
             bool mine = false;
             lock (flights)
             {
-                if (cache.TryGetValue(key, out hit)) return hit;   // (landed since)
+                if (cache.TryGetValue(key, out hit)) return hit;
                 if (!flights.TryGetValue(key, out flight)) { flights[key] = flight = new Flight(); mine = true; }
             }
             if (!mine) return flight.Owner == Thread.CurrentThread ? Decode(path, width) : flight.Wait();
@@ -60,10 +60,9 @@ namespace KippixHelper
             }
         }
 
-        /// <summary>A picture being decoded: whoever else asks for it meanwhile waits for this one.</summary>
         private sealed class Flight
         {
-            public readonly Thread Owner = Thread.CurrentThread;   // (a waiting UI thread can be re-entered: it must never wait for itself)
+            public readonly Thread Owner = Thread.CurrentThread;   // a waiting UI thread can be re-entered: it must never wait for itself
             public ImageSource Picture;
             private bool landed;
 
@@ -71,10 +70,9 @@ namespace KippixHelper
             public ImageSource Wait() { lock (this) { while (!landed) Monitor.Wait(this); return Picture; } }
         }
 
-        // lock order: flights, then the cache's own lock (which never calls back out here)
+        // lock order: flights, then the cache's own lock
         private static readonly Dictionary<string, Flight> flights = new Dictionary<string, Flight>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>False once Forget has dropped it: its picture is the old one. (The caller holds the lock.)</summary>
         private static bool InFlight(string key, Flight flight)
         {
             Flight now;
@@ -135,8 +133,7 @@ namespace KippixHelper
             }
         }
 
-        // a BitmapImage holds on to the whole file it came from: a 5 MB background shown 640 pixels across would stay 6 MB,
-        // and a 300 KB cover shown 300 across is mostly file. Under a tenth of the pixels it isn't worth the copy.
+        // a BitmapImage holds on to the whole file it came from: a 5 MB background shown 640 pixels across would stay 6 MB
         private const int BigFile = 512 * 1024;
 
         private static long PixelBytes(BitmapSource bmp) { return (long)bmp.PixelWidth * bmp.PixelHeight * bmp.Format.BitsPerPixel / 8; }
@@ -144,7 +141,7 @@ namespace KippixHelper
         /// <summary>Just the decoded pixels, without the file behind them.</summary>
         private static BitmapSource PixelsOnly(BitmapSource bmp)
         {
-            IntPtr pixels = IntPtr.Zero;   // (not a byte[]: a large one per cover would break up a 32-bit heap)
+            IntPtr pixels = IntPtr.Zero;   // not a byte[]: a large one per cover would break up a 32-bit heap
             try
             {
                 int stride = (bmp.PixelWidth * bmp.Format.BitsPerPixel + 7) / 8, size = checked(stride * bmp.PixelHeight);
