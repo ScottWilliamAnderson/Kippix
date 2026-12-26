@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -240,12 +241,12 @@ namespace KippixHelper
         {
             string path = AccentPathOf(game);
             lastAccentPath = path;
-            if (settings.AccentFromGame) { ApplyAccentFor(path, false); AccentWarmAround(); }
+            if (settings.AccentFromGame && !FolderBgBlack) { ApplyAccentFor(path, false); AccentWarmAround(); AccentLibrarySoon(); }
             // the zoom couldn't start yet (the background wasn't there) or the background was rebuilt: start it now
             if (settings.BackgroundMotion && !settings.BackgroundStill && !gameRunningNow && (motionScale == null || motionTarget == null || !ReferenceEquals(motionTarget.RenderTransform, motionScale))) ApplyBackgroundMotion();
         }
 
-        // 0.81: each picture's colour is worked out once (kept for the session), and the cards either side of the highlighted
+        // 0.81: each picture's colour is worked out once (kept in accent-colours.json), and the cards either side of the highlighted
         // one are worked out ahead while you browse, so the glow changes the moment a card is highlighted
         private readonly Dictionary<string, Color?> accentColours = new Dictionary<string, Color?>(StringComparer.OrdinalIgnoreCase);
         private int accentWarmGen;
@@ -257,19 +258,10 @@ namespace KippixHelper
             lock (accentColours) return accentColours.TryGetValue(path, out c);
         }
 
-        private Color? AccentColourOf(string path)
-        {
-            Color? c;
-            if (AccentCached(path, out c)) return c;
-            try { c = DominantColour(path); } catch (Exception) { c = null; }
-            lock (accentColours) { if (accentColours.Count > 1500) accentColours.Clear(); accentColours[path] = c; }
-            return c;
-        }
-
-        // Putting a colour on costs about 40 ms on the screen's thread (everything drawn with the accent hears of it), and on the
-        // home screen that was in every move, before the highlight could be drawn on the next game. A game highlighted in
-        // passing doesn't get its colour now: the colour goes on once the highlight has rested on a game.
-        private const int AccentRestMs = 160;
+        // moves closer together than this are a held button: only the game it stops on gets its colour
+        private const int AccentRestMs = 120;
+        private string accentMovePath;
+        private int accentMovedAt;
         private DispatcherTimer accentRest;
         private string accentRestPath;
         private int accentRestGen;
@@ -277,7 +269,7 @@ namespace KippixHelper
         private void ApplyAccentFor(string path, bool now)
         {
             if (!settings.AccentFromGame || ui == null) return;
-            if (!now && IsFullscreen && !detailsOpen)
+            if (!now && IsFullscreen && !detailsOpen && AccentMovingFast(path))
             {
                 accentRestPath = path;
                 accentRestGen = ++accentGen;   // (a colour still being worked out for the game before isn't put on)
@@ -307,7 +299,16 @@ namespace KippixHelper
             {
                 Color? c = AccentColourOf(path);
                 OnUi(() => { if (gen == accentGen && settings.AccentFromGame) SetAccent(c.HasValue ? Tint(c.Value, strength) : LookBaseAccent()); });   // (no colour: the look pack's accent)
+                if (accentLibraryDone) AccentSave();
             });
+        }
+
+        private bool AccentMovingFast(string path)
+        {
+            int t = Environment.TickCount;
+            bool fast = unchecked((uint)(t - accentMovedAt)) < AccentRestMs;
+            if (path != accentMovePath) { accentMovePath = path; accentMovedAt = t; }
+            return fast;
         }
 
         /// <summary>The colours of the cards near the highlighted one, worked out ahead (small pictures, one at a time, stops when you move on).</summary>
@@ -318,7 +319,15 @@ namespace KippixHelper
                 var win = Application.Current != null ? Application.Current.MainWindow : null;
                 var list = win != null ? PreviewList(win) : null;
                 if (list == null || list.SelectedItem == null) return;
-                int i = list.Items.IndexOf(list.SelectedItem);
+                AccentWarmAround(list, list.Items.IndexOf(list.SelectedItem));
+            }
+            catch (Exception) { }
+        }
+
+        private void AccentWarmAround(ListBox list, int i)
+        {
+            try
+            {
                 if (i < 0) return;
                 var paths = new List<string>();
                 foreach (int d in new[] { 1, -1, 2, -2, 3, -3, 4, -4, 5, 6 })
@@ -343,16 +352,18 @@ namespace KippixHelper
             {
                 foreach (var p in paths)
                 {
-                    if (gen != accentWarmGen) return;
+                    if (gen != accentWarmGen) break;
                     AccentColourOf(p);
                 }
+                if (accentLibraryDone) AccentSave();
             });
         }
 
         /// <summary>The most colourful hue in the picture (ignoring greys, very dark and blown-out bits).</summary>
-        private static Color? DominantColour(string path)
+        private static Color? DominantColour(string path, out bool readable)
         {
             var src = Images.LoadUncached(path, 64) as BitmapSource;   // (0.82: not kept in the shared picture cache: working colours out ahead would push the covers out of it)
+            readable = src != null;
             if (src == null) return null;
             var bmp = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
             int w = bmp.PixelWidth, h = bmp.PixelHeight;

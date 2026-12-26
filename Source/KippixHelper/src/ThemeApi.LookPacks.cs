@@ -250,20 +250,6 @@ namespace KippixHelper
             return b;
         }
 
-        /// <summary>The card glow's colour (0.82): KX_CardGlowBrush in Constants.xaml, which the glows bind to, recoloured in place.</summary>
-        private void PutGlowColour(Color c)
-        {
-            try
-            {
-                var app = Application.Current;
-                var b = app != null ? app.TryFindResource("KX_CardGlowBrush") as SolidColorBrush : null;
-                if (b != null && !b.IsFrozen) { if (b.Color != c) b.Color = c; return; }
-                if (b != null && !glowFrozenLogged) { glowFrozenLogged = true; logger.Warn("Kippix: the card glow's brush is frozen: its colour can't follow the accent"); }
-            }
-            catch (Exception ex) { logger.Warn("Kippix: card glow colour: " + ex.Message); }
-        }
-        private bool glowFrozenLogged;
-
         private void LookPut(string key, object value, string sig)
         {
             if (settings.HighContrast && Array.IndexOf(ContrastKeys, key) >= 0) return;
@@ -407,7 +393,7 @@ namespace KippixHelper
                 Color ring = string.IsNullOrEmpty(L.CardBorderColor) ? accent : HexOr(L.CardBorderColor, accent);
                 LivePut("KX_CardRingBrush", ring, ToHex(ring));
                 Color glow = L.GlowStyle == 3 ? Colors.Black : string.IsNullOrEmpty(L.GlowColor) ? accent : HexOr(L.GlowColor, Colors.White);
-                PutGlowColour(glow);
+                LivePut("KX_CardGlowBrush", glow, ToHex(glow));
                 // the highlight on rows and buttons
                 switch (L.Highlight)
                 {

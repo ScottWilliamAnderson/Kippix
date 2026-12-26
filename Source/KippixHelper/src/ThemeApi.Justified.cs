@@ -382,6 +382,12 @@ namespace KippixHelper
                 try { Keyboard.Focus(c); }
                 finally { justFocusing = false; }
             }
+            if (settings.AccentFromGame && !FolderBgBlack)
+            {
+                lastAccentPath = AccentPathOf(FolderEntryGame(justPending));
+                ApplyAccentFor(lastAccentPath, false);
+                AccentWarmAround(list, index);
+            }
             LibraryHeaderFor(justPending);
             if (justRestTimer == null)
             {
