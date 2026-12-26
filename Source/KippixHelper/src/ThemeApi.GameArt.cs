@@ -112,7 +112,7 @@ namespace KippixHelper
 
         private static byte[] SgdbDownload(string url)
         {
-            using (var web = new KippixWebClient(15000, 20000))   // (up to 40 MB)
+            using (var web = new KippixWebClient(15000, 20000))
             {
                 web.Headers[HttpRequestHeader.UserAgent] = "Kippix";
                 var b = web.DownloadData(url);

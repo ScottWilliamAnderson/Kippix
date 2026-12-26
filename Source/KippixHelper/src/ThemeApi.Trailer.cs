@@ -883,7 +883,7 @@ namespace KippixHelper
             return null;
         }
 
-        // as many as the connections to one host: queued inside .NET instead, the wait would count against the timeout
+        // matches the per-host connection limit: queued inside .NET, the wait would count against the timeout
         private static readonly SemaphoreSlim trailerSlots = new SemaphoreSlim(12);
 
         private static T TrailerWeb<T>(Func<WebClient, T> get)

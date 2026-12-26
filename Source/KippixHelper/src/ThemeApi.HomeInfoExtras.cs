@@ -311,9 +311,8 @@ namespace KippixHelper
             t.Start();
         }
 
-        // offline: Steam is left alone for 10 s, then 20, 40 and 60 (or until the network changes), whichever game it's for
         private const long PlayersNotAsked = -2;
-        private static DateTime playersQuietUntil = DateTime.MinValue;   // these three: under playersCache's lock
+        private static DateTime playersQuietUntil = DateTime.MinValue;   // this and the two below: under playersCache's lock
         private static int playersMisses, playersQuietNet;
 
         private static int PlayersQuietMs()
@@ -326,14 +325,13 @@ namespace KippixHelper
             lock (playersCache)
             {
                 if (answered) { playersMisses = 0; playersQuietUntil = DateTime.MinValue; return; }
-                if (DateTime.UtcNow < playersQuietUntil && playersQuietNet == WebHosts.Changes) return;   // (asked at the same time as the last miss)
+                if (DateTime.UtcNow < playersQuietUntil && playersQuietNet == WebHosts.Changes) return;
                 playersQuietNet = WebHosts.Changes;
                 playersQuietUntil = DateTime.UtcNow.AddSeconds(Math.Min(60, 10 << Math.Min(playersMisses++, 3)));
             }
         }
 
-        /// <summary>The number playing now (from the cache when it's under 5 minutes old; 0 for a day when Steam has no such
-        /// game); -1 when Steam couldn't be asked, PlayersNotAsked while offline.</summary>
+        /// <summary>The number playing now (from the cache when it's under 5 minutes old); -1 when Steam couldn't be asked.</summary>
         private void PlayersCountAsync(string appId, Action<long> done)
         {
             PlayersCacheEntry hit;

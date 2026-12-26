@@ -1445,7 +1445,7 @@ namespace KippixHelper
 
         // ---------------- web helpers ----------------
 
-        /// <summary>Gives up after 20 seconds (the default is 100, which left the Store saying "Loading…" far too long).</summary>
+        /// <summary>A WebClient that gives up after 20 seconds (the default is 100, which left the Store saying "Loading…" far too long).</summary>
         private static WebClient StoreWeb()
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
