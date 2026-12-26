@@ -1413,6 +1413,7 @@ namespace KippixHelper
                 }
                 var panel = UiTools.FindByName(Application.Current.MainWindow, PanelElement(openPanel));
                 if (panel == null || !panel.IsAncestorOf(focused)) return;
+                if ((e.Key == Key.Up || e.Key == Key.Down) && PickerStep(fe, e.Key == Key.Up ? -1 : 1)) { e.Handled = true; return; }
 
                 FocusNavigationDirection dir = e.Key == Key.Up ? FocusNavigationDirection.Up
                                              : e.Key == Key.Down ? FocusNavigationDirection.Down
@@ -1691,6 +1692,7 @@ namespace KippixHelper
 
         private void NotifyPanels()
         {
+            PickerFillFollow();
             Notify("IsOptionsOpen");
             Notify("IsDownloadsOpen");
             Notify("IsDiscordOpen");
@@ -2096,6 +2098,7 @@ namespace KippixHelper
             if (page == "homerows") page = "cards";   // 0.34: Rows and grid is part of the Cards page
             StopMoving();
             optionsPage = page ?? "";
+            PickerFillFollow();
             if (freeResumePage != null && !IsPageUnder(optionsPage, freeResumePage)) freeResumePage = null;   // went somewhere else: B works as usual
             if (optionsPage == "storeopts" || optionsPage == "storetiles" || optionsPage == "storerows") { BuildStoreToggles(); NotifyStoreSettings(); }
             if (optionsPage == "storeopts") CheckSteamSignInSoon();
