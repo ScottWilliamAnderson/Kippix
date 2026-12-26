@@ -984,7 +984,13 @@ namespace KippixHelper
         public string Source { get; set; }
     }
 
-    public class VoiceItem
+    public abstract class DiscordPictureRow : Observable
+    {
+        private ImageSource picture;
+        public ImageSource Picture { get { return picture; } set { Set(ref picture, value, "Picture"); } }
+    }
+
+    public class VoiceItem : DiscordPictureRow
     {
         public string Name { get; set; }
         public string AvatarUrl { get; set; }
@@ -1002,7 +1008,7 @@ namespace KippixHelper
     }
 
     /// <summary>A Discord chat, server, channel or quick reply row: one shape for every list in the Discord panel.</summary>
-    public class DiscordRow
+    public class DiscordRow : DiscordPictureRow
     {
         public string Title { get; set; }
         public string Subtitle { get; set; }
@@ -1015,7 +1021,7 @@ namespace KippixHelper
         public ICommand Command { get; set; }
     }
 
-    public class MessageItem
+    public class MessageItem : DiscordPictureRow
     {
         public string Author { get; set; }
         public string Content { get; set; }
