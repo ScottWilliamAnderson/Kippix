@@ -851,7 +851,6 @@ namespace KippixHelper
             return string.Format(Loc("LOC_KX_InfoInstalled", "{0} installed"), SizeText(bytes));
         }
 
-        /// <summary>A Steam game's size as Steam has it; any other game (or when Steam doesn't say), its folder added up.</summary>
         private static long InstalledBytes(string steamId, string dir)
         {
             long bytes = 0;
@@ -867,7 +866,6 @@ namespace KippixHelper
             return bytes > 0 ? bytes : FolderWalk.Bytes(dir, 3000000);
         }
 
-        /// <summary>"SizeOnDisk" from an appmanifest; 0 when it's missing or makes no sense.</summary>
         private static long SizeOnDisk(string acf)
         {
             var m = Regex.Match(acf, "^\\s*\"SizeOnDisk\"\\s+\"([0-9]+)\"", RegexOptions.Multiline | RegexOptions.IgnoreCase);
