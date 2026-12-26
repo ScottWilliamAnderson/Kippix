@@ -242,7 +242,7 @@ namespace KippixHelper
             lastAccentPath = path;
             if (settings.AccentFromGame) { ApplyAccentFor(path, false); AccentWarmAround(); }
             // the zoom couldn't start yet (the background wasn't there) or the background was rebuilt: start it now
-            if (settings.BackgroundMotion && !settings.BackgroundStill && !gameRunningNow && (motionClock == null || motionTarget == null || !ReferenceEquals(motionTarget.RenderTransform, motionScale))) ApplyBackgroundMotion();
+            if (settings.BackgroundMotion && !settings.BackgroundStill && !gameRunningNow && (motionScale == null || motionTarget == null || !ReferenceEquals(motionTarget.RenderTransform, motionScale))) ApplyBackgroundMotion();
         }
 
         // 0.81: each picture's colour is worked out once (kept for the session), and the cards either side of the highlighted
@@ -439,9 +439,10 @@ namespace KippixHelper
 
         private ScaleTransform motionScale;
         private AnimationClock motionClock;
+        private TimeSpan motionPlayed;
         private FrameworkElement motionTarget;
         private string motionSig;
-        private bool motionPaused;
+        private bool motionPaused, homeCovered;
         private string motionWhy;
 
         private static FrameworkElement FindByTypeName(DependencyObject root, string typeName)
@@ -482,19 +483,18 @@ namespace KippixHelper
                 if (bg == null) return;
                 if (!on)
                 {
-                    if (motionClock != null) { motionClock.Controller.Stop(); motionClock = null; }
-                    if (motionScale != null) { motionScale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null); motionScale.ApplyAnimationClock(ScaleTransform.ScaleYProperty, null); }
+                    DriftHold(motionScale, ref motionClock, ref motionPlayed, ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty);
                     motionScale = null;
                     motionSig = null;
                     bg.RenderTransform = Transform.Identity;
-                    BcMotion(win, null);
+                    BcMotion(win);
                     return;
                 }
                 string sig = settings.MotionSpeed + "|" + settings.MotionAmount;
-                if (ReferenceEquals(bg, motionTarget) && motionScale != null && ReferenceEquals(bg.RenderTransform, motionScale) && sig == motionSig && motionClock != null)
+                if (ReferenceEquals(bg, motionTarget) && motionScale != null && ReferenceEquals(bg.RenderTransform, motionScale) && sig == motionSig)
                 {
-                    SetMotionPaused(motionPaused);
-                    BcMotion(win, motionClock);
+                    MotionMove();
+                    BcMotion(win);
                     return;
                 }
                 if (!ReferenceEquals(bg, motionTarget))
@@ -502,49 +502,75 @@ namespace KippixHelper
                     motionTarget = bg;
                     bg.Loaded += (s, e) => ApplyBackgroundMotion();   // the background was rebuilt: start again on the new one
                 }
-                if (motionClock != null) motionClock.Controller.Stop();
+                DriftHold(motionScale, ref motionClock, ref motionPlayed, ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty);
+                motionPlayed = TimeSpan.Zero;
                 motionSig = sig;
-                double from = motionScale != null ? motionScale.ScaleX : 1.0;
-                motionScale = new ScaleTransform(from, from);
+                motionScale = new ScaleTransform(1, 1);
                 bg.RenderTransformOrigin = new Point(0.5, 0.5);
                 bg.RenderTransform = motionScale;
-                double to = MotionZoom[Math.Max(0, Math.Min(2, settings.MotionAmount))];
-                double secs = MotionSeconds[Math.Max(0, Math.Min(3, settings.MotionSpeed))];
-                var zoom = new DoubleAnimation(1.0, to, new Duration(TimeSpan.FromSeconds(secs)))
-                {
-                    AutoReverse = true,
-                    RepeatBehavior = RepeatBehavior.Forever,
-                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-                };
-                Timeline.SetDesiredFrameRate(zoom, 30);
-                motionClock = zoom.CreateClock();
-                motionScale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, motionClock);
-                motionScale.ApplyAnimationClock(ScaleTransform.ScaleYProperty, motionClock);
-                if (motionPaused) motionClock.Controller.Pause();
-                BcMotion(win, motionClock);
-                logger.Info("Kippix: background zoom on (" + Math.Round(bg.ActualWidth) + "×" + Math.Round(bg.ActualHeight) + ", to " + to + " over " + secs + " s" + (motionPaused ? ", paused for a trailer" : "") + ")");
+                MotionMove();
+                BcMotion(win);
+                logger.Info("Kippix: background zoom on (" + Math.Round(bg.ActualWidth) + "×" + Math.Round(bg.ActualHeight) + ", to " + MotionTo + " over " + MotionSecs + " s" + (motionPaused ? ", paused for a trailer" : "") + ")");
             }
             catch (Exception ex) { logger.Warn("Kippix: background motion: " + ex.Message); }
         }
 
-        private AnimationClock bcMotionClock;
+        private double MotionTo { get { return MotionZoom[Math.Max(0, Math.Min(2, settings.MotionAmount))]; } }
+        private double MotionSecs { get { return MotionSeconds[Math.Max(0, Math.Min(3, settings.MotionSpeed))]; } }
 
-        /// <summary>(0.99) BackgroundChanger's background (over the home screen's own) zooms with it, on the same clock.</summary>
-        private void BcMotion(Window win, AnimationClock clock)
+        private void MotionMove()
+        {
+            if (motionScale == null) return;
+            if (motionPaused || homeCovered) DriftHold(motionScale, ref motionClock, ref motionPlayed, ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty);
+            else if (motionClock == null) motionClock = DriftRun(motionScale, 1.0, MotionTo, MotionSecs, motionPlayed, ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty);
+        }
+
+        private void DriftCovered(bool covered)
+        {
+            if (covered == homeCovered) return;
+            homeCovered = covered;
+            MotionMove();
+            DepthMove();
+        }
+
+        // key frames, not AutoReverse: CurrentTime then also gives the direction
+        private static AnimationClock DriftRun(Animatable on, double from, double to, double secs, TimeSpan played, params DependencyProperty[] props)
+        {
+            var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+            var a = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever, BeginTime = -played };
+            a.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            a.KeyFrames.Add(new EasingDoubleKeyFrame(to, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(secs)), ease));
+            a.KeyFrames.Add(new EasingDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(secs * 2)), ease));
+            Timeline.SetDesiredFrameRate(a, 30);
+            var clock = a.CreateClock();
+            foreach (var p in props) on.ApplyAnimationClock(p, clock);
+            return clock;
+        }
+
+        private static void DriftHold(Animatable on, ref AnimationClock clock, ref TimeSpan played, params DependencyProperty[] props)
+        {
+            if (on == null || clock == null) return;
+            played = clock.CurrentTime ?? played;
+            foreach (var p in props)
+            {
+                on.SetValue(p, on.GetValue(p));   // bake in the current value: a paused clock would keep WPF ticking
+                on.ApplyAnimationClock(p, null);
+            }
+            clock.Controller.Stop();
+            clock.Controller.Remove();
+            clock = null;
+        }
+
+        /// <summary>(0.99) BackgroundChanger's background (over the home screen's own) zooms with it.</summary>
+        private void BcMotion(Window win)
         {
             try
             {
                 var layers = win != null ? UiTools.FindByName(win, "KX_BgLayers") : null;
                 var bc = layers != null ? UiTools.FindByName(layers, "BackgroundChanger_PluginBackgroundImage") : null;
                 if (bc == null) return;
-                if (clock == null) { bc.RenderTransform = Transform.Identity; bcMotionClock = null; return; }
-                if (ReferenceEquals(clock, bcMotionClock) && bc.RenderTransform is ScaleTransform) return;
-                var st = new ScaleTransform(1, 1);
                 bc.RenderTransformOrigin = new Point(0.5, 0.5);
-                bc.RenderTransform = st;
-                st.ApplyAnimationClock(ScaleTransform.ScaleXProperty, clock);
-                st.ApplyAnimationClock(ScaleTransform.ScaleYProperty, clock);
-                bcMotionClock = clock;
+                bc.RenderTransform = motionScale ?? Transform.Identity;
             }
             catch (Exception ex) { logger.Warn("Kippix: BackgroundChanger zoom: " + ex.Message); }
         }
@@ -553,13 +579,7 @@ namespace KippixHelper
         private void SetMotionPaused(bool pause)
         {
             motionPaused = pause;
-            try
-            {
-                if (motionClock == null) return;
-                if (pause && !motionClock.IsPaused) motionClock.Controller.Pause();
-                else if (!pause && motionClock.IsPaused) motionClock.Controller.Resume();
-            }
-            catch (Exception) { }
+            try { MotionMove(); } catch (Exception) { }
         }
 
         public ICommand CycleMotionSpeedCommand { get; private set; }

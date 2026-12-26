@@ -179,6 +179,7 @@ namespace KippixHelper
         private void NotifyKeyboard()
         {
             foreach (string n in new[] { "IsKeyboardOpen", "KeyboardTitle", "KbKeyRows", "KbDesign2", "KbStartHint", "KeyboardTextBefore", "KeyboardTextAfter" }) Notify(n);
+            CaretWake();
         }
 
         private void FocusKbKey(SearchKey k)
@@ -244,7 +245,7 @@ namespace KippixHelper
             if (ri >= 0 && ri < KbKeyRows.Count && ki < KbKeyRows[ri].Keys.Count) { var again = KbKeyRows[ri].Keys[ki]; ui.BeginInvoke(new Action(() => FocusKbKey(again)), DispatcherPriority.ContextIdle); }
         }
 
-        private void NotifyKbCaret() { Notify("KeyboardTextBefore"); Notify("KeyboardTextAfter"); }
+        private void NotifyKbCaret() { Notify("KeyboardTextBefore"); Notify("KeyboardTextAfter"); CaretWake(); }
 
         private void KbChanged()
         {

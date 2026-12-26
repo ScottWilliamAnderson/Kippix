@@ -5222,12 +5222,7 @@
                                                         <Border.Style>
                                                             <Style TargetType="Border">
                                                                 <Style.Triggers>
-                                                                    <Trigger Property="IsVisible" Value="True">
-                                                                        <Trigger.EnterActions>
-                                                                            <BeginStoryboard x:Name="KX_SearchCaretBlink2"><Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="30"><DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.55" AutoReverse="True" /></Storyboard></BeginStoryboard>
-                                                                        </Trigger.EnterActions>
-                                                                        <Trigger.ExitActions><StopStoryboard BeginStoryboardName="KX_SearchCaretBlink2" /></Trigger.ExitActions>
-                                                                    </Trigger>
+                                                                    <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=CaretOff}" Value="True"><Setter Property="Opacity" Value="0" /></DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>
                                                         </Border.Style>
@@ -8056,12 +8051,7 @@
                                                         <Border.Style>
                                                             <Style TargetType="Border">
                                                                 <Style.Triggers>
-                                                                    <Trigger Property="IsVisible" Value="True">
-                                                                        <Trigger.EnterActions>
-                                                                            <BeginStoryboard x:Name="KX_KbCaretBlink2"><Storyboard RepeatBehavior="Forever" Timeline.DesiredFrameRate="30"><DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.55" AutoReverse="True" /></Storyboard></BeginStoryboard>
-                                                                        </Trigger.EnterActions>
-                                                                        <Trigger.ExitActions><StopStoryboard BeginStoryboardName="KX_KbCaretBlink2" /></Trigger.ExitActions>
-                                                                    </Trigger>
+                                                                    <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=CaretOff}" Value="True"><Setter Property="Opacity" Value="0" /></DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>
                                                         </Border.Style>

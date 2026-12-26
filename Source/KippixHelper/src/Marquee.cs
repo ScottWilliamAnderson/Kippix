@@ -27,6 +27,7 @@ namespace KippixHelper
             public Panel Parent;
             public int Index;
             public Grid Host;
+            public AnimationClock Clock;
             public TextTrimming Trimming;
             public Thickness Margin;
             public double MaxHeight, Width;
@@ -35,6 +36,8 @@ namespace KippixHelper
         private static bool installed;
         private static Func<bool> enabled;
         private static readonly Dictionary<UIElement, List<Running>> active = new Dictionary<UIElement, List<Running>>();
+        private static readonly HashSet<UIElement> waiting = new HashSet<UIElement>();
+        private static Window hooked;
 
         /// <summary>Once: watches every button-like row getting / losing the highlight or the mouse.</summary>
         public static void Install(Func<bool> isOn)
@@ -48,6 +51,24 @@ namespace KippixHelper
             EventManager.RegisterClassHandler(typeof(ButtonBase), UIElement.MouseLeaveEvent, new MouseEventHandler((s, e) => StopSoon(s as UIElement)), true);
         }
 
+        private static void Hook(Window win)
+        {
+            if (ReferenceEquals(hooked, win)) return;
+            hooked = win;
+            win.Deactivated += (s, e) =>
+            {
+                foreach (var a in active) { waiting.Add(a.Key); foreach (var r in a.Value) End(r); }
+                active.Clear();
+            };
+            win.Activated += (s, e) => win.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!win.IsActive) return;
+                var again = new List<UIElement>(waiting);
+                waiting.Clear();
+                foreach (var o in again) if (o.IsKeyboardFocused || o.IsMouseOver) Start(o);
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
         private static void Start(UIElement owner)
         {
             try
@@ -55,6 +76,8 @@ namespace KippixHelper
                 if (owner == null || active.ContainsKey(owner) || enabled == null || !enabled()) return;
                 var win = Application.Current != null ? Application.Current.MainWindow : null;
                 if (win == null || Window.GetWindow(owner) != win) return;
+                Hook(win);
+                if (!win.IsActive) { waiting.Add(owner); return; }
                 if (OnTheGames(owner)) return;   // (0.93) the menus and lists only: never the game cards or board tiles you move through
                 var list = new List<Running>();
                 foreach (var tb in Texts(owner))
@@ -73,6 +96,7 @@ namespace KippixHelper
             if (owner == null) return;
             // still highlighted, or the mouse still over it: keep going
             if (owner.IsKeyboardFocused || owner.IsMouseOver) return;
+            if (hooked == null || hooked.IsActive) waiting.Remove(owner);
             List<Running> list;
             if (!active.TryGetValue(owner, out list)) return;
             active.Remove(owner);
@@ -155,7 +179,8 @@ namespace KippixHelper
             anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(StartPause))));
             anim.KeyFrames.Add(new LinearDoubleKeyFrame(-travel, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(StartPause + secs))));
             anim.KeyFrames.Add(new DiscreteDoubleKeyFrame(-travel, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(StartPause + secs + EndPause))));
-            tb.BeginAnimation(wraps ? Canvas.TopProperty : Canvas.LeftProperty, anim);
+            r.Clock = anim.CreateClock();
+            tb.ApplyAnimationClock(wraps ? Canvas.TopProperty : Canvas.LeftProperty, r.Clock);
             return r;
         }
 
@@ -166,6 +191,8 @@ namespace KippixHelper
                 var tb = r.Text;
                 tb.BeginAnimation(Canvas.LeftProperty, null);
                 tb.BeginAnimation(Canvas.TopProperty, null);
+                r.Clock.Controller.Stop();   // left alone it ticks on until it's garbage collected
+                r.Clock.Controller.Remove();
                 var canvas = VisualTreeHelper.GetParent(tb) as Canvas;
                 if (canvas != null) canvas.Children.Remove(tb);
                 int at = r.Parent.Children.IndexOf(r.Host);
