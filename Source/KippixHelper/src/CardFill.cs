@@ -5,20 +5,16 @@ using System.Windows.Threading;
 
 namespace KippixHelper
 {
-    /// <summary>
-    /// Fills a long card list a few cards at a time, so opening it doesn't freeze the screen. On screen: the start of All, then
-    /// any cards kept from the list before it. Count, search and step through All, never the bound collection.
-    /// </summary>
     internal sealed class CardFill<T> where T : class
     {
-        internal const int First = 16, Slice = 8;   // (8: also the longest row, so Through always has the row below)
+        internal const int First = 16, Slice = 8;   // Slice: at least the longest row, so Through always has the row below
         private readonly ObservableCollection<T> shown;
         private readonly Func<Dispatcher> getUi;
-        private readonly Func<bool?> showing;   // true: its page is up, false: another page is over it (wait), null: gone (stop)
-        // ApplicationIdle: after the calls that place the highlight and Playnite's covers (both ContextIdle), never before them
+        private readonly Func<bool?> showing;
+        // ApplicationIdle: must run after highlight placement and Playnite's covers (both ContextIdle)
         private DispatcherTimer timer;   // made on first use: ThemeApi's constructor runs before Start() sets ui
         private List<T> all = new List<T>();
-        private int next;   // All[0..next) is on screen; after it only kept cards, in All's order
+        private int next;
 
         internal CardFill(ObservableCollection<T> list, Func<Dispatcher> ui, Func<bool?> isShowing)
         {
@@ -50,7 +46,6 @@ namespace KippixHelper
             shown.Clear();
         }
 
-        /// <summary>Makes this the list, reusing the cards already on screen. first: new cards to add straight away.</summary>
         internal void Show(List<T> target, int first)
         {
             var keep = new HashSet<T>(target);
@@ -78,12 +73,11 @@ namespace KippixHelper
 
         internal void RemoveAt(int index)
         {
-            shown.Remove(all[index]);   // (also a kept card the fill hasn't reached)
+            shown.Remove(all[index]);
             all.RemoveAt(index);
             if (index < next) next--;
         }
 
-        /// <summary>Puts everything up to this card and the row below it on screen now. True when it had to.</summary>
         internal bool Through(T item)
         {
             int index = all.IndexOf(item);
@@ -93,7 +87,6 @@ namespace KippixHelper
             return true;
         }
 
-        /// <summary>Adds up to budget new cards, and in any case the first `through` of the list.</summary>
         private void Fill(int budget, int through)
         {
             for (; next < all.Count; next++)

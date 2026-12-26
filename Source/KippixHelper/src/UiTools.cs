@@ -199,7 +199,6 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
-        /// <summary>Lays a list out now, so cards just added to it can take the highlight.</summary>
         public static void LayoutNow(string listName)
         {
             var list = FindByName(MainWindow(), listName);

@@ -218,8 +218,8 @@ namespace KippixHelper
         private bool storeListHooked;
         private bool storeSettingsFromStore;
 
-        public ObservableCollection<StoreItem> StoreItems { get; private set; }   // the cards on screen so far
-        private CardFill<StoreItem> storeCards;                                   // .All: the whole list
+        public ObservableCollection<StoreItem> StoreItems { get; private set; }
+        private CardFill<StoreItem> storeCards;
         private int storeCardsGen;
         public ObservableCollection<PickOption> StoreChips { get; private set; }
         public ObservableCollection<StorePrice> StorePrices { get; private set; }
@@ -586,15 +586,13 @@ namespace KippixHelper
             storeCards.Append(added);
         }
 
-        /// <summary>Highlights a card of the list, also one that isn't on screen yet.</summary>
         private void FocusStoreCard(StoreItem item)
         {
             storeCards.Through(item);
-            UiTools.LayoutNow("KX_StoreList");   // (nothing to do when it's laid out already)
+            UiTools.LayoutNow("KX_StoreList");
             UiTools.FocusItem("KX_StoreList", item);
         }
 
-        /// <summary>Before the highlight moves: the row below its card is there, also while the list is still filling.</summary>
         private void FillBelow(FrameworkElement card)
         {
             if (card == null) return;

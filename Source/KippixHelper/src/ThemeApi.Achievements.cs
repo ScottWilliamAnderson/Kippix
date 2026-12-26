@@ -133,8 +133,8 @@ namespace KippixHelper
         private int achItemsVersion;
 
         public ObservableCollection<AchGameRow> AchGames { get; private set; }
-        public ObservableCollection<AchItemRow> AchItems { get; private set; }   // the cards on screen so far
-        private CardFill<AchItemRow> achCards;                                   // .All: the whole list
+        public ObservableCollection<AchItemRow> AchItems { get; private set; }
+        private CardFill<AchItemRow> achCards;
         public ObservableCollection<PickOption> AchPickerOptions { get; private set; }
 
         public bool IsAchievementsOpen { get { return openPanel == "achievements"; } }
@@ -581,7 +581,7 @@ namespace KippixHelper
             else if (achItemFilter == 2) q = q.Where(r => !r.IsUnlocked);
             if (AchItemsDesign == 3)   // Timeline: newest unlock first, then the locked ones
                 q = q.OrderByDescending(r => r.IsUnlocked).ThenByDescending(r => r.Data != null && r.Data.Date.HasValue ? r.Data.Date.Value : DateTime.MinValue);
-            achCards.Show(q.ToList(), AchItemsDesign == 1 ? 32 : CardFill<AchItemRow>.First);   // (design 1: small tiles, 8 to a row)
+            achCards.Show(q.ToList(), AchItemsDesign == 1 ? 32 : CardFill<AchItemRow>.First);
             AchItemsEmptyText = achCards.All.Count == 0
                 ? (achGame.Items == null || achGame.Items.Count == 0 ? achGameNoData : Loc("LOC_KX_AchItemsNone", "Nothing here with this filter."))
                 : "";
