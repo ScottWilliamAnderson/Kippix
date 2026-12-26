@@ -39,13 +39,14 @@ namespace KippixHelper
         public SearchKeyRow() { Keys = new ObservableCollection<SearchKey>(); }
     }
 
-    /// <summary>A game in the search results.</summary>
+    /// <summary>A tile in the search results. It's kept as you type and shows another game (UpdateSearchHits), so every property tells.</summary>
     public class SearchHit : Observable
     {
         internal Guid GameId;
         internal string CoverFile;
-        public string Name { get; set; }
-        public string Sub { get; set; }
+        private string name, sub, source, namePre, nameMatch, namePost, letter;
+        public string Name { get { return name; } set { Set(ref name, value, "Name"); } }
+        public string Sub { get { return sub; } set { Set(ref sub, value, "Sub"); } }
         private ImageSource cover;
         public ImageSource Cover { get { return cover; } set { if (Set(ref cover, value, "Cover")) Notify("HasCover"); } }
         public bool HasCover { get { return cover != null; } }
@@ -56,14 +57,16 @@ namespace KippixHelper
         private ImageSource wide;
         public ImageSource Wide { get { return wide; } set { if (Set(ref wide, value, "Wide")) Notify("HasWide"); } }
         public bool HasWide { get { return wide != null; } }
-        public string Source { get; set; }
-        public bool HasSource { get { return !string.IsNullOrEmpty(Source); } }
-        public string NamePre { get; set; }
-        public string NameMatch { get; set; }
-        public string NamePost { get; set; }
-        public Brush Tint { get; set; }
-        public string Letter { get; set; }
-        public bool IsDim { get; set; }   // not installed: shown a little faded
+        public string Source { get { return source; } set { if (Set(ref source, value, "Source")) Notify("HasSource"); } }
+        public bool HasSource { get { return !string.IsNullOrEmpty(source); } }
+        public string NamePre { get { return namePre; } set { Set(ref namePre, value, "NamePre"); } }
+        public string NameMatch { get { return nameMatch; } set { Set(ref nameMatch, value, "NameMatch"); } }
+        public string NamePost { get { return namePost; } set { Set(ref namePost, value, "NamePost"); } }
+        private Brush tint;
+        public Brush Tint { get { return tint; } set { Set(ref tint, value, "Tint"); } }
+        public string Letter { get { return letter; } set { Set(ref letter, value, "Letter"); } }
+        private bool isDim;
+        public bool IsDim { get { return isDim; } set { Set(ref isDim, value, "IsDim"); } }   // not installed: shown a little faded
     }
 
     /// <summary>
@@ -79,7 +82,7 @@ namespace KippixHelper
         private readonly StringBuilder searchText = new StringBuilder();
         private List<Tuple<Game, string>> searchIndex;
         private DateTime searchIndexAt = DateTime.MinValue;
-        private int searchGen;
+        private volatile int searchGen;   // (the picture workers read it too)
         private bool searchHooked;
 
         public bool IsSearchOpen { get { return openPanel == "search"; } }
@@ -220,6 +223,7 @@ namespace KippixHelper
         }
 
         private static readonly Color[] SearchTints = { Color.FromRgb(0x3B, 0x2A, 0x7A), Color.FromRgb(0x1F, 0x5C, 0x55), Color.FromRgb(0x7A, 0x3A, 0x28), Color.FromRgb(0x2A, 0x4E, 0x82), Color.FromRgb(0x5E, 0x2A, 0x70), Color.FromRgb(0x2E, 0x5A, 0x2A) };
+        private static readonly Brush[] SearchTintBrushes = SearchTints.Select(c => { var b = new SolidColorBrush(c); b.Freeze(); return (Brush)b; }).ToArray();
 
         private SearchKey MakeKey(string label, string key, bool wide = false)
         {
@@ -241,6 +245,7 @@ namespace KippixHelper
             searchFilter = "all";
             BuildSearchFilters();
             BuildSearchRecent();
+            searchGen++;   // tiles and pictures still on their way from last time
             SearchHits.Clear();
             SearchCountText = "";
             NotifySearch();
@@ -376,9 +381,8 @@ namespace KippixHelper
         {
             int gen = ++searchGen;
             string q = SearchNorm(searchText.ToString());
-            SearchHits.Clear();
             searchGhost = "";
-            if (q.Length == 0 || searchIndex == null) { SearchCountText = ""; NotifySearch(); return; }
+            if (q.Length == 0 || searchIndex == null) { TrimSearchHits(0); SearchCountText = ""; NotifySearch(); return; }
             var words = q.Split(' ');
             var matches = searchIndex.Where(t => words.All(w => t.Item2.Contains(w)) && SearchFilterLets(t.Item1))
                                      .OrderBy(t => t.Item2.StartsWith(q, StringComparison.Ordinal) ? 0 : (" " + t.Item2).Contains(" " + q) ? 1 : 2)
@@ -386,56 +390,89 @@ namespace KippixHelper
                                      .ToList();
             SearchCountText = matches.Count == 0 ? Loc("LOC_KX_SearchNone", "No games match") : matches.Count == 1 ? Loc("LOC_KX_SearchOne", "1 game") : string.Format(Loc("LOC_KX_SearchN", "{0} games"), matches.Count);
             string typed = searchText.ToString();
-            bool v2 = SearchV2;
-            foreach (var t in matches.Take(24))
-            {
-                var g = t.Item1;
-                var hit = new SearchHit
-                {
-                    GameId = g.Id, Name = g.Name,
-                    Sub = g.IsInstalled ? Loc("LOC_KX_Installed", "Installed") : (g.Source != null ? g.Source.Name : ""),
-                    CoverFile = ShuffledCover(g, !string.IsNullOrEmpty(g.CoverImage) && !g.CoverImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? SafeFullPath(g.CoverImage) : null)
-                };
-                if (v2)
-                {
-                    // the Console design: the game's background (wide), its store, the typed letters picked out in its name
-                    hit.WideFile = !string.IsNullOrEmpty(g.BackgroundImage) && !g.BackgroundImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? SafeFullPath(g.BackgroundImage) : hit.CoverFile;
-                    hit.Source = g.Source != null ? g.Source.Name.ToUpperInvariant() : "";
-                    string needle = typed.Trim();
-                    int at = needle.Length > 0 ? g.Name.IndexOf(needle, StringComparison.OrdinalIgnoreCase) : -1;
-                    if (at < 0 && words.Length > 0) { needle = words[0]; at = g.Name.IndexOf(needle, StringComparison.OrdinalIgnoreCase); }
-                    if (at >= 0) { hit.NamePre = g.Name.Substring(0, at); hit.NameMatch = g.Name.Substring(at, needle.Length); hit.NamePost = g.Name.Substring(at + needle.Length); }
-                    else { hit.NamePre = g.Name; hit.NameMatch = ""; hit.NamePost = ""; }
-                    var tint = new SolidColorBrush(SearchTints[Math.Abs(g.Name.GetHashCode()) % SearchTints.Length]);
-                    tint.Freeze();
-                    hit.Tint = tint;
-                    hit.Letter = g.Name.Substring(0, 1).ToUpperInvariant();
-                    hit.IsDim = !g.IsInstalled;
-                }
-                var id = g.Id;
-                hit.Command = new RelayCommand(_ => OpenSearchHit(id));
-                SearchHits.Add(hit);
-            }
+            var games = matches.Take(24).Select(t => t.Item1).ToList();
+            TrimSearchHits(games.Count);
+            // the tiles there change in place; making new ones is the slow part: what fits on screen now, the rest when idle
+            int now = Math.Min(games.Count, Math.Max(SearchHits.Count, (int)(DesignWidth / SearchTileW) + 2));
+            for (int i = 0; i < now; i++) FillSearchHit(i, games[i], typed, words, gen);
             // (1.0.7) the rest of the top game's name, grey after the caret, when what's typed is how its name starts
             var top = SearchHits.FirstOrDefault();
-            if (v2 && top != null && searchCaret >= typed.Length && typed.Length > 0 && top.Name.StartsWith(typed, StringComparison.OrdinalIgnoreCase)) searchGhost = top.Name.Substring(typed.Length);
+            if (SearchV2 && top != null && searchCaret >= typed.Length && typed.Length > 0 && top.Name.StartsWith(typed, StringComparison.OrdinalIgnoreCase)) searchGhost = top.Name.Substring(typed.Length);
             NotifySearch();
-            if (v2)
-                foreach (var h in SearchHits.ToList())
-                {
-                    var hit = h;
-                    string f = h.WideFile;
-                    if (string.IsNullOrEmpty(f)) continue;
-                    KippixShared.SafeWork.Queue(_ => { var img = Images.Load(f, 560); if (img != null) OnUi(() => { if (gen == searchGen) hit.Wide = img; }); });
-                }
-            foreach (var h in SearchHits.ToList())
+            AddSearchHitsIdle(games, typed, words, gen);
+        }
+
+        private const double SearchTileW = 299;   // KX_Search2Hit: 279 and its margin
+
+        /// <summary>The tiles past the edge of the screen, a few at a time, until something else is typed.</summary>
+        private void AddSearchHitsIdle(List<Game> games, string typed, string[] words, int gen)
+        {
+            if (SearchHits.Count >= games.Count) return;
+            ui.BeginInvoke(new Action(() =>
             {
-                if (v2) break;
-                var hit = h;
-                string f = h.CoverFile;
-                if (string.IsNullOrEmpty(f)) continue;
-                KippixShared.SafeWork.Queue(_ => { var img = Images.Load(f, 240); if (img != null) OnUi(() => { if (gen == searchGen) hit.Cover = img; }); });
+                if (gen != searchGen) return;
+                try { for (int n = 0; n < 4 && SearchHits.Count < games.Count; n++) FillSearchHit(SearchHits.Count, games[SearchHits.Count], typed, words, gen); }
+                catch (Exception ex) { logger.Error(ex, "Kippix: search tiles"); return; }
+                AddSearchHitsIdle(games, typed, words, gen);
+            }), DispatcherPriority.ApplicationIdle);
+        }
+
+        /// <summary>Fewer matches: the last tiles go. The highlight on one of them moves to the last tile left, or to the keys.</summary>
+        private void TrimSearchHits(int count)
+        {
+            if (SearchHits.Count <= count) return;
+            var fe = Keyboard.FocusedElement as FrameworkElement;
+            var on = fe != null ? fe.DataContext as SearchHit : null;
+            if (on != null && SearchHits.IndexOf(on) >= count)
+            {
+                if (count > 0) UiTools.FocusItem("KX_SearchHits2", SearchHits[count - 1]);
+                else if (SearchKeyRows.Count > 1) FocusSearchKey(SearchKeyRows[1].Keys.FirstOrDefault());
             }
+            while (SearchHits.Count > count) SearchHits.RemoveAt(SearchHits.Count - 1);
+        }
+
+        /// <summary>The tile in this place (a new one at the end) shows this game.</summary>
+        private void FillSearchHit(int i, Game g, string typed, string[] words, int gen)
+        {
+            bool v2 = SearchV2, add = i >= SearchHits.Count;
+            var hit = add ? new SearchHit() : SearchHits[i];
+            if (add) hit.Command = new RelayCommand(_ => OpenSearchHit(hit.GameId));   // (the game it shows when pressed)
+            string cover = ShuffledCover(g, !string.IsNullOrEmpty(g.CoverImage) && !g.CoverImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? SafeFullPath(g.CoverImage) : null);
+            // the Console design: the game's background (wide), its store, the typed letters picked out in its name
+            string wide = !v2 ? null : !string.IsNullOrEmpty(g.BackgroundImage) && !g.BackgroundImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? SafeFullPath(g.BackgroundImage) : cover;
+            // another game's picture never stays: this one's if it's in memory, else none until it's read
+            if (hit.GameId != g.Id || hit.CoverFile != cover || hit.WideFile != wide)
+            {
+                hit.Cover = v2 ? null : Images.Peek(cover, 240);
+                hit.Wide = Images.Peek(wide, 560);
+            }
+            hit.GameId = g.Id;
+            hit.CoverFile = cover;
+            hit.WideFile = wide;
+            hit.Name = g.Name;
+            hit.Sub = g.IsInstalled ? Loc("LOC_KX_Installed", "Installed") : (g.Source != null ? g.Source.Name : "");
+            if (v2)
+            {
+                hit.Source = g.Source != null ? g.Source.Name.ToUpperInvariant() : "";
+                string needle = typed.Trim();
+                int at = needle.Length > 0 ? g.Name.IndexOf(needle, StringComparison.OrdinalIgnoreCase) : -1;
+                if (at < 0 && words.Length > 0) { needle = words[0]; at = g.Name.IndexOf(needle, StringComparison.OrdinalIgnoreCase); }
+                hit.NamePre = at >= 0 ? g.Name.Substring(0, at) : g.Name;
+                hit.NameMatch = at >= 0 ? g.Name.Substring(at, needle.Length) : "";
+                hit.NamePost = at >= 0 ? g.Name.Substring(at + needle.Length) : "";
+                hit.Tint = SearchTintBrushes[Math.Abs(g.Name.GetHashCode()) % SearchTintBrushes.Length];
+                hit.Letter = g.Name.Substring(0, 1).ToUpperInvariant();
+                hit.IsDim = !g.IsInstalled;
+            }
+            if (add) SearchHits.Add(hit);
+            string file = v2 ? wide : cover;
+            if (string.IsNullOrEmpty(file) || (v2 ? hit.HasWide : hit.HasCover)) return;
+            KippixShared.SafeWork.Queue(_ =>
+            {
+                if (gen != searchGen) return;   // something else was typed: not worth reading any more
+                var img = Images.Load(file, v2 ? 560 : 240);
+                if (img != null) OnUi(() => { if (gen != searchGen) return; if (v2) hit.Wide = img; else hit.Cover = img; });
+            });
         }
 
         /// <summary>A result: its game page (the search is remembered).</summary>
