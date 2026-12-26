@@ -134,6 +134,7 @@ namespace KippixHelper
 
         public ObservableCollection<AchGameRow> AchGames { get; private set; }
         public ObservableCollection<AchItemRow> AchItems { get; private set; }
+        private CardFill<AchItemRow> achCards;
         public ObservableCollection<PickOption> AchPickerOptions { get; private set; }
 
         public bool IsAchievementsOpen { get { return openPanel == "achievements"; } }
@@ -193,6 +194,8 @@ namespace KippixHelper
         {
             AchGames = new ObservableCollection<AchGameRow>();
             AchItems = new ObservableCollection<AchItemRow>();
+            achCards = new CardFill<AchItemRow>(AchItems, () => ui, () =>
+                openPanel == null || achPage == "games" ? (bool?)null : openPanel == "achievements" && achPage == "game");
             AchPickerOptions = new ObservableCollection<PickOption>();
             AchDetailFacts = new ObservableCollection<string>();
             AchSummaryText = "";
@@ -526,7 +529,7 @@ namespace KippixHelper
                 .ThenByDescending(i => i.Rarity ?? 0)
                 .Select(i => MakeItemRow(i, gameId))
                 .ToList();
-            AchItems.Clear();
+            achCards.Clear();
 
             var rows = achItemRows.ToList();
             KippixShared.SafeWork.Queue(_ =>
@@ -572,17 +575,24 @@ namespace KippixHelper
 
         private void ApplyAchItems()
         {
-            if (achGame == null) { AchItems.Clear(); NotifyAch(); return; }
+            if (achGame == null) { achCards.Clear(); NotifyAch(); return; }
             IEnumerable<AchItemRow> q = achItemRows;
             if (achItemFilter == 1) q = q.Where(r => r.IsUnlocked);
             else if (achItemFilter == 2) q = q.Where(r => !r.IsUnlocked);
             if (AchItemsDesign == 3)   // Timeline: newest unlock first, then the locked ones
                 q = q.OrderByDescending(r => r.IsUnlocked).ThenByDescending(r => r.Data != null && r.Data.Date.HasValue ? r.Data.Date.Value : DateTime.MinValue);
-            SyncList(AchItems, q.ToList());
-            AchItemsEmptyText = AchItems.Count == 0
+            achCards.Show(q.ToList(), AchItemsDesign == 1 ? 32 : CardFill<AchItemRow>.First);
+            AchItemsEmptyText = achCards.All.Count == 0
                 ? (achGame.Items == null || achGame.Items.Count == 0 ? achGameNoData : Loc("LOC_KX_AchItemsNone", "Nothing here with this filter."))
                 : "";
             NotifyAch();
+        }
+
+        private void FocusAchCard(AchItemRow row)
+        {
+            achCards.Through(row);
+            UiTools.LayoutNow("KX_AchItemList");
+            UiTools.FocusItem("KX_AchItemList", row);
         }
 
         /// <summary>B on the achievements screen: close a dropdown, then step back a page, then close.</summary>
@@ -596,7 +606,7 @@ namespace KippixHelper
                 achPage = "game";
                 NotifyAch();
                 if (BackToAchNextUp()) return true;   // opened from a NEXT UP chip: back on it
-                if (row != null) ui.BeginInvoke(new Action(() => UiTools.FocusItem("KX_AchItemList", row)), DispatcherPriority.ContextIdle);
+                if (row != null) ui.BeginInvoke(new Action(() => FocusAchCard(row)), DispatcherPriority.ContextIdle);
                 else FocusPanelSoon();
                 return true;
             }

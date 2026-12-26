@@ -164,7 +164,7 @@ namespace KippixHelper
             dlcAppId = storeReviewAppId;
             dlcSaved = new SavedStoreList
             {
-                Id = storeId, Query = storeQuery.Clone(), Items = StoreItems.ToList(), HasMore = storeHasMore, PageNo = storePageNo, Total = storeTotal
+                Id = storeId, Query = storeQuery.Clone(), Items = storeCards.All.ToList(), HasMore = storeHasMore, PageNo = storePageNo, Total = storeTotal
             };
             dlcPage = storeGameParts > 0 ? null : SaveGamePage();   // back from the add-ons shows it straight away (if it had finished loading)
             storeGameGen++;
@@ -282,13 +282,14 @@ namespace KippixHelper
             {
                 storeId = saved.Id;
                 storeQuery = saved.Query;
-                StoreItems.Clear();
-                foreach (var i in saved.Items) StoreItems.Add(i);
+                storeCards.Clear();
+                storeCardsGen = storeListGen;
+                storeCards.Append(saved.Items);
                 storeHasMore = saved.HasMore;
                 storePageNo = saved.PageNo;
                 storeTotal = saved.Total;
                 // pictures still loading when the add-ons list opened were dropped: ask again
-                foreach (var i in StoreItems.Where(x => x.Thumb == null).ToList()) { i.ThumbRequested = false; LoadItemThumb(i, storeListGen); }
+                foreach (var i in storeCards.All.Where(x => x.Thumb == null).ToList()) { i.ThumbRequested = false; LoadItemThumb(i, storeListGen); }
                 if (!string.IsNullOrEmpty(storeId)) { BuildChips(); UpdateSectionTitle(); }
                 SetStoreStatus("");
             }

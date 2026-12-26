@@ -199,6 +199,12 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
+        public static void LayoutNow(string listName)
+        {
+            var list = FindByName(MainWindow(), listName);
+            if (list != null) list.UpdateLayout();
+        }
+
         /// <summary>Focuses the first button in the row of an ItemsControl that shows the given item (scrolling it into view).</summary>
         public static void FocusItem(string listName, object item)
         {

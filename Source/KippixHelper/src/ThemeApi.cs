@@ -1420,6 +1420,7 @@ namespace KippixHelper
                                              : e.Key == Key.Down ? FocusNavigationDirection.Down
                                              : e.Key == Key.Left ? FocusNavigationDirection.Left
                                              : FocusNavigationDirection.Right;
+                FillBelow(fe);
                 focused.MoveFocus(new TraversalRequest(dir));
                 e.Handled = true;
             }
