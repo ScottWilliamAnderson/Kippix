@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Windows;
@@ -31,8 +32,6 @@ namespace KippixHelper
     /// </summary>
     public partial class ThemeApi
     {
-        private static readonly string[] ShuffleImageTypes = { ".jpg", ".jpeg", ".png", ".bmp" };
-
         private readonly object shuffleGate = new object();
         private readonly Dictionary<Guid, string[]> shuffleSets = new Dictionary<Guid, string[]>();   // a game's covers in BackgroundChanger (one or more), or null
         private readonly Dictionary<Guid, string> shufflePicks = new Dictionary<Guid, string>();      // this period's pick (null: its own cover)
@@ -92,40 +91,33 @@ namespace KippixHelper
         /// <summary>Once a session, the first time it's used: this start is counted, and every record is read on a worker.</summary>
         private void ShuffleStart()
         {
+            bool counts = settings.ShuffleCoversEvery == 0;
             lock (shuffleGate)
             {
                 if (shuffleStarted) return;
                 shuffleStarted = true;
-                settings.ShuffleCoversRun = settings.ShuffleCoversRun >= int.MaxValue - 1 ? 0 : settings.ShuffleCoversRun + 1;
+                if (counts) settings.ShuffleCoversRun = settings.ShuffleCoversRun >= int.MaxValue - 1 ? 0 : settings.ShuffleCoversRun + 1;
             }
-            backgroundDirty = true;   // (saved at the next tick)
+            if (counts) backgroundDirty = true;   // (saved at the next tick)
             KippixShared.SafeWork.Queue(_ => ShuffleScan());
         }
 
         private void ShuffleScan()
         {
             var found = new Dictionary<Guid, string[]>();
-            int many = 0;
-            try
-            {
-                string dir = Path.Combine(BcDataDir, "BackgroundChanger"), images = Path.Combine(BcDataDir, "Images");
-                if (Directory.Exists(dir))
-                    foreach (string file in Directory.GetFiles(dir, "*.json"))
-                    {
-                        Guid id;
-                        if (!Guid.TryParse(Path.GetFileNameWithoutExtension(file), out id)) continue;
-                        string[] set = ShuffleReadSet(file, images);
-                        found[id] = set;
-                        if (set != null) many++;
-                    }
-            }
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            string dataDir = null;
+            try { dataDir = plugin.GetPluginUserDataPath(); } catch (Exception) { }
+            var cache = new ShuffleCoverCache(string.IsNullOrEmpty(dataDir) ? null : Path.Combine(dataDir, "shuffle-covers.json"));
+            try { found = cache.Scan(Path.Combine(BcDataDir, "BackgroundChanger"), Path.Combine(BcDataDir, "Images")); }
             catch (Exception ex) { logger.Warn("Kippix: shuffle covers: reading BackgroundChanger's records: " + ex.Message); }
             lock (shuffleGate)
             {
                 foreach (var kv in found) shuffleSets[kv.Key] = kv.Value;
                 shuffleScanned = true;
             }
-            logger.Info("Kippix: shuffle covers: " + many + " games have more than one cover (their own and at least one in BackgroundChanger; " + found.Count + " BackgroundChanger records read)");
+            logger.Info("Kippix: shuffle covers: " + found.Values.Count(set => set != null) + " games have more than one cover (their own and at least one in BackgroundChanger; " + found.Count + " BackgroundChanger records, " + cache.RecordsRead + " of them read, " + watch.ElapsedMilliseconds + " ms)");
+            cache.Save();
         }
 
         private string[] ShuffleSetOf(Guid gameId)
@@ -137,44 +129,9 @@ namespace KippixHelper
                 if (shuffleScanned) return null;   // (no record: nothing from BackgroundChanger for this game)
             }
             // asked for before the worker got to it: this game's record alone (a small file)
-            string[] set = ShuffleReadSet(Path.Combine(BcDataDir, "BackgroundChanger", gameId + ".json"), Path.Combine(BcDataDir, "Images"));
+            string[] set = ShuffleCoverCache.ReadSet(Path.Combine(BcDataDir, "BackgroundChanger", gameId + ".json"), Path.Combine(BcDataDir, "Images"));
             lock (shuffleGate) shuffleSets[gameId] = set;
             return set;
-        }
-
-        /// <summary>A record's cover pictures that are on disk (videos and animated ones left out), in name order; null when there are none.</summary>
-        private static string[] ShuffleReadSet(string recordFile, string imagesDir)
-        {
-            try
-            {
-                if (!File.Exists(recordFile)) return null;
-                string text = File.ReadAllText(recordFile);
-                if (text.IndexOf("\"IsCover\":true", StringComparison.Ordinal) < 0 && text.IndexOf("\"IsCover\": true", StringComparison.Ordinal) < 0) return null;
-                var root = MiniJson.Parse(text) as Dictionary<string, object>;
-                object raw;
-                var items = root != null && root.TryGetValue("Items", out raw) ? raw as object[] : null;
-                if (items == null) return null;
-                var files = new List<string>();
-                foreach (object o in items)
-                {
-                    var item = o as Dictionary<string, object>;
-                    if (item == null) continue;
-                    object cover, name, folder;
-                    if (!item.TryGetValue("IsCover", out cover) || !(cover is bool) || !(bool)cover) continue;
-                    item.TryGetValue("Name", out name);
-                    item.TryGetValue("FolderName", out folder);
-                    string n = name as string, f = folder as string;
-                    if (string.IsNullOrEmpty(n) || string.IsNullOrEmpty(f)) continue;
-                    if (n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || f.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
-                    if (Array.IndexOf(ShuffleImageTypes, Path.GetExtension(n).ToLowerInvariant()) < 0) continue;
-                    string path = Path.Combine(imagesDir, f, n);
-                    if (File.Exists(path) && !files.Contains(path)) files.Add(path);
-                }
-                if (files.Count == 0) return null;
-                files.Sort(StringComparer.OrdinalIgnoreCase);
-                return files.ToArray();
-            }
-            catch (Exception) { return null; }
         }
 
         /// <summary>
@@ -379,10 +336,15 @@ namespace KippixHelper
 
         private bool shuffleTickSeen, shuffleTickOn;
         private long shuffleTickPeriod = -1;
+        private bool shufflePending;
+
+        private bool ShuffleUnseen { get { return ambientOn || playSleeping || !PlayniteActiveNow(); } }
 
         /// <summary>From the tick: switched on or off, a new day, hour or ten minutes, or another "how often": what's on screen picks again.</summary>
         private void ShuffleTick()
         {
+            if (shuffleTickSeen && shuffleList != null && ShuffleUnseen) { shufflePending = true; return; }
+            shufflePending = false;
             bool on = ShuffleOn;
             if (on) ShuffleWatchList();
             long period = on ? ShufflePeriodNow() : -1;
@@ -395,10 +357,16 @@ namespace KippixHelper
             lock (shuffleGate) { shufflePicks.Clear(); shufflePicksPeriod = period; }
             ShuffleCardsAgain();
             ShufflePageCover(SelectedGameNow());
-            ui.BeginInvoke(new Action(RebuildExtraRows), DispatcherPriority.Background);
+            ui.BeginInvoke(new Action(RefreshExtraRowCovers), DispatcherPriority.Background);
             if (IsBoardMode) BoardRefillSoon();
             var changed = ShuffleCoversChanged;
             if (changed != null) changed();
+        }
+
+        private void ShuffleCatchUp()
+        {
+            if (!shufflePending || ui == null) return;
+            ui.BeginInvoke(new Action(() => { try { ShuffleTick(); } catch (Exception ex) { logger.Warn("Kippix: shuffle covers: " + ex.Message); } }), DispatcherPriority.Background);
         }
 
         // ---------------- Settings › Home settings › Background › BackgroundChanger › Covers ----------------
