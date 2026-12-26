@@ -194,12 +194,8 @@ namespace KippixHelper
             return d.TryGetValue(k, out o) && o is bool && (bool)o;
         }
 
-        // =====================================================================
-        // Pictures (all of this runs on the UI thread, except Images.Load)
-        // =====================================================================
-
         private const int DiscordPicturePx = 64, DiscordPictureLoads = 8, DiscordPictureRetryMs = 30000;
-        private readonly Dictionary<string, List<DiscordPictureRow>> pictureWaiting = new Dictionary<string, List<DiscordPictureRow>>();   // by address: each one loads once
+        private readonly Dictionary<string, List<DiscordPictureRow>> pictureWaiting = new Dictionary<string, List<DiscordPictureRow>>();
         private readonly Dictionary<string, int> pictureFailed = new Dictionary<string, int>();
         private readonly Queue<string> pictureQueue = new Queue<string>();
         private int pictureLoads;
@@ -210,7 +206,7 @@ namespace KippixHelper
             {
                 string url = address(row);
                 if (string.IsNullOrEmpty(url)) continue;
-                row.Picture = Images.Peek(url, DiscordPicturePx);   // already decoded: there from the first frame
+                row.Picture = Images.Peek(url, DiscordPicturePx);
                 if (row.Picture != null) continue;
                 int failed;
                 if (pictureFailed.TryGetValue(url, out failed) && unchecked(Environment.TickCount - failed) < DiscordPictureRetryMs) continue;
@@ -253,7 +249,6 @@ namespace KippixHelper
             }
         }
 
-        /// <summary>False once its list was rebuilt or left. (Not discordRequest: the voice list outlives page changes.)</summary>
         private bool StillListed(DiscordPictureRow row)
         {
             return VoiceMembers.Contains(row as VoiceItem) || DiscordList.Contains(row as DiscordRow) || DiscordMessages.Contains(row as MessageItem);

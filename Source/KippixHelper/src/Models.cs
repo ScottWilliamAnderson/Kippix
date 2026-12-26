@@ -974,7 +974,6 @@ namespace KippixHelper
         public string Source { get; set; }
     }
 
-    /// <summary>A Discord row with a round picture: null (the plain circle shows) until it's loaded off the UI thread.</summary>
     public abstract class DiscordPictureRow : Observable
     {
         private ImageSource picture;
