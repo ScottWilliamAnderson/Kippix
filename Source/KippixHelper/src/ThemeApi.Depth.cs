@@ -10,7 +10,8 @@ namespace KippixHelper
     /// Home settings › Background › MOTION › Depth (Look and feel until r14): the home background (KX_BgLayers in Main.xaml: the art, your picture, the live background) sits
     /// a little "behind" the screen. It's zoomed to 1.04 so its edges never show, drifts very slowly by itself, and shifts a few
     /// pixels the other way when you move (D-pad, stick or arrow keys), then eases back. Strength Off / Low / Medium / High.
-    /// Cheap: one TransformGroup on one element, animated by WPF (30 fps). Off with Reduce motion and while a game runs.
+    /// Cheap: one TransformGroup on one element, animated by WPF (30 fps). Off with Reduce motion and while a game runs; the drift
+    /// holds still while the home screen is covered or Playnite isn't in front (DriftCovered, from LiveTick).
     /// </summary>
     public partial class ThemeApi
     {
@@ -22,6 +23,8 @@ namespace KippixHelper
 
         private FrameworkElement depthTarget;
         private TranslateTransform depthKick, depthDrift;
+        private AnimationClock depthClockX, depthClockY;   // the drift (none while it holds still)
+        private TimeSpan depthPlayedX, depthPlayedY;
         private bool depthOn;
         private int depthDriftFor = -1;   // the strength the drift was started for (not restarted, so it doesn't jump)
 
@@ -65,6 +68,7 @@ namespace KippixHelper
             Notify("DepthText");
             Notify("LookSummary");
             ApplyDepth();
+            EnsureLiveTimer();
         }
 
         /// <summary>Puts the transform on the background layer (or takes it off), and starts / stops the slow drift.</summary>
@@ -92,6 +96,8 @@ namespace KippixHelper
                 depthTarget = target;
                 depthKick = new TranslateTransform();
                 depthDrift = new TranslateTransform();
+                depthPlayedX = TimeSpan.FromSeconds(DepthSecsX / 2);   // (the middle: where it starts from)
+                depthPlayedY = TimeSpan.FromSeconds(DepthSecsY / 2);
                 var g = new TransformGroup();
                 g.Children.Add(new ScaleTransform(DepthZoom, DepthZoom));
                 g.Children.Add(depthDrift);
@@ -103,21 +109,34 @@ namespace KippixHelper
             }
             if (depthDriftFor == settings.DepthMode) return;
             depthDriftFor = settings.DepthMode;
-            // the drift: two slow sines that never quite line up (X every 11 s, Y every 15 s)
+            DepthHold();
+            DepthMove();
+        }
+
+        private const double DepthSecsX = 11, DepthSecsY = 15;   // each way: two slow sines that never quite line up
+
+        /// <summary>The drift moves on from where it held still, or holds (home covered, Playnite not in front).</summary>
+        private void DepthMove()
+        {
+            if (!depthOn || depthDrift == null) return;
+            if (homeCovered) { DepthHold(); return; }
+            if (depthClockX != null) return;
             double a = DepthDriftPx[Math.Max(0, Math.Min(3, settings.DepthMode))];
-            var dx = new DoubleAnimation(-a, a, TimeSpan.FromSeconds(11)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-            var dy = new DoubleAnimation(-a * 0.6, a * 0.6, TimeSpan.FromSeconds(15)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-            Timeline.SetDesiredFrameRate(dx, 30);
-            Timeline.SetDesiredFrameRate(dy, 30);
-            depthDrift.BeginAnimation(TranslateTransform.XProperty, dx);
-            depthDrift.BeginAnimation(TranslateTransform.YProperty, dy);
+            depthClockX = DriftRun(depthDrift, -a, a, DepthSecsX, depthPlayedX, TranslateTransform.XProperty);
+            depthClockY = DriftRun(depthDrift, -a * 0.6, a * 0.6, DepthSecsY, depthPlayedY, TranslateTransform.YProperty);
+        }
+
+        private void DepthHold()
+        {
+            DriftHold(depthDrift, ref depthClockX, ref depthPlayedX, TranslateTransform.XProperty);
+            DriftHold(depthDrift, ref depthClockY, ref depthPlayedY, TranslateTransform.YProperty);
         }
 
         private void StopDepthAnimations()
         {
             try
             {
-                if (depthDrift != null) { depthDrift.BeginAnimation(TranslateTransform.XProperty, null); depthDrift.BeginAnimation(TranslateTransform.YProperty, null); }
+                DepthHold();
                 if (depthKick != null) { depthKick.BeginAnimation(TranslateTransform.XProperty, null); depthKick.BeginAnimation(TranslateTransform.YProperty, null); }
             }
             catch (Exception) { }

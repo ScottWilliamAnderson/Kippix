@@ -21,7 +21,7 @@ namespace KippixHelper
     ///   one after another every 8 s with a slow crossfade.
     /// Both pause (keeping their place) while a panel or the game page covers the home screen, while a game runs, under the
     /// intro, and on battery when handheld mode asks (HandheldPausesLive). A 250 ms timer runs only while one of them (or
-    /// Animated art) is chosen in fullscreen. The pictures / video sit in KX_LiveBgHost, inside KX_BgLayers (so Depth moves them too).
+    /// Animated art, Background zoom, Depth) is chosen in fullscreen. The pictures / video sit in KX_LiveBgHost, inside KX_BgLayers (so Depth moves them too).
     /// </summary>
     public partial class ThemeApi
     {
@@ -70,11 +70,14 @@ namespace KippixHelper
             return win != null ? UiTools.FindByName(win, "KX_LiveBgHost") as Grid : null;
         }
 
+        /// <summary>Background zoom or Depth moves the home background (the timer holds them still while it's covered).</summary>
+        private bool DriftWanted { get { return (settings.BackgroundMotion || settings.DepthMode > 0) && !settings.BackgroundStill && !settings.ReduceMotion && !gameRunningNow; } }
+
         /// <summary>Starts the timer when a live background or animated art is chosen (fullscreen only), stops it (and them) otherwise.</summary>
         private void EnsureLiveTimer()
         {
             if (!IsFullscreen || ui == null) return;
-            bool want = IsHomeBgLive || settings.AnimArtMode != 0;
+            bool want = IsHomeBgLive || settings.AnimArtMode != 0 || DriftWanted;
             if (!want)
             {
                 if (liveTimer != null && liveTimer.IsEnabled) liveTimer.Stop();
@@ -111,9 +114,11 @@ namespace KippixHelper
             var win = Application.Current != null ? Application.Current.MainWindow : null;
             Game game = null;
             try { game = api.MainView.SelectedGames != null ? api.MainView.SelectedGames.FirstOrDefault() : null; } catch (Exception) { }
-            bool visible = win != null && win.IsActive && !detailsOpen && openPanel == null && !gameRunningNow && !libraryLoading && !ambientOn
-                           && !HomeBgBlack && !IntroCovering && stageOpacity >= 1 && !LiveBatteryPause();
+            bool inSight = win != null && win.IsActive && !detailsOpen && openPanel == null && !gameRunningNow && !libraryLoading && !ambientOn
+                           && !HomeBgBlack && !IntroCovering && stageOpacity >= 1;
+            bool visible = inSight && !LiveBatteryPause();
             liveCovered = !visible;
+            DriftCovered(!inSight);   // (Background zoom and Depth have their own rules on battery)
 
             Guid id = game != null ? game.Id : Guid.Empty;
             if (id != liveGame)

@@ -274,6 +274,7 @@ namespace KippixHelper
         private void NotifySearch()
         {
             foreach (string n in new[] { "HasSearchText", "ShowSearchRecent", "SearchCountText", "SearchTextBefore", "SearchTextAfter", "SearchGhost" }) Notify(n);
+            CaretWake();
         }
 
         private void PressSearchKey(string key)
