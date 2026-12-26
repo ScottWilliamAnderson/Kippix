@@ -5,8 +5,8 @@ namespace KippixOverlay
     /// <summary>
     /// (1.0.4, issue: Bencey17) The controller drives a streaming service Kippix opened full screen in a browser
     /// (ThemeApi.StreamOpen.cs), like Discord's controller mode: the left stick moves the mouse, the right stick scrolls,
-    /// A clicks (hold to drag), X is play / pause (Space), B goes back (Alt+Left), Y brings up the on-screen keyboard (it also
-    /// comes up by itself on a text box), the D-pad is the arrow keys (seek and volume in the players), LB / RB step through
+    /// A clicks (hold to drag), X is play / pause (Space), B goes back (Alt+Left), Y brings up the on-screen keyboard,
+    /// the D-pad is the arrow keys (seek and volume in the players), LB / RB step through
     /// the page's links and buttons (Shift+Tab / Tab), Menu is Enter, View is Esc, L3 is F (the players' full screen),
     /// R3 is a right-click. Guide opens the overlay over it (Close closes just that window); when the overlay closes the
     /// controller drives the browser again. Only while that window is in front: switch away and the controller is left alone.
@@ -76,19 +76,6 @@ namespace KippixOverlay
             bool ours = Native.GetProcessId(fg) == ownPid;   // our keyboard / hint bar count as the browser's
             bool front = !overlayUp && powerMenu == null && (fg == browserHwnd || (ours && keyboard != null));
             SetBrowserActive(front);
-            if (!front) return;
-            // a text box picked: the keyboard comes up (as in Discord's controller mode)
-            if (focusBusy) return;
-            focusBusy = true;
-            try
-            {
-                string key = DiscordHelper.FocusedTextBoxKey();
-                lastFocusKey = key;
-                if (key == null) dismissedKey = null;
-                else if (keyboard == null && key != dismissedKey) ShowKeyboard();
-            }
-            catch (Exception) { }
-            finally { focusBusy = false; }
         }
 
         /// <summary>After the overlay closes: the streaming window in front again, the controller drives it again.</summary>
