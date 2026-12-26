@@ -39,7 +39,7 @@ namespace KippixHelper
         public SearchKeyRow() { Keys = new ObservableCollection<SearchKey>(); }
     }
 
-    /// <summary>A tile in the search results. It's kept as you type and shows another game (UpdateSearchHits), so every property tells.</summary>
+    /// <summary>A game in the search results.</summary>
     public class SearchHit : Observable
     {
         internal Guid GameId;
@@ -82,7 +82,7 @@ namespace KippixHelper
         private readonly StringBuilder searchText = new StringBuilder();
         private List<Tuple<Game, string>> searchIndex;
         private DateTime searchIndexAt = DateTime.MinValue;
-        private volatile int searchGen;   // (the picture workers read it too)
+        private volatile int searchGen;
         private bool searchHooked;
 
         public bool IsSearchOpen { get { return openPanel == "search"; } }
@@ -245,7 +245,7 @@ namespace KippixHelper
             searchFilter = "all";
             BuildSearchFilters();
             BuildSearchRecent();
-            searchGen++;   // tiles and pictures still on their way from last time
+            searchGen++;
             SearchHits.Clear();
             SearchCountText = "";
             NotifySearch();
@@ -392,7 +392,6 @@ namespace KippixHelper
             string typed = searchText.ToString();
             var games = matches.Take(24).Select(t => t.Item1).ToList();
             TrimSearchHits(games.Count);
-            // the tiles there change in place; making new ones is the slow part: what fits on screen now, the rest when idle
             int now = Math.Min(games.Count, Math.Max(SearchHits.Count, (int)(DesignWidth / SearchTileW) + 2));
             for (int i = 0; i < now; i++) FillSearchHit(i, games[i], typed, words, gen);
             // (1.0.7) the rest of the top game's name, grey after the caret, when what's typed is how its name starts
@@ -404,7 +403,6 @@ namespace KippixHelper
 
         private const double SearchTileW = 299;   // KX_Search2Hit: 279 and its margin
 
-        /// <summary>The tiles past the edge of the screen, a few at a time, until something else is typed.</summary>
         private void AddSearchHitsIdle(List<Game> games, string typed, string[] words, int gen)
         {
             if (SearchHits.Count >= games.Count) return;
@@ -417,7 +415,6 @@ namespace KippixHelper
             }), DispatcherPriority.ApplicationIdle);
         }
 
-        /// <summary>Fewer matches: the last tiles go. The highlight on one of them moves to the last tile left, or to the keys.</summary>
         private void TrimSearchHits(int count)
         {
             if (SearchHits.Count <= count) return;
@@ -431,16 +428,14 @@ namespace KippixHelper
             while (SearchHits.Count > count) SearchHits.RemoveAt(SearchHits.Count - 1);
         }
 
-        /// <summary>The tile in this place (a new one at the end) shows this game.</summary>
         private void FillSearchHit(int i, Game g, string typed, string[] words, int gen)
         {
             bool v2 = SearchV2, add = i >= SearchHits.Count;
             var hit = add ? new SearchHit() : SearchHits[i];
-            if (add) hit.Command = new RelayCommand(_ => OpenSearchHit(hit.GameId));   // (the game it shows when pressed)
+            if (add) hit.Command = new RelayCommand(_ => OpenSearchHit(hit.GameId));
             string cover = ShuffledCover(g, !string.IsNullOrEmpty(g.CoverImage) && !g.CoverImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? SafeFullPath(g.CoverImage) : null);
             // the Console design: the game's background (wide), its store, the typed letters picked out in its name
             string wide = !v2 ? null : !string.IsNullOrEmpty(g.BackgroundImage) && !g.BackgroundImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? SafeFullPath(g.BackgroundImage) : cover;
-            // another game's picture never stays: this one's if it's in memory, else none until it's read
             if (hit.GameId != g.Id || hit.CoverFile != cover || hit.WideFile != wide)
             {
                 hit.Cover = v2 ? null : Images.Peek(cover, 240);
@@ -469,7 +464,7 @@ namespace KippixHelper
             if (string.IsNullOrEmpty(file) || (v2 ? hit.HasWide : hit.HasCover)) return;
             KippixShared.SafeWork.Queue(_ =>
             {
-                if (gen != searchGen) return;   // something else was typed: not worth reading any more
+                if (gen != searchGen) return;
                 var img = Images.Load(file, v2 ? 560 : 240);
                 if (img != null) OnUi(() => { if (gen != searchGen) return; if (v2) hit.Wide = img; else hit.Cover = img; });
             });
