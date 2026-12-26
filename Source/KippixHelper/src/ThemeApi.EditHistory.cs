@@ -85,19 +85,15 @@ namespace KippixHelper
 
         private readonly PresetTexts presetTexts = new PresetTexts();
 
-        /// <summary>
-        /// The presets are 99% of a snapshot's text and rarely change, so their text is kept (UI thread only). Presets are changed
-        /// in place: each time, every value is compared with a private copy.
-        /// </summary>
+        // presets are changed in place, so only a comparison with a private copy shows a change
         private sealed class PresetTexts
         {
             private Dictionary<string, PresetSlot> presets;
             private PresetSlot game;
-            private string fields, presetsText, gameText, fieldsText;   // (a text that's null: not made yet)
+            private string fields, presetsText, gameText, fieldsText;
 
             internal void Clear() { presets = null; game = null; fields = presetsText = gameText = fieldsText = null; }
 
-            /// <summary>What js makes of Presets, GamePreset or PresetBase; null for any other field.</summary>
             internal string Of(string name, HelperSettings s, JavaScriptSerializer js)
             {
                 if (!Comparable) return null;
@@ -130,7 +126,7 @@ namespace KippixHelper
                 }
             }
 
-            // a field added to PresetSlot and not to Same and CopyOf: this is false, and nothing is kept
+            // false once PresetSlot has a field that Same and CopyOf don't know
             private static readonly bool Comparable = AllKnown();
 
             private static bool AllKnown()
@@ -153,7 +149,7 @@ namespace KippixHelper
             {
                 if (a == null || b == null) return a == b;
                 if (a.Count != b.Count) return false;
-                using (var x = a.GetEnumerator())   // (side by side: the order is part of the text)
+                using (var x = a.GetEnumerator())
                     foreach (var y in b)
                         if (!x.MoveNext() || x.Current.Key != y.Key || !same(x.Current.Value, y.Value)) return false;
                 return true;
