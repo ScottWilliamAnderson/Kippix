@@ -705,17 +705,16 @@ namespace KippixHelper
                 {
                     var tile = t;
                     string f = t.CoverFile;
+                    Game g = null;
                     if (settings.CardShape == 2 || CardShapes.IsTriangle(settings.CardShape))
-                    {
-                        // wide tiles: the same wide picture as the main row
-                        Game g = null;
                         try { g = api.Database.Games.Get(t.GameId); } catch (Exception) { }
-                        string wide = g != null ? WideArtPath(g) : null;
-                        if (wide != null) f = wide;
-                    }
-                    if (string.IsNullOrEmpty(f)) continue;
+                    if (g == null && string.IsNullOrEmpty(f)) continue;
                     int px = (int)Math.Max(200, Math.Min(600, rowTileW * 1.4));
-                    KippixShared.SafeWork.Queue(_ => { var img = Images.Load(f, px); if (img != null) OnUi(() => tile.Cover = img); });
+                    KippixShared.SafeWork.Queue(_ =>
+                    {
+                        var img = Images.Load(WideArtPath(g) ?? f, px);   // wide tiles: the same wide picture as the main row
+                        if (img != null) OnUi(() => tile.Cover = img);
+                    });
                 }
         }
 

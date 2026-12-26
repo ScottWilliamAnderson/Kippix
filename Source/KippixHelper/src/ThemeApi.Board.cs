@@ -1345,14 +1345,12 @@ namespace KippixHelper
             {
                 int kind = BoardArtKind(c, t.Width, t.Height);   // (cropped: for the part that's left, which its picture fills)
                 string cover = ShuffledCover(g, FilePathOf(g.CoverImage)), bg = FilePathOf(g.BackgroundImage);
-                string wide = null;
-                try { wide = WideArtPath(g); } catch (Exception) { }
-                switch (kind)
+                switch (kind)   // (WideArtPath only where nothing before it is there)
                 {
-                    case 2: artFile = wide ?? bg ?? cover; break;
-                    case 3: artFile = bg ?? wide ?? cover; logoFile = LogoFileOf(g.Id); break;
-                    case 4: artFile = bg ?? wide ?? cover; break;
-                    default: artFile = cover ?? bg ?? wide; break;
+                    case 2: artFile = WideArtPath(g) ?? bg ?? cover; break;
+                    case 3: artFile = bg ?? WideArtPath(g) ?? cover; logoFile = LogoFileOf(g.Id); break;
+                    case 4: artFile = bg ?? WideArtPath(g) ?? cover; break;
+                    default: artFile = cover ?? bg ?? WideArtPath(g); break;
                 }
                 t.CenterName = kind == 3 && logoFile == null && !c.HideText ? g.Name : null;
                 wideArt = artFile != null && artFile != cover;

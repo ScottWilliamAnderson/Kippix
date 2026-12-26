@@ -217,6 +217,7 @@ namespace KippixHelper
             {
                 try { InitWidgets(); } catch (Exception ex) { logger.Error(ex, "Kippix: widgets failed to start"); }
                 try { InitHomeTiles(); } catch (Exception ex) { logger.Error(ex, "Kippix: home tiles failed to start"); }
+                try { HookSteamWideArt(); } catch (Exception ex) { logger.Warn("Kippix: Steam's wide pictures: " + ex.Message); }
             }
             try { StartSounds(); } catch (Exception ex) { logger.Error(ex, "Kippix: sounds failed to start"); }
             if (IsFullscreen) ui.BeginInvoke(new Action(() => { try { HookLaunchScreen(); } catch (Exception) { } }), DispatcherPriority.ApplicationIdle);
