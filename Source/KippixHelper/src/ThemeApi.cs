@@ -1754,7 +1754,7 @@ namespace KippixHelper
 
             if (name == "audio") RefreshAudio();
             if (name == "downloads") RefreshDownloadsAsync(true);   // (openPanel isn't set yet: the panel is about to show)
-            if (name == "discord") { SetDiscordPage("main"); RefreshDiscord(); }
+            if (name == "discord") { SetDiscordPage("main"); overlay.Call("LookForDiscord"); RefreshDiscord(); }
             if (name == "options") SetOptionsPage("", false);
 
             openPanel = name;

@@ -305,7 +305,12 @@ namespace KippixOverlay
         private void TrackerWork()
         {
             trackerTicks++;
-            if (trackerTicks % 2 == 0) DiscordRunning = DiscordHelper.IsRunning();
+            if (trackerTicks % 2 == 0)
+            {
+                // (looked for every 2 s only while someone may be waiting to see it)
+                var w = overlay;
+                DiscordRunning = DiscordHelper.IsRunning((w != null && w.IsOpen) || DateTime.UtcNow.Ticks < Interlocked.Read(ref discordLookUntil));
+            }
 
             // Keep the Discord connection up in the background once it has been set up.
             if (trackerTicks % 10 == 0 && Discord != null && !Discord.Ready && !backgroundConnecting && !authorizing &&
@@ -593,7 +598,7 @@ namespace KippixOverlay
             }
             if (guideOpenPending) return;   // (waiting to see which: nothing else meanwhile)
 
-            if ((pressed & Btn.Mic) != 0 && Config.MicButtonMutesDiscord && DiscordRunning)
+            if ((pressed & Btn.Mic) != 0 && Config.MicButtonMutesDiscord && DiscordIsUp())
             {
                 ToggleMute();
                 Toast(MicMuted ? "Microphone muted" : "Microphone on", "Discord");
@@ -1350,17 +1355,39 @@ namespace KippixOverlay
             return sb.ToString();
         }
 
+        private long discordLookUntil;
+
+        /// <summary>Discord's state is on screen, or it's being started: looked for now, then every 2 s for a minute.</summary>
+        internal void LookForDiscord()
+        {
+            Interlocked.Exchange(ref discordLookUntil, DateTime.UtcNow.AddMinutes(1).Ticks);
+            KippixShared.SafeWork.Queue(_ =>
+            {
+                bool was = DiscordRunning, now = DiscordHelper.IsRunning(true);
+                DiscordRunning = now;
+                if (now != was) OverlayBridge.RaiseChanged();
+            });
+        }
+
+        /// <summary>For something the user asked for: when Discord wasn't running last time, it's looked for again now.</summary>
+        internal bool DiscordIsUp()
+        {
+            if (!DiscordRunning) DiscordRunning = DiscordHelper.IsRunning(true);
+            return DiscordRunning;
+        }
+
         internal void StartDiscord()
         {
-            if (DiscordRunning || DiscordHelper.IsRunning()) { DiscordRunning = true; return; }
+            if (DiscordIsUp()) return;
             discordStartRequested = DateTime.Now;
+            LookForDiscord();
             RunLater(() =>
             {
                 DiscordHelper.StartInBackground();
                 for (int i = 0; i < 40 && !DiscordRunning; i++)
                 {
                     Thread.Sleep(500);
-                    DiscordRunning = DiscordHelper.IsRunning();
+                    DiscordRunning = DiscordHelper.IsRunning(true);
                 }
             }, 0);
         }
@@ -1377,7 +1404,7 @@ namespace KippixOverlay
 
         private bool RequireDiscord()
         {
-            if (DiscordRunning) return true;
+            if (DiscordIsUp()) return true;
             Toast("Discord isn't running", "Choose Start Discord first.");
             return false;
         }
@@ -1610,7 +1637,7 @@ namespace KippixOverlay
         {
             CloseOverlayThen(() =>
             {
-                if (!DiscordRunning) discordStartRequested = DateTime.Now;
+                if (!DiscordRunning) { discordStartRequested = DateTime.Now; LookForDiscord(); }
                 Toast("Opening Discord\u2026", "");
                 RunLater(() =>
                 {

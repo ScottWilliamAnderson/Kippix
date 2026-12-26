@@ -98,7 +98,7 @@ namespace KippixOverlay
                 l.AddRange(DiscordSetupEntries());
                 return false;
             }
-            if (!plugin.DiscordRunning)
+            if (!plugin.DiscordIsUp())
             {
                 l.Add(InfoCard("\uE8BD", "Discord", "Discord isn't running", null));
                 l.Add(Row("\uE7E8", "Start Discord", null, () => plugin.StartDiscord()));
