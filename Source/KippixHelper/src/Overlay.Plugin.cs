@@ -307,7 +307,6 @@ namespace KippixOverlay
             trackerTicks++;
             if (trackerTicks % 2 == 0)
             {
-                // (looked for every 2 s only while someone may be waiting to see it)
                 var w = overlay;
                 DiscordRunning = DiscordHelper.IsRunning((w != null && w.IsOpen) || DateTime.UtcNow.Ticks < Interlocked.Read(ref discordLookUntil));
             }
@@ -1357,7 +1356,6 @@ namespace KippixOverlay
 
         private long discordLookUntil;
 
-        /// <summary>Discord's state is on screen, or it's being started: looked for now, then every 2 s for a minute.</summary>
         internal void LookForDiscord()
         {
             Interlocked.Exchange(ref discordLookUntil, DateTime.UtcNow.AddMinutes(1).Ticks);
@@ -1369,7 +1367,6 @@ namespace KippixOverlay
             });
         }
 
-        /// <summary>For something the user asked for: when Discord wasn't running last time, it's looked for again now.</summary>
         internal bool DiscordIsUp()
         {
             if (!DiscordRunning) DiscordRunning = DiscordHelper.IsRunning(true);

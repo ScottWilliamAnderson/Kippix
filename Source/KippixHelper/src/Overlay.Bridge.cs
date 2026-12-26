@@ -97,7 +97,6 @@ namespace KippixOverlay
         public static void LeaveCall() { if (Plugin != null) Plugin.LeaveCall(); }
         public static void StartDiscord() { if (Plugin != null) Plugin.StartDiscord(); }
 
-        /// <summary>Looks for Discord now (it's otherwise looked for every 30 s while it isn't running).</summary>
         public static void LookForDiscord() { if (Plugin != null) Plugin.LookForDiscord(); }
 
         /// <summary>First-time Discord login (shows Discord so you can press Authorize).</summary>

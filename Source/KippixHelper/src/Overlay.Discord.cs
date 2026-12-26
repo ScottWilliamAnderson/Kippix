@@ -118,23 +118,19 @@ namespace KippixOverlay
         [DllImport("kernel32.dll")] private static extern uint WaitForSingleObject(IntPtr handle, uint ms);
 
         private static readonly object runLock = new object();
-        private static IntPtr runHandle;   // one of Discord's processes (kept open, so its id can't pass to another program)
+        private static IntPtr runHandle;   // kept open, so its id can't pass to another program
         private static ulong nextLook;
 
-        /// <summary>
-        /// Looking for Discord lists every program on the PC (~9 ms). Once found, only that process is asked; while it isn't
-        /// running, the look is done every 30 s, or right away with force (something the user asked for).
-        /// </summary>
         public static bool IsRunning(bool force = false)
         {
             lock (runLock)
             {
                 if (runHandle != IntPtr.Zero)
                 {
-                    if (WaitForSingleObject(runHandle, 0) == 0x102) return true;   // WAIT_TIMEOUT: still running
+                    if (WaitForSingleObject(runHandle, 0) == 0x102) return true;
                     Native.CloseHandle(runHandle);
                     runHandle = IntPtr.Zero;
-                    force = true;   // (Discord has several processes: the others may still be there)
+                    force = true;   // Discord has several processes: the others may still be there
                 }
                 if (!force && Native.GetTickCount64() < nextLook) return false;
                 nextLook = 0;
@@ -153,7 +149,6 @@ namespace KippixOverlay
             }
         }
 
-        /// <summary>A handle to wait on; zero when it can't be opened, or the id is another program's by now.</summary>
         private static IntPtr OpenDiscord(uint pid)
         {
             IntPtr h = Native.OpenProcess(0x101000, false, pid);   // SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION
@@ -218,7 +213,7 @@ namespace KippixOverlay
             for (int i = 0; i < 100; i++)
             {
                 h = MainWindow();
-                if (h != IntPtr.Zero) { IsRunning(true); return h; }   // (the tracker knows at once)
+                if (h != IntPtr.Zero) { IsRunning(true); return h; }
                 Thread.Sleep(100);
             }
             return IntPtr.Zero;
