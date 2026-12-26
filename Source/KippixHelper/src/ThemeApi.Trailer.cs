@@ -155,6 +155,7 @@ namespace KippixHelper
             ui.BeginInvoke(new Action(() =>
             {
                 if (gen != detOpenGen || !detailsOpen) return;
+                try { BgDetachFadeGcUnder("BgHost", details); } catch (Exception) { }
                 try { ApplyMasterOffsets(); } catch (Exception) { }   // (0.99.65: places only; the parts aren't moved between the pages again, which made them flash)
                 try { HookDetFades(details); } catch (Exception) { }   // (0.99.64) what comes in later fades in
                 try { DescTextNoFocus(details); } catch (Exception) { }   // the description's text never takes the highlight

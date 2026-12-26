@@ -691,6 +691,7 @@ namespace KippixHelper
             double gap = (now - lastAmbientTick).TotalSeconds;
             bool jumped = lastAmbientTick != DateTime.MinValue && (gap > 60 || gap < 0);
             lastAmbientTick = now;
+            AmbientPauseCheck();
             if (!settings.AmbientMode || ambientOn || !IsFullscreen) return;
             if (jumped)
             {
@@ -700,7 +701,7 @@ namespace KippixHelper
             // only time idle in front of the home screen counts: not over a game or another app, a menu or the game page
             if (openPanel != null || detailsOpen || gameRunningNow) { lastInput = now; return; }
             var w = Application.Current != null ? Application.Current.MainWindow : null;
-            if (w == null || !w.IsActive) { lastInput = now; return; }
+            if (w == null || !w.IsActive || !PlayniteOwnsForeground()) { lastInput = now; return; }
             if ((DateTime.Now - lastInput).TotalMinutes < settings.AmbientMinutes) return;
             StartAmbient();
         }
@@ -712,6 +713,8 @@ namespace KippixHelper
             try { var f = Keyboard.FocusedElement as UIElement; ambientReturnFocus = f != null ? new WeakReference(f) : null; } catch (Exception) { ambientReturnFocus = null; }
             Notify("IsAmbientOn");
             HideUnderAmbient();
+            AmbientPowerHook();
+            BgDetachFadeGcUnder("KX_AmbientArt", Application.Current != null ? Application.Current.MainWindow : null);
             CloseLabels();   // a label on the highlighted button (YouTube, say) would stay up over the screensaver (ThemeApi.Sound.cs)
             if (settings.ReduceMotion) ui.BeginInvoke(new Action(StillAmbient), DispatcherPriority.Loaded);
             KippixShared.SafeWork.Queue(_ =>
@@ -743,7 +746,7 @@ namespace KippixHelper
                         ambientTimer.Tick += (s, e) => NextAmbient();
                     }
                     ambientTimer.Interval = TimeSpan.FromSeconds(Math.Max(4, settings.AmbientSeconds));
-                    ambientTimer.Start();
+                    if (!ambientPaused) ambientTimer.Start();
                 });
             });
         }
@@ -807,6 +810,7 @@ namespace KippixHelper
             if (!ambientOn) return;
             ambientOn = false;
             if (ambientTimer != null) ambientTimer.Stop();
+            AmbientPowerUnhook();
             ambientImage = null;
             ambientFiles = null;
             lastInput = DateTime.Now;
