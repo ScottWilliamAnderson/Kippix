@@ -320,10 +320,13 @@ namespace KippixHelper
                 bool isVideos = string.Equals(d0.TrimEnd('\\'), videos.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
                 string dir = isVideos ? System.IO.Path.Combine(videos, "Captures") : d0;
                 if (!System.IO.Directory.Exists(dir)) continue;
-                foreach (string f in System.IO.Directory.EnumerateFiles(dir, "*.*", isVideos ? System.IO.SearchOption.TopDirectoryOnly : System.IO.SearchOption.AllDirectories))
+                var root = new System.IO.DirectoryInfo(dir);
+                foreach (var fi in root.EnumerateFiles("*.*", isVideos ? System.IO.SearchOption.TopDirectoryOnly : System.IO.SearchOption.AllDirectories))
                 {
-                    string ext = System.IO.Path.GetExtension(f).ToLowerInvariant();
-                    if ((ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".mp4" || ext == ".webp") && when(System.IO.File.GetLastWriteTime(f)) && seen.Add(f)) captures++;
+                    string ext = fi.Extension.ToLowerInvariant();
+                    if (!(ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".mp4" || ext == ".webp")) continue;
+                    string f = System.IO.Path.Combine(dir, fi.FullName.Substring(root.FullName.Length).TrimStart('\\'));
+                    if (when(ListedOrAsked(f, fi).LastWriteTime) && seen.Add(f)) captures++;
                     if (captures > 99999) break;
                 }
             }
