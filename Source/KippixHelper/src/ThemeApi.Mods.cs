@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -25,10 +26,12 @@ namespace KippixHelper
     {
         private class NexusGame
         {
-            public string Name, Url, Domain;
+            public string Name, Domain, Key, OwnUrl;
             public long Mods, Downloads;
+            public string Url { get { return OwnUrl ?? NexusSite + Domain; } }
         }
 
+        private const string NexusSite = "https://www.nexusmods.com/";
         private const string NexusGamesUrl = "https://data.nexusmods.com/file/nexus-data/games.json";
         private static Dictionary<string, NexusGame> nexusByName, nexusByDomain;   // null until read
         private static bool nexusLoading;
@@ -195,11 +198,12 @@ namespace KippixHelper
             string path = NexusCachePath;
             KippixShared.SafeWork.Queue(_ =>
             {
-                string json = null;
+                string json = null, stamp = null;
+                List<NexusGame> toSave = null;
                 try
                 {
                     bool fresh = File.Exists(path) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(path)).TotalDays < 7;
-                    if (fresh) json = File.ReadAllText(path);
+                    if (fresh) toSave = ReadNexusFile(path, out stamp);
                     else
                     {
                         try
@@ -211,17 +215,19 @@ namespace KippixHelper
                                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                                 string tmp = path + ".tmp";
                                 File.WriteAllText(tmp, json);
+                                string made = NexusStamp(tmp);
                                 if (File.Exists(path)) File.Delete(path);
                                 File.Move(tmp, path);
+                                stamp = made;
                             }
                         }
                         catch (Exception ex)
                         {
                             logger.Info("Kippix: Nexus Mods' list of games couldn't be downloaded: " + ex.Message);
-                            if (File.Exists(path)) json = File.ReadAllText(path);   // (an older copy is better than none)
+                            if (File.Exists(path)) { json = null; toSave = ReadNexusFile(path, out stamp); }   // (an older copy is better than none)
                         }
                     }
-                    if (!string.IsNullOrEmpty(json)) ParseNexusGames(json);
+                    if (!string.IsNullOrEmpty(json)) toSave = ParseNexusGames(json);
                 }
                 catch (Exception ex) { logger.Info("Kippix: Nexus Mods' list of games couldn't be read: " + ex.Message); }
                 bool ok;
@@ -235,17 +241,138 @@ namespace KippixHelper
                     nexusWaiting = null;
                 }
                 if (ok && then != null) then();
+                if (toSave != null && stamp != null) SaveNexusCompact(path, stamp, toSave);
             });
         }
 
+        private static List<NexusGame> ReadNexusFile(string path, out string stamp)
+        {
+            stamp = NexusStamp(path);
+            return LoadNexusCompact(path, stamp) ? null : ParseNexusGames(File.ReadAllText(path));
+        }
+
+        private const string NexusCompactVersion = "KXN1";   // change it with the format, NormName or ParseNexusGames
+
+        private static string NexusCompactPath(string path) { return Path.ChangeExtension(path, null) + "-compact.tsv"; }
+
+        private static string NexusStamp(string path)
+        {
+            var f = new FileInfo(path);
+            return NexusCompactVersion + " " + f.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) + " " + f.Length.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static uint Fnv(byte[] b, int from)
+        {
+            uint h = 2166136261;
+            for (int i = from; i < b.Length; i++) h = unchecked((h ^ b[i]) * 16777619);
+            return h;
+        }
+
+        private static bool LoadNexusCompact(string path, string stamp)
+        {
+            try
+            {
+                string file = NexusCompactPath(path);
+                if (!File.Exists(file)) return false;
+                byte[] b = File.ReadAllBytes(file);
+                if (b.Length < 10 || b[8] != '\n' || Encoding.ASCII.GetString(b, 0, 8) != Fnv(b, 9).ToString("x8")) return false;
+                int at = 9;
+                if (NexusField(b, ref at, '\n') != stamp) return false;
+                int count = (int)NexusNumber(b, ref at, '\n');
+                var byName = new Dictionary<string, NexusGame>(count);
+                var byDomain = new Dictionary<string, NexusGame>(count);
+                for (int i = 0; i < count; i++)
+                {
+                    var g = new NexusGame { Name = NexusField(b, ref at, '\t'), Domain = NexusField(b, ref at, '\t') };
+                    string key = NexusField(b, ref at, '\t'), url = NexusField(b, ref at, '\t');
+                    g.Key = key == "=" ? g.Domain : key;
+                    g.OwnUrl = url == "=" ? null : url;
+                    g.Mods = NexusNumber(b, ref at, '\t');
+                    g.Downloads = NexusNumber(b, ref at, '\n');
+                    AddNexusGame(byName, byDomain, g);
+                }
+                return at == b.Length && UseNexusGames(byName, byDomain);
+            }
+            catch (Exception ex) { logger.Info("Kippix: the compact list of Nexus Mods' games couldn't be read: " + ex.Message); return false; }
+        }
+
+        private static string NexusField(byte[] b, ref int at, char end)
+        {
+            int from = at;
+            while (b[at] != end) at++;
+            string s = at - from == 1 && b[from] == '=' ? "=" : Encoding.UTF8.GetString(b, from, at - from);
+            at++;
+            return s.IndexOf('%') < 0 ? s : s.Replace("%t", "\t").Replace("%n", "\n").Replace("%e", "=").Replace("%p", "%");
+        }
+
+        private static string NexusEsc(string s)
+        {
+            return s == "=" ? "%e" : s.Replace("%", "%p").Replace("\t", "%t").Replace("\n", "%n");
+        }
+
+        private static long NexusNumber(byte[] b, ref int at, char end)
+        {
+            bool minus = b[at] == '-';
+            if (minus) at++;
+            long v = 0;
+            for (; b[at] != end; at++)
+            {
+                if (b[at] < '0' || b[at] > '9') throw new FormatException("not a number");
+                v = unchecked(v * 10 - (b[at] - '0'));   // negative, so that long.MinValue fits
+            }
+            at++;
+            return minus ? v : unchecked(-v);
+        }
+
+        private static void SaveNexusCompact(string path, string stamp, List<NexusGame> games)
+        {
+            string file = NexusCompactPath(path), tmp = file + ".tmp";
+            try
+            {
+                var sb = new StringBuilder(stamp).Append('\n').Append(games.Count).Append('\n');
+                foreach (var g in games)
+                    sb.Append(NexusEsc(g.Name)).Append('\t').Append(NexusEsc(g.Domain)).Append('\t').Append(g.Key == g.Domain ? "=" : g.Key).Append('\t')
+                      .Append(g.OwnUrl == null ? "=" : NexusEsc(g.OwnUrl)).Append('\t').Append(g.Mods).Append('\t').Append(g.Downloads).Append('\n');
+                byte[] b = new UTF8Encoding(false, true).GetBytes("00000000\n" + sb);
+                Encoding.ASCII.GetBytes(Fnv(b, 9).ToString("x8"), 0, 8, b, 0);
+                File.WriteAllBytes(tmp, b);
+                if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
+            }
+            catch (Exception ex)
+            {
+                logger.Info("Kippix: the compact list of Nexus Mods' games couldn't be saved: " + ex.Message);
+                try { File.Delete(tmp); } catch (Exception) { }
+            }
+        }
+
+        private static void AddNexusGame(Dictionary<string, NexusGame> byName, Dictionary<string, NexusGame> byDomain, NexusGame g)
+        {
+            NexusGame have;
+            // two games with the same name: the one with more mods
+            if (g.Key.Length > 0 && (!byName.TryGetValue(g.Key, out have) || have.Mods < g.Mods)) byName[g.Key] = g;
+            if (g.Domain.Length > 0) byDomain[g.Domain] = g;
+        }
+
+        private static bool UseNexusGames(Dictionary<string, NexusGame> byName, Dictionary<string, NexusGame> byDomain)
+        {
+            if (byName.Count == 0) return false;
+            lock (nexusLock)
+            {
+                nexusByDomain = byDomain;
+                nexusByName = byName;
+            }
+            return true;
+        }
+
         /// <summary>The list's games: name, page, number of mods and downloads (whatever of those it has).</summary>
-        private static void ParseNexusGames(string json)
+        private static List<NexusGame> ParseNexusGames(string json)
         {
             object root = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json);
             var list = root as IEnumerable;
             var asDict = root as Dictionary<string, object>;
             if (asDict != null) list = (Dig(asDict, "games") ?? Dig(asDict, "data")) as IEnumerable;
-            if (list == null || list is string) return;
+            if (list == null || list is string) return null;
+            var games = new List<NexusGame>();
             var byName = new Dictionary<string, NexusGame>();
             var byDomain = new Dictionary<string, NexusGame>();
             foreach (var d in list.Cast<object>().OfType<Dictionary<string, object>>())
@@ -253,25 +380,18 @@ namespace KippixHelper
                 string name = FStr(d, "name");
                 string domain = FStr(d, "domain_name");
                 string url = FStr(d, "nexusmods_url");
-                if (url.Length == 0 && domain.Length > 0) url = "https://www.nexusmods.com/" + domain;
+                if (url.Length == 0 && domain.Length > 0) url = NexusSite + domain;
                 if (domain.Length == 0) { var m = NexusDomainRx.Match(url); if (m.Success) domain = m.Groups[1].Value; }
                 if (name.Length == 0 || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) continue;
                 long mods = FNum(d, "mods");
                 if (mods <= 0) mods = FNum(d, "mod_count");
                 if (mods <= 0) mods = FNum(d, "mods_count");
-                var g = new NexusGame { Name = name, Url = url, Domain = domain.ToLowerInvariant(), Mods = mods, Downloads = FNum(d, "downloads") };
-                string key = NormName(name);
-                NexusGame have;
-                // two games with the same name: the one with more mods
-                if (key.Length > 0 && (!byName.TryGetValue(key, out have) || have.Mods < g.Mods)) byName[key] = g;
-                if (g.Domain.Length > 0) byDomain[g.Domain] = g;
+                domain = domain.ToLowerInvariant();
+                var g = new NexusGame { Name = name, Domain = domain, Key = NormName(name), OwnUrl = url == NexusSite + domain ? null : url, Mods = mods, Downloads = FNum(d, "downloads") };
+                games.Add(g);
+                AddNexusGame(byName, byDomain, g);
             }
-            if (byName.Count == 0) return;
-            lock (nexusLock)
-            {
-                nexusByDomain = byDomain;
-                nexusByName = byName;
-            }
+            return UseNexusGames(byName, byDomain) ? games : null;
         }
 
         // ---------------- Vortex and Mod Organizer 2 ----------------
