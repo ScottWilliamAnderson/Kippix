@@ -312,10 +312,7 @@ namespace KippixHelper
             return !p.HideNonSteam;
         }
 
-        /// <summary>
-        /// A list's items by game id, for the list filter (UI thread only). Read again when the list is another one or has changed:
-        /// items are only ever taken out or added (new ones) at the end, so its count and last item tell.
-        /// </summary>
+        // items are only ever taken out, or added at the end: the count and last item show any change
         private class ByGameId<T> where T : class
         {
             private readonly Func<T, string> idOf;
@@ -337,7 +334,6 @@ namespace KippixHelper
                     {
                         Guid key;
                         string s = x != null ? idOf(x) : null;
-                        // (as when compared as text: only ids written like Guid.ToString() count, and the first of two wins)
                         if (Guid.TryParse(s, out key) && key.ToString() == s && !map.ContainsKey(key)) map[key] = x;
                     }
                     of = list; count = n; last = list[n - 1];
@@ -387,7 +383,7 @@ namespace KippixHelper
             int best = -1;
             try
             {
-                var ratings = g.AgeRatings;   // (a new list each time it's asked for)
+                var ratings = g.AgeRatings;
                 if (ratings == null) return -1;
                 foreach (var r in ratings)
                 {
@@ -558,7 +554,6 @@ namespace KippixHelper
                     Predicate<object> rest = o =>
                     {
                         // runs inside Playnite's own list updates: must never throw
-                        // (this filter stays on between refreshes, so all it asks is read as it is now)
                         try
                         {
                             bool limits = ProfileFilterActive, pins = slotsAlwaysShow;
