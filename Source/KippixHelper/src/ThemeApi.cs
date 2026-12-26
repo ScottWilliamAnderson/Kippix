@@ -706,13 +706,14 @@ namespace KippixHelper
         }
 
         // (0.93) The file is written a moment after the last change (a burst of changes is one write), and off the UI thread:
-        // turning it into text stays here (the settings only change here), the disk is the worker's. Playnite closing writes
-        // anything still waiting, there and then.
+        // copying what changed and turning the small settings into text stays here (they only change here), the rest is the
+        // worker's. Playnite closing writes anything still waiting, there and then.
         private DispatcherTimer saveTimer;
         private bool saveQueued;
         private DateTime saveFirstQueued;
         private readonly object saveLock = new object();
         private long saveSeq, saveWrittenSeq;
+        private readonly SettingsText.Cache savedText = new SettingsText.Cache();   // (only the saves from the UI thread, sync: false)
 
         private void QueueSettingsWrite()
         {
@@ -742,24 +743,23 @@ namespace KippixHelper
             try
             {
                 // (a list a background job is changing at that moment fails once: tried again, so the change isn't lost)
-                var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
                 string bg = settings.LastBackground;
-                string json = null;
-                for (int i = 0; json == null; i++)
+                SettingsText text = null;
+                for (int i = 0; text == null; i++)
                 {
-                    try { json = js.Serialize(settings); }
+                    try { text = sync ? SettingsText.Whole(settings) : savedText.Take(settings); }
                     catch (InvalidOperationException) { if (i >= 2) throw; Thread.Sleep(30); }
                 }
                 lastBgInSettings = bg;
                 string path = SettingsPath;
                 long seq = Interlocked.Increment(ref saveSeq);
-                if (sync) WriteSettingsFile(path, json, seq);
-                else KippixShared.SafeWork.Queue(_ => WriteSettingsFile(path, json, seq));
+                if (sync) WriteSettingsFile(path, text, seq);
+                else KippixShared.SafeWork.Queue(_ => WriteSettingsFile(path, text, seq));
             }
             catch (Exception ex) { logger.Error(ex, "Kippix: couldn't save settings"); }
         }
 
-        private void WriteSettingsFile(string path, string json, long seq)
+        private void WriteSettingsFile(string path, SettingsText text, long seq)
         {
             lock (saveLock)
             {
@@ -769,13 +769,13 @@ namespace KippixHelper
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
                     // written next to it first, then swapped in: Playnite closing (or the PC going off) mid-write never leaves a half file
                     string tmp = path + ".tmp";
-                    File.WriteAllText(tmp, json);
+                    text.WriteTo(tmp);
                     try
                     {
                         if (File.Exists(path)) File.Replace(tmp, path, null);
                         else File.Move(tmp, path);
                     }
-                    catch (Exception) { File.WriteAllText(path, json); try { File.Delete(tmp); } catch (Exception) { } }
+                    catch (Exception) { text.WriteTo(path); try { File.Delete(tmp); } catch (Exception) { } }
                     saveWrittenSeq = seq;
                 }
                 catch (Exception ex) { logger.Error(ex, "Kippix: couldn't save settings"); }
