@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -19,7 +23,9 @@ namespace KippixHelper
     /// its shape, no wider than the old box and up to about 1.65 times its height; a logo's empty margins no longer push it
     /// away from the edge it's lined up with. The wide ones stay much as they were.
     ///
-    /// Display only: nothing is written, and the logo is still Extra Metadata Loader's own control (its picture's own
+    /// What was measured is kept in logo-sizes.json, so a start only reads the logos that are new or have changed.
+    ///
+    /// Display only: no logo is written, and the logo is still Extra Metadata Loader's own control (its picture's own
     /// size limit is lifted to the box worked out here).
     /// </summary>
     public partial class ThemeApi
@@ -39,15 +45,31 @@ namespace KippixHelper
         private readonly Dictionary<Guid, LogoFit> logoFits = new Dictionary<Guid, LogoFit>();   // (null: no logo, or unreadable)
         private bool logoWarmed, logoWasOn;
 
-        /// <summary>A logo file's size and drawn part. On a worker (the file is read, at a small size).</summary>
-        private static LogoFit LogoMeasure(string file)
+        // logo-sizes.json (workers only, so the UI thread never waits for the disk)
+        private readonly object logoFileGate = new object();
+        private Dictionary<Guid, LogoFit> logoKept;   // (null: not read yet)
+        private bool logoDirty;
+        private int logoReads;
+
+        private string LogoSizesFile { get { return Path.Combine(plugin.GetPluginUserDataPath(), "logo-sizes.json"); } }
+
+        /// <summary>The file's time and length as one number; 0: no such file.</summary>
+        private static long LogoStampOf(string file)
         {
             try
             {
-                if (file == null) return null;
                 var fi = new FileInfo(file);
-                if (!fi.Exists) return null;
-                var fit = new LogoFit { Stamp = fi.LastWriteTimeUtc.Ticks ^ fi.Length };
+                return fi.Exists ? fi.LastWriteTimeUtc.Ticks ^ fi.Length : 0;
+            }
+            catch (Exception) { return 0; }
+        }
+
+        /// <summary>A logo file's size and drawn part. On a worker (the file is read, at a small size).</summary>
+        private static LogoFit LogoMeasure(string file, long stamp)
+        {
+            try
+            {
+                var fit = new LogoFit { Stamp = stamp };
                 var bmp = new BitmapImage();
                 using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 {
@@ -81,17 +103,79 @@ namespace KippixHelper
             catch (Exception) { return null; }
         }
 
+        /// <summary>A game's logo: what's known now, or (measure: on a worker) checked against its file, which is only read when it's new or has changed.</summary>
         private LogoFit LogoFitOf(Guid id, bool measure)
         {
-            lock (logoGate)
+            LogoFit fit;
+            if (!measure) { lock (logoGate) return logoFits.TryGetValue(id, out fit) ? fit : null; }
+            string file = LogoPathFor(id);
+            long stamp = LogoStampOf(file);
+            lock (logoFileGate)
             {
-                LogoFit hit;
-                if (logoFits.TryGetValue(id, out hit)) return hit;
+                if (logoKept == null) logoKept = LogoLoad();
+                logoKept.TryGetValue(id, out fit);
             }
-            if (!measure) return null;
-            var fit = LogoMeasure(LogoFileOf(id));
+            if (fit != null ? fit.Stamp != stamp : stamp != 0)
+            {
+                fit = stamp != 0 ? LogoMeasure(file, stamp) : null;
+                lock (logoFileGate)
+                {
+                    if (stamp != 0) logoReads++;
+                    if (fit != null) { logoKept[id] = fit; logoDirty = true; }
+                    else if (logoKept.Remove(id)) logoDirty = true;   // (gone or unreadable: never kept, so it's tried again next time)
+                }
+            }
             lock (logoGate) logoFits[id] = fit;
             return fit;
+        }
+
+        // (call with logoFileGate held) id: "stamp W H L T R B"; anything that doesn't look right is left out, and measured again
+        private Dictionary<Guid, LogoFit> LogoLoad()
+        {
+            var kept = new Dictionary<Guid, LogoFit>();
+            try
+            {
+                string path = LogoSizesFile;
+                if (!File.Exists(path)) return kept;
+                var d = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, string>>(File.ReadAllText(path));
+                if (d == null) return kept;
+                foreach (var kv in d)
+                {
+                    Guid id;
+                    long stamp;
+                    string[] p = (kv.Value ?? "").Split(' ');
+                    if (p.Length != 7 || !Guid.TryParse(kv.Key, out id) || !long.TryParse(p[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out stamp)) continue;
+                    var n = new double[6];
+                    bool ok = true;
+                    for (int i = 0; i < 6 && ok; i++) ok = double.TryParse(p[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out n[i]);
+                    var f = new LogoFit { Stamp = stamp, W = n[0], H = n[1], L = n[2], T = n[3], R = n[4], B = n[5] };
+                    if (ok && f.W >= 2 && f.H >= 2 && f.W <= 1e6 && f.H <= 1e6 && f.L >= 0 && f.L < f.R && f.R <= 1 && f.T >= 0 && f.T < f.B && f.B <= 1) kept[id] = f;
+                }
+            }
+            catch (Exception ex) { logger.Warn("Kippix: logo sizes: couldn't read logo-sizes.json (it's made again): " + ex.GetType().Name); }   // (its message holds the whole file)
+            return kept;
+        }
+
+        /// <summary>On a worker: written only when something was measured or forgotten since the last time.</summary>
+        private void LogoSave()
+        {
+            lock (logoFileGate)
+            {
+                if (!logoDirty) return;
+                try
+                {
+                    // (G17: the same number comes back to the last digit)
+                    var d = logoKept.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Stamp.ToString(CultureInfo.InvariantCulture) + " "
+                        + string.Join(" ", new[] { kv.Value.W, kv.Value.H, kv.Value.L, kv.Value.T, kv.Value.R, kv.Value.B }.Select(v => v.ToString("G17", CultureInfo.InvariantCulture))));
+                    string json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(d);
+                    string path = LogoSizesFile, tmp = path + ".tmp";
+                    File.WriteAllText(tmp, json);
+                    try { if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path); }
+                    catch (Exception) { File.WriteAllText(path, json); try { File.Delete(tmp); } catch (Exception) { } }
+                    logoDirty = false;
+                }
+                catch (Exception ex) { logger.Warn("Kippix: logo sizes: couldn't save logo-sizes.json: " + ex.Message); }
+            }
         }
 
         /// <summary>
@@ -164,7 +248,7 @@ namespace KippixHelper
             if (settings.LogoBalance && id != Guid.Empty && !known)
             {
                 // not measured yet: on a worker, then again (the old box until then)
-                KippixShared.SafeWork.Queue(_ => { LogoFitOf(id, true); OnUi(LogoBalanceApply); });
+                KippixShared.SafeWork.Queue(_ => { LogoFitOf(id, true); OnUi(LogoBalanceApply); LogoSave(); });
                 return;
             }
             foreach (var cc in found)
@@ -213,7 +297,8 @@ namespace KippixHelper
             else cc.SetValue(LogoDoneProperty, null);   // (its picture isn't made yet: at the next tick)
         }
 
-        /// <summary>Once, on a worker: every logo measured, so moving along the row never waits for one.</summary>
+        /// <summary>Once, on a worker: every logo known (measured, if it's new or has changed), so moving along the row never waits for one;
+        /// games no longer in the library are forgotten.</summary>
         private void LogoWarm()
         {
             List<Guid> ids;
@@ -221,9 +306,19 @@ namespace KippixHelper
             catch (Exception) { return; }
             KippixShared.SafeWork.Queue(_ =>
             {
-                int n = 0;
+                var sw = Stopwatch.StartNew();
+                int n = 0, dropped = 0;
                 foreach (var id in ids) { try { if (LogoFitOf(id, true) != null) n++; } catch (Exception) { } }
-                logger.Info("Kippix: logo sizes: " + n + " logos measured");
+                lock (logoFileGate)
+                {
+                    if (logoKept != null && ids.Count > 0)
+                    {
+                        var keep = new HashSet<Guid>(ids);
+                        foreach (var k in logoKept.Keys.Where(k => !keep.Contains(k)).ToList()) { logoKept.Remove(k); dropped++; logoDirty = true; }
+                    }
+                }
+                LogoSave();
+                logger.Info("Kippix: logo sizes: " + n + " logos, " + logoReads + " measured, " + dropped + " forgotten, " + sw.ElapsedMilliseconds + " ms");
             });
         }
     }
