@@ -655,12 +655,11 @@ namespace KippixHelper
             return files.Values.ToList();
         }
 
-        /// <summary>Finds the first listed session a capture was taken in, without going through them all.</summary>
         private class SessionTimes
         {
             private readonly List<PlaySession> all;
-            private readonly int[] order;       // by start → place in the list
-            private readonly long[] from, to, latest;   // latest: the last end among this start and the earlier ones
+            private readonly int[] order;
+            private readonly long[] from, to, latest;
 
             public SessionTimes(List<PlaySession> sessions)
             {
@@ -674,7 +673,7 @@ namespace KippixHelper
                 {
                     for (int i = 0; i < n; i++) { places[i] = i; from[i] = From(all[i]).Ticks; to[i] = To(all[i]).Ticks; }
                 }
-                catch (ArgumentOutOfRangeException) { return; }   // a length no date can hold: At goes one by one
+                catch (ArgumentOutOfRangeException) { return; }
                 Array.Sort(from, places);
                 for (int i = 0; i < n; i++) latest[i] = i == 0 ? to[places[0]] : Math.Max(latest[i - 1], to[places[i]]);
                 order = places;
@@ -722,7 +721,7 @@ namespace KippixHelper
             return map;
         }
 
-        /// <summary>The folder listing's date and size; the file is asked when it lists 0 bytes (a clip being saved) or the path may not open.</summary>
+        // a folder listing can say 0 bytes for a clip still being saved
         private static FileInfo ListedOrAsked(string path, FileInfo listed)
         {
             return listed.Length == 0 || path.Length >= 260 || path.Contains(" \\") ? new FileInfo(path) : listed;
@@ -794,7 +793,7 @@ namespace KippixHelper
             if (string.IsNullOrEmpty(norm) || norm.Length < 2) return null;
             Game g;
             if (byName.TryGetValue(norm, out g)) return g;
-            // the file name starts with the game's name ("Hades II 2026-..."): the longest one wins
+            // the file name starts with the game's name ("Hades II 2026-...")
             for (int len = norm.Length - 1; len >= 4; len--)
                 if (byName.TryGetValue(norm.Substring(0, len), out g)) return g;
             return null;

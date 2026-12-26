@@ -325,7 +325,7 @@ namespace KippixHelper
                 {
                     string ext = fi.Extension.ToLowerInvariant();
                     if (!(ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".mp4" || ext == ".webp")) continue;
-                    string f = System.IO.Path.Combine(dir, fi.FullName.Substring(root.FullName.Length).TrimStart('\\'));   // spelled like the setting
+                    string f = System.IO.Path.Combine(dir, fi.FullName.Substring(root.FullName.Length).TrimStart('\\'));
                     if (when(ListedOrAsked(f, fi).LastWriteTime) && seen.Add(f)) captures++;
                     if (captures > 99999) break;
                 }
