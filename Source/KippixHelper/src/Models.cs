@@ -10,6 +10,7 @@ namespace KippixHelper
     {
         /// <summary>(0.99.62) Kippix as it comes: Kipping0's home screen over the defaults below (KippixDefaults).</summary>
         public HelperSettings() { KippixDefaults.Apply(this); }
+        internal HelperSettings ShallowCopy() { return (HelperSettings)MemberwiseClone(); }
 
         // Top bar shortcuts
         public bool PinSearch = true;
@@ -717,6 +718,13 @@ namespace KippixHelper
         public string Custom;       // (0.91 only: moved into Saved) your changes to a preset
         public string CustomFrom;   // (0.91 only) the preset they started from
         public Dictionary<string, string> Saved;   // (0.92) your changes to each Kippix design ("kx1".."kx3" → a PresetSnap, JSON)
+
+        internal PresetSlot Copy()
+        {
+            var c = (PresetSlot)MemberwiseClone();
+            c.Saved = SettingsText.CopyOf(Saved, x => x);
+            return c;
+        }
     }
 
     /// <summary>(0.91) A snapshot for presets: the settings that make the layout, and its parts' places.</summary>
@@ -889,6 +897,8 @@ namespace KippixHelper
         public string ReleaseText;     // "Q1 2027", "Coming soon"... when there's no exact date
         public bool ComingSoon;        // not out yet
         public System.DateTime ReleaseCheckedAt;
+
+        internal WishItem Copy() { return (WishItem)MemberwiseClone(); }
     }
 
     /// <summary>One top bar shortcut. The same list drives the top bar and the Shortcuts options page.</summary>
