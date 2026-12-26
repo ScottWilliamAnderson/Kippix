@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -547,6 +548,8 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
+        private static readonly ConcurrentDictionary<Type, Func<object, Guid>> entryIdOf = new ConcurrentDictionary<Type, Func<object, Guid>>();
+
         private static Guid EntryId(object entry)
         {
             if (entry == null) return Guid.Empty;
@@ -554,14 +557,42 @@ namespace KippixHelper
             {
                 var g = entry as Game;
                 if (g != null) return g.Id;
-                PropertyInfo p = entry.GetType().GetProperty("Id");
-                object v = p != null ? p.GetValue(entry, null) : null;
-                if (v is Guid) return (Guid)v;
-                p = entry.GetType().GetProperty("Game");
-                g = p != null ? p.GetValue(entry, null) as Game : null;
-                return g != null ? g.Id : Guid.Empty;
+                Func<object, Guid> read;
+                var type = entry.GetType();
+                if (!entryIdOf.TryGetValue(type, out read)) entryIdOf[type] = read = EntryIdReader(type);
+                return read(entry);
             }
             catch (Exception) { return Guid.Empty; }
+        }
+
+        /// <summary>A plain "Guid Id" property is read straight through a delegate; any other type by reflection each time.</summary>
+        private static Func<object, Guid> EntryIdReader(Type type)
+        {
+            try
+            {
+                var p = type.IsValueType ? null : type.GetProperty("Id");
+                var get = p != null && p.PropertyType == typeof(Guid) && p.GetIndexParameters().Length == 0 ? p.GetGetMethod() : null;
+                if (get != null && !get.IsStatic)
+                    return (Func<object, Guid>)typeof(ThemeApi).GetMethod("EntryIdDirect", BindingFlags.NonPublic | BindingFlags.Static).MakeGenericMethod(type).Invoke(null, new object[] { get });
+            }
+            catch (Exception) { }
+            return EntryIdSlow;
+        }
+
+        private static Func<object, Guid> EntryIdDirect<T>(MethodInfo get)
+        {
+            var read = (Func<T, Guid>)Delegate.CreateDelegate(typeof(Func<T, Guid>), get);
+            return o => read((T)o);
+        }
+
+        private static Guid EntryIdSlow(object entry)
+        {
+            PropertyInfo p = entry.GetType().GetProperty("Id");
+            object v = p != null ? p.GetValue(entry, null) : null;
+            if (v is Guid) return (Guid)v;
+            p = entry.GetType().GetProperty("Game");
+            var g = p != null ? p.GetValue(entry, null) as Game : null;
+            return g != null ? g.Id : Guid.Empty;
         }
 
         // ---------------- achievements for this game ----------------

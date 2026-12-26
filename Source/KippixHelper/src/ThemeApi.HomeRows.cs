@@ -517,14 +517,26 @@ namespace KippixHelper
         private const double RowTitleH = 46, RowGap = 26;
 
         /// <summary>The games in Playnite's list right now (its filter): only these can be selected, so only these go in the rows. Null if unknown.</summary>
-        private HashSet<Guid> GamesInView()
+        private HashSet<Guid> GamesInView() { List<Guid> order; return GamesInView(false, out order); }
+
+        /// <summary>The same, and (ordered) those games in the list's own order.</summary>
+        private HashSet<Guid> GamesInView(bool ordered, out List<Guid> order)
         {
+            order = null;
             try
             {
                 var list = UiTools.FindByName(Application.Current.MainWindow, "PART_ListGameItems") as ItemsControl;
                 if (list == null) return null;
                 var set = new HashSet<Guid>();
-                foreach (var it in list.Items) { Guid id = EntryId(it); if (id != Guid.Empty) set.Add(id); }
+                var ids = ordered ? new List<Guid>(list.Items.Count) : null;
+                foreach (var it in list.Items)
+                {
+                    Guid id = EntryId(it);
+                    if (id == Guid.Empty) continue;
+                    set.Add(id);
+                    if (ordered) ids.Add(id);
+                }
+                order = ids;   // (only once it's whole)
                 if (!rowsListHooked)
                 {
                     rowsListHooked = true;

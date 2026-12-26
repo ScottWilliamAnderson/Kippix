@@ -223,6 +223,7 @@ namespace KippixHelper
                         ? restPool.Where(id => !pinnedIds.Contains(id)).Distinct().ToList() : new List<Guid>();
             int restAt = 0;
             var seen = new HashSet<Guid>();   // (1.0.2) on an earlier page
+            var dry = new HashSet<List<Guid>>();   // lists with nothing unshown left (seen only grows, so they stay that way)
             for (int p = 0; p < pages; p++)
             {
                 var used = new HashSet<Guid>();
@@ -242,7 +243,7 @@ namespace KippixHelper
                     if (repeat)
                     {
                         // round again from its first game once it has run out (the layout stays whole on every page)
-                        Guid got = TakeFresh(q, ref i, used, seen);
+                        Guid got = TakeFresh(q, ref i, used, seen, dry);
                         if (got != Guid.Empty) { result[c.Id][p] = got; lastFilled = p; }
                         cursor[src] = i;
                         continue;
@@ -255,7 +256,7 @@ namespace KippixHelper
                     foreach (var c in pinned)
                     {
                         if (c.EveryPage || GameOf(c) == Guid.Empty) continue;
-                        Guid got = TakeFresh(restQ, ref restAt, used, seen);   // its spot shows the next of all games after the first page
+                        Guid got = TakeFresh(restQ, ref restAt, used, seen, dry);   // its spot shows the next of all games after the first page
                         if (got != Guid.Empty) result[c.Id][p] = got;
                     }
                 foreach (var g in used) seen.Add(g);
@@ -270,9 +271,10 @@ namespace KippixHelper
         }
 
         /// <summary>(1.0.2) The next game in q not on this page nor an earlier one; when every game left has been shown, the next not on this page.</summary>
-        private static Guid TakeFresh(List<Guid> q, ref int at, HashSet<Guid> used, HashSet<Guid> seen)
+        private static Guid TakeFresh(List<Guid> q, ref int at, HashSet<Guid> used, HashSet<Guid> seen, HashSet<List<Guid>> dry)
         {
             if (q == null || q.Count == 0) return Guid.Empty;
+            if (dry.Contains(q)) return TakeNext(q, ref at, used);
             int start = at < 0 || at >= q.Count ? 0 : at;
             for (int k = start; k < q.Count; k++)
             {
@@ -282,6 +284,7 @@ namespace KippixHelper
                 used.Add(g);
                 return g;
             }
+            dry.Add(q);
             return TakeNext(q, ref at, used);   // (all shown already: round again)
         }
 
@@ -809,15 +812,9 @@ namespace KippixHelper
             var planCards = cards.Where(c => !IsCarouselCard(c)).ToList();               // (their tiles take games from the group, not in turn)
             bool repeat = !IsManualMode;   // the Board: its layout on every page (Manual: as it was)
             if (repeat && !keys.Contains("all") && cards.Any(c => c.Kind == "pinned" && !c.EveryPage)) keys.Add("all");   // (a first-page-only game's spot after the first page)
-            var shown = GamesInView();
+            List<Guid> order;
+            var shown = GamesInView(true, out order);
             boardShown = shown;
-            List<Guid> order = null;
-            try
-            {
-                var list = UiTools.FindByName(Application.Current.MainWindow, "PART_ListGameItems") as ItemsControl;
-                if (list != null) { order = new List<Guid>(); foreach (var it in list.Items) { Guid id = EntryId(it); if (id != Guid.Empty) order.Add(id); } }
-            }
-            catch (Exception) { order = null; }
             var shelves = new Dictionary<string, GameShelf>();
             foreach (string k in keys.Where(k => k.StartsWith("shelf:", StringComparison.Ordinal)))
             {
@@ -1232,50 +1229,67 @@ namespace KippixHelper
             BoardFillPieces(BoardHighlightGame());
         }
 
+        private List<BoardTile> BoardStoreTiles() { return BoardTiles.Where(t => t.Card != null && t.Card.Kind == "store").ToList(); }
+
         private void BoardFillAll()
         {
-            var storeCards = BoardTiles.Where(t => t.Card != null && t.Card.Kind == "store").ToList();
-            foreach (var t in BoardTiles.ToList())
+            var storeCards = BoardStoreTiles();
+            foreach (var t in BoardTiles.ToList()) BoardFillOne(t, storeCards);
+        }
+
+        /// <summary>Only this tile again (it was sized); the others keep what they show.</summary>
+        private void BoardRefillTile(BoardTile t)
+        {
+            if (t == null || t.IsSlot || t.Card == null) return;
+            var before = t.GameId;
+            string kind = t.Card.Kind;
+            BoardFillOne(t, kind == "store" ? BoardStoreTiles() : null);
+            bool changed = t.GameId != before;
+            if (changed && t.GameId != Guid.Empty && ReferenceEquals(FocusedBoardTile(), t)) SelectBoardGameSoon(t.GameId);
+            if (changed || kind == "logo" || kind == "info" || kind == "hltb") BoardFillPieces(BoardHighlightGame());
+        }
+
+        /// <summary>What a tile shows on this page (storeCards: every Store tile, in order; only a Store tile needs it).</summary>
+        private void BoardFillOne(BoardTile t, List<BoardTile> storeCards)
+        {
+            if (t.IsSlot) return;
+            var c = t.Card;
+            switch (c.Kind)
             {
-                if (t.IsSlot) continue;
-                var c = t.Card;
-                switch (c.Kind)
-                {
-                    case "filter":
-                    case "pinned":
+                case "filter":
+                case "pinned":
+                    {
+                        if (IsCarouselCard(c)) { var gid = GroupGameFor(t); BoardFill(t, gid); if (gid == Guid.Empty) t.Name = ""; break; }   // (0.91) a carousel group's tile (none left: hidden)
+                        Guid[] games;
+                        Guid id = boardGames.TryGetValue(c.Id, out games) && boardPage < games.Length ? games[boardPage] : Guid.Empty;
+                        if (c.Kind == "pinned" && id == Guid.Empty && (boardPage == 0 || c.EveryPage)) id = BoardPlan.GameOf(c);   // (just chosen: before the pages are worked out again)
+                        if (c.Live && c.Kind != "pinned")
                         {
-                            if (IsCarouselCard(c)) { var gid = GroupGameFor(t); BoardFill(t, gid); if (gid == Guid.Empty) t.Name = ""; break; }   // (0.91) a carousel group's tile (none left: hidden)
-                            Guid[] games;
-                            Guid id = boardGames.TryGetValue(c.Id, out games) && boardPage < games.Length ? games[boardPage] : Guid.Empty;
-                            if (c.Kind == "pinned" && id == Guid.Empty && (boardPage == 0 || c.EveryPage)) id = BoardPlan.GameOf(c);   // (just chosen: before the pages are worked out again)
-                            if (c.Live && c.Kind != "pinned")
+                            int step;
+                            if (boardLiveStep.TryGetValue(c.Id, out step) && step > 0 && games != null && games.Length > 1)
                             {
-                                int step;
-                                if (boardLiveStep.TryGetValue(c.Id, out step) && step > 0 && games != null && games.Length > 1)
-                                {
-                                    var other = games[(boardPage + step) % games.Length];
-                                    if (other != Guid.Empty) id = other;
-                                }
+                                var other = games[(boardPage + step) % games.Length];
+                                if (other != Guid.Empty) id = other;
                             }
-                            BoardFill(t, id);
-                            break;
                         }
-                    case "store":
-                        {
-                            // each Store tile its own top seller, the next ones on the next page
-                            int k = storeCards.IndexOf(t);
-                            StoreItem item = null;
-                            if (boardStore != null && boardStore.Count > 0) item = boardStore[(boardPage * storeCards.Count + k) % boardStore.Count];
-                            else BoardLoadStore();
-                            BoardFillStore(t, item);
-                            break;
-                        }
-                    case "shortcut": BoardFillShortcut(t); break;
-                    case "library": BoardFillLibrary(t); break;
-                    default: BoardFillPiece(t); break;
-                }
-                BoardShowState(t);
+                        BoardFill(t, id);
+                        break;
+                    }
+                case "store":
+                    {
+                        // each Store tile its own top seller, the next ones on the next page
+                        int k = storeCards.IndexOf(t);
+                        StoreItem item = null;
+                        if (boardStore != null && boardStore.Count > 0) item = boardStore[(boardPage * storeCards.Count + k) % boardStore.Count];
+                        else BoardLoadStore();
+                        BoardFillStore(t, item);
+                        break;
+                    }
+                case "shortcut": BoardFillShortcut(t); break;
+                case "library": BoardFillLibrary(t); break;
+                default: BoardFillPiece(t); break;
             }
+            BoardShowState(t);
         }
 
         private void BoardClearTile(BoardTile t)
@@ -2552,7 +2566,7 @@ namespace KippixHelper
             int was = boardUnder;
             BoardCheckUnder();
             BoardPlace(boardPicked);
-            if (boardResizing) BoardFillPage();   // its info / picture fit the new size (the same game)
+            if (boardResizing) BoardRefillTile(t);   // its info / picture fit the new size (the same game)
             BoardPlaceWidgetsSoon();
             if (was != boardUnder) Notify("BoardHintText"); Notify("BoardHintWarn"); Notify("HasBoardHintWarn"); Notify("BoardGridShown");
         }
