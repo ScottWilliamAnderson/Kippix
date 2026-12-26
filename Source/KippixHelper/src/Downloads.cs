@@ -424,9 +424,7 @@ namespace KippixHelper
         {
             Tuple<DateTime, long> was;
             if (folderSizes.TryGetValue(key, out was) && (DateTime.UtcNow - was.Item1).TotalSeconds < everySeconds) return was.Item2;
-            long size = 0;
-            try { foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories)) { try { size += f.Length; } catch (Exception) { } } }
-            catch (Exception) { }
+            long size = FolderWalk.Bytes(dir);
             if (was != null && size > was.Item2) lastGrew[key] = DateTime.UtcNow;
             folderSizes[key] = Tuple.Create(DateTime.UtcNow, size);
             return size;

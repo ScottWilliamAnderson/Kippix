@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows;
@@ -825,11 +826,12 @@ namespace KippixHelper
                 if (string.IsNullOrEmpty(dir)) return;
                 try { dir = api.ExpandGameVariables(g, dir); } catch (Exception) { }
                 var id = g.Id;
+                string steamId = g.PluginId == SteamPluginId ? g.GameId : null;
                 lock (installSizes) { if (!installSizing.Add(id)) return; }
                 KippixShared.SafeWork.Queue(_ =>
                 {
                     long total = 0;
-                    try { total = FolderBytes(dir); } catch (Exception) { }
+                    try { total = InstalledBytes(steamId, dir); } catch (Exception) { }
                     lock (installSizes) { installSizing.Remove(id); if (total > 0) installSizes[id] = total; }
                     if (total <= 0) return;
                     OnUi(() =>
@@ -849,28 +851,26 @@ namespace KippixHelper
             return string.Format(Loc("LOC_KX_InfoInstalled", "{0} installed"), SizeText(bytes));
         }
 
-        /// <summary>Every file under the folder (not following links into other folders; a folder it can't read is skipped).</summary>
-        private static long FolderBytes(string root)
+        private static long InstalledBytes(string steamId, string dir)
         {
-            if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) return 0;
-            long total = 0;
-            int files = 0;
-            var todo = new Stack<DirectoryInfo>();
-            todo.Push(new DirectoryInfo(root));
-            while (todo.Count > 0 && files < 3000000)
+            long bytes = 0;
+            if (!string.IsNullOrEmpty(steamId) && Directory.Exists(dir))
             {
-                var d = todo.Pop();
                 try
                 {
-                    foreach (var f in d.EnumerateFiles()) { try { total += f.Length; files++; } catch (Exception) { } }
-                    foreach (var sub in d.EnumerateDirectories())
-                    {
-                        try { if ((sub.Attributes & FileAttributes.ReparsePoint) == 0) todo.Push(sub); } catch (Exception) { }
-                    }
+                    string acf = FindAppManifest(steamId);
+                    if (acf != null) bytes = SizeOnDisk(File.ReadAllText(acf));
                 }
                 catch (Exception) { }
             }
-            return total;
+            return bytes > 0 ? bytes : FolderWalk.Bytes(dir, 3000000);
+        }
+
+        private static long SizeOnDisk(string acf)
+        {
+            var m = Regex.Match(acf, "^\\s*\"SizeOnDisk\"\\s+\"([0-9]+)\"", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            long bytes;
+            return m.Success && long.TryParse(m.Groups[1].Value, out bytes) ? bytes : 0;
         }
 
         private void NotifyDetInfo()
