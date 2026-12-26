@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -291,8 +292,7 @@ namespace KippixHelper
         {
             var p = profileNow;
             if (p == null || g == null || !settings.ProfilesEnabled) return true;
-            string id = g.Id.ToString();
-            if (p.HiddenGames != null && p.HiddenGames.Contains(id)) return false;
+            if (HiddenFrom(p, g.Id)) return false;
             if (p.MaxAge > 0)
             {
                 int age = GameAge(g);
@@ -302,14 +302,59 @@ namespace KippixHelper
             if (steam)
             {
                 var owned = ownedNow;
-                if (owned != null && p.OnlyOwnSteamGames && !string.IsNullOrEmpty(p.SteamId64))
+                if (owned != null && p.OnlyOwnSteamGames && !string.IsNullOrEmpty(p.SteamId64) && !owned.Contains(g.GameId ?? ""))
                 {
-                    bool family = g.Source != null && g.Source.Name != null && g.Source.Name.IndexOf("Family", StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (!family && !owned.Contains(g.GameId ?? "")) return false;
+                    var from = g.Source;
+                    if (from == null || from.Name == null || from.Name.IndexOf("Family", StringComparison.OrdinalIgnoreCase) < 0) return false;
                 }
                 return true;
             }
             return !p.HideNonSteam;
+        }
+
+        /// <summary>
+        /// A list's items by game id, for the list filter (UI thread only). Read again when the list is another one or has changed:
+        /// items are only ever taken out or added (new ones) at the end, so its count and last item tell.
+        /// </summary>
+        private class ByGameId<T> where T : class
+        {
+            private readonly Func<T, string> idOf;
+            private readonly Dictionary<Guid, T> map = new Dictionary<Guid, T>();
+            private List<T> of;
+            private int count;
+            private T last;
+
+            public ByGameId(Func<T, string> idOf) { this.idOf = idOf; }
+
+            public T Find(List<T> list, Guid id)
+            {
+                int n = list != null ? list.Count : 0;
+                if (n == 0) return null;
+                if (!ReferenceEquals(list, of) || n != count || !ReferenceEquals(list[n - 1], last))
+                {
+                    map.Clear();
+                    foreach (var x in list)
+                    {
+                        Guid key;
+                        string s = x != null ? idOf(x) : null;
+                        // (as when compared as text: only ids written like Guid.ToString() count, and the first of two wins)
+                        if (Guid.TryParse(s, out key) && key.ToString() == s && !map.ContainsKey(key)) map[key] = x;
+                    }
+                    of = list; count = n; last = list[n - 1];
+                }
+                T found;
+                return map.TryGetValue(id, out found) ? found : null;
+            }
+        }
+
+        private readonly ByGameId<string> hiddenById = new ByGameId<string>(s => s);
+        private readonly ByGameId<SlotPin> pinsById = new ByGameId<SlotPin>(p => p.GameId);
+
+        private bool HiddenFrom(PlayerProfile p, Guid id)
+        {
+            var hidden = p.HiddenGames;
+            if (hidden == null || hidden.Count == 0) return false;
+            return ui != null && ui.CheckAccess() ? hiddenById.Find(hidden, id) != null : hidden.Contains(id.ToString());
         }
 
         private bool ProfileAllowsId(Guid id)
@@ -342,8 +387,9 @@ namespace KippixHelper
             int best = -1;
             try
             {
-                if (g.AgeRatings == null) return -1;
-                foreach (var r in g.AgeRatings)
+                var ratings = g.AgeRatings;   // (a new list each time it's asked for)
+                if (ratings == null) return -1;
+                foreach (var r in ratings)
                 {
                     if (r == null || string.IsNullOrEmpty(r.Name)) continue;
                     int a = RatingAge(r.Name);
@@ -354,7 +400,18 @@ namespace KippixHelper
             return best;
         }
 
+        private static readonly ConcurrentDictionary<string, int> ratingAges = new ConcurrentDictionary<string, int>();
+
         private static int RatingAge(string name)
+        {
+            int age;
+            if (name != null && ratingAges.TryGetValue(name, out age)) return age;
+            age = ReadRatingAge(name);
+            if (ratingAges.Count < 4096) ratingAges[name] = age;
+            return age;
+        }
+
+        private static int ReadRatingAge(string name)
         {
             string n = name.Trim().ToUpperInvariant();
             var m = Regex.Match(n, @"\b(\d{1,2})\+?\b");
@@ -501,22 +558,24 @@ namespace KippixHelper
                     Predicate<object> rest = o =>
                     {
                         // runs inside Playnite's own list updates: must never throw
-                        Guid id = Guid.Empty;
+                        // (this filter stays on between refreshes, so all it asks is read as it is now)
                         try
                         {
-                            id = EntryId(o);
-                            if (profileNow != null && !ProfileAllowsId(id)) return false;
+                            bool limits = ProfileFilterActive, pins = slotsAlwaysShow;
+                            var inFolder = folderFilter;
+                            Guid id = limits || pins || inFolder != null ? EntryId(o) : Guid.Empty;
+                            if (limits && !ProfileAllowsId(id)) return false;
                             // Folder: exactly the open folder's games, whatever Playnite's filter, saved filter or search says (Playnite's
                             // hidden games, the profile's limits and the folder's Installed choice are already left out of them). Playnite's
                             // own filter isn't touched: it applies again as it was once Folder is no longer chosen.
-                            var inFolder = folderFilter;
                             if (inFolder != null) return inFolder.Contains(id);
                             // the Apps row (ThemeApi.AppsRow.cs): its apps aren't in the games row; while the highlight is in that row they
                             // all are in the list, whatever Playnite's filter says, so they can be selected
                             if (appsCatId != Guid.Empty && !appsInGames) { var app = FolderEntryGame(o); if (IsAppsRowGame(app)) return appsRowOpen && !app.Hidden; }
                             // Installed only (Sort and show): on top of Playnite's filter, whichever saved filter is on
                             if (settings.InstalledOnly) { var game = FolderEntryGame(o); if (game != null && !game.IsInstalled) return false; }
-                            if (slotsAlwaysShow && SlotOf(id) > 0) return true;
+                            var pin = pins && id != Guid.Empty ? pinsById.Find(settings.SlotPins, id) : null;
+                            if (pin != null && pin.Slot > 0) return true;
                         }
                         catch (Exception) { }
                         return orig == null || orig(o);
