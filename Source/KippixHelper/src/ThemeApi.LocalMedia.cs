@@ -265,7 +265,6 @@ namespace KippixHelper
             return Regex.IsMatch(n, @"(^|[\s._-])(sample|trailer|teaser|featurette|behind the scenes|deleted scene|extras?)($|[\s._-])");
         }
 
-        /// <summary>A folder, listed once on first use: its videos, pictures and subfolders.</summary>
         private sealed class LocalDir
         {
             public readonly string Folder;
@@ -292,7 +291,7 @@ namespace KippixHelper
                     foreach (var e in new DirectoryInfo(Folder).EnumerateFileSystemInfos())
                     {
                         string n = e.Name;
-                        // listed, but Windows may not open it (too long a path, "Name." or "Name "): ask
+                        // a listing also has names Windows may not open: too long a path, "Name." or "Name "
                         if ((e.FullName.Length >= 248 || n.EndsWith(".") || n.EndsWith(" ")) && !Opens(Path.Combine(Folder, n))) continue;
                         bool hidden = (e.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0;
                         if ((e.Attributes & FileAttributes.Directory) != 0)
@@ -300,7 +299,7 @@ namespace KippixHelper
                             if (!hidden && !IsSkippedDir(n)) d.Add(new LocalDir(Path.Combine(Folder, n)));
                             continue;
                         }
-                        if (PicExts.Contains(e.Extension, StringComparer.OrdinalIgnoreCase)) pics.Add(n);   // (a hidden poster counts)
+                        if (PicExts.Contains(e.Extension, StringComparer.OrdinalIgnoreCase)) pics.Add(n);
                         else if (!hidden && IsVideo(n)) v.Add(Path.Combine(Folder, n));
                     }
                 }
@@ -338,7 +337,7 @@ namespace KippixHelper
             for (int i = 0; i < subs.Length; i++)
             {
                 var sub = subs[i];
-                subs[i] = null;   // (done with after this: a whole drive isn't kept in memory)
+                subs[i] = null;
                 string kind = SubKind(sub, hint);
                 if (kind == "movie")
                 {
