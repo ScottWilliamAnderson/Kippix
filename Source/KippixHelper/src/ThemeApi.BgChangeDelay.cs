@@ -219,8 +219,7 @@ namespace KippixHelper
             }
         }
 
-        // Playnite's picture gets its Source at once, whatever its SourceUpdateDelay; the wait only holds back its own decode,
-        // which nobody sees (and which isn't cached, so it helps nothing else). A day: well inside the int its Timer casts to.
+        // SourceUpdateDelay only holds back Playnite's own decode, not its Source; the ms must fit the int its Timer casts to
         private const double BgHiddenDelay = 24 * 60 * 60 * 1000;
         private double bgTheirDelay = 300;
 
@@ -243,7 +242,6 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
-        /// <summary>A picture of Playnite's that Kippix lets go of: its own delay again, and no day-long timer keeping its page in memory.</summary>
         private void BgReleaseDecode(FrameworkElement fe)
         {
             try
@@ -256,7 +254,7 @@ namespace KippixHelper
                 if (timer == null || !timer.Enabled) return;
                 timer.Stop();
                 var load = fe.GetType().GetMethod("LoadNewSource", own, null, Type.EmptyTypes, null);
-                if (fe.IsLoaded && load != null) load.Invoke(fe, null);   // (still on screen: the picture it was waiting with)
+                if (fe.IsLoaded && load != null) load.Invoke(fe, null);
             }
             catch (Exception) { }
         }
@@ -402,7 +400,6 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
-        /// <summary>Kippix's picture once it's on this game, decoded and faded in; else null.</summary>
         private FrameworkElement BgSettledOn(Guid id)
         {
             return bgMine != null && bgMine.IsLoaded && bgShownId == id && (DateTime.Now - bgShownAt).TotalMilliseconds > 1500 ? bgMine : null;

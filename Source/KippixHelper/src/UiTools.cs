@@ -54,7 +54,6 @@ namespace KippixHelper
             return null;
         }
 
-        /// <summary>FindByName for several (different) names in one walk: what it finds for each, null where there's none.</summary>
         public static FrameworkElement[] FindByNames(DependencyObject root, string[] names)
         {
             var found = new FrameworkElement[names.Length];
@@ -62,7 +61,7 @@ namespace KippixHelper
             var left = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = 0; i < names.Length; i++)
             {
-                if (SharedNames.Contains(names[i])) { found[i] = FindByName(root, names[i]); continue; }   // (the one showing wins: its own walk)
+                if (SharedNames.Contains(names[i])) { found[i] = FindByName(root, names[i]); continue; }
                 found[i] = KnownShowing(root, names[i]);
                 if (found[i] == null) left[names[i]] = i;
             }

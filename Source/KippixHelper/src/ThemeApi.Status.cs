@@ -194,7 +194,7 @@ namespace KippixHelper
             if (fade == null || !fade.IsVisible) fade = UiTools.FindByName(win, "PART_ImageBackground");
             if (fade != null && ReferenceEquals(fade, bgPlaynite))
             {
-                // (out of sight, it doesn't decode: Kippix's own has the picture; not on this game yet: its file is used)
+                // BgHoldDecode keeps this one from decoding: only Kippix's own has the picture
                 var sel = SelectedGameNow();
                 fade = sel != null ? BgSettledOn(sel.Id) : null;
                 if (fade == null) { what = "home background still changing"; return null; }
