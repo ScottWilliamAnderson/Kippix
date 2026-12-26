@@ -55,6 +55,7 @@ namespace KippixHelper
                     var games = api.Database.Games.ToList();
                     var now = DateTime.Now;
                     bool changed = false;
+                    var recordedByGame = sessions.ToLookup(x => x.GameId);   // (what's added below is never looked up: each game comes once)
 
                     if (snap == null || snap.Totals == null)
                     {
@@ -63,7 +64,7 @@ namespace KippixHelper
                         foreach (var s in SteamRecentSessions(games, steamTotals))
                         {
                             // what Steam counted, less what was already recorded from Playnite in those two weeks
-                            long recorded = sessions.Where(x => x.GameId == s.GameId && x.Start >= twoWeeks).Sum(x => x.Seconds);
+                            long recorded = recordedByGame[s.GameId].Where(x => x.Start >= twoWeeks).Sum(x => x.Seconds);
                             s.Seconds -= recorded;
                             if (s.Seconds < 120) continue;
                             sessions.Add(s);
@@ -78,7 +79,7 @@ namespace KippixHelper
                             string id = g.Id.ToString();
                             long was;
                             if (!snap.Totals.TryGetValue(id, out was)) continue;   // new to the library: its old time isn't new play
-                            long recorded = sessions.Where(x => x.GameId == id && x.Start >= snap.At.AddMinutes(-5)).Sum(x => x.Seconds);
+                            long recorded = recordedByGame[id].Where(x => x.Start >= snap.At.AddMinutes(-5)).Sum(x => x.Seconds);
                             long delta = (long)g.Playtime - was - recorded;
                             // what's counted so far: Playnite's total may still be catching up with it (Steam's time synced in later)
                             accounted[id] = was + recorded + (delta >= 120 ? delta : 0);
