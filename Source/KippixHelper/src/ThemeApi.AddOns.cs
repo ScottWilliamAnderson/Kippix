@@ -253,7 +253,7 @@ namespace KippixHelper
         // (0.99.67) every backup of the game, newest first: each one can be restored (not just the last)
         private List<SaveBackup> savesList = new List<SaveBackup>();
         private class SaveBackup { public DateTime When; public string Name; public string Comment; public bool Locked; }
-        private readonly Dictionary<string, string> ludusaviTitles = new Dictionary<string, string>();   // "" = Ludusavi doesn't know it (only used when its files can't be stamped)
+        private readonly Dictionary<string, string> ludusaviTitles = new Dictionary<string, string>();   // "" = Ludusavi doesn't know it
         private int savesGen;
         private readonly object savesLookupLock = new object();
 
@@ -262,8 +262,8 @@ namespace KippixHelper
             public string Exe = "ludusavi";
             public string BackupPath;        // null: Ludusavi's own
             public bool OwnAfterPlay;        // the add-on itself backs up after playing
-            public string Env;               // stamp of the program and its files (null: don't cache), from LudusaviStamp
-            public string Root;              // the backups folder it reads
+            public string Env;
+            public string Root;
         }
 
         private LudusaviSetup ReadLudusaviSetup()
@@ -343,8 +343,6 @@ namespace KippixHelper
             try { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(text) as Dictionary<string, object>; } catch (Exception) { return null; }
         }
 
-        // ---- What Ludusavi answered, kept on disk (it reads an 18 MB manifest, about 2 s, for every question) ----
-
         private class LudTitle { public string Title; public string Folders; public long At; }
         private class LudBackup { public long When; public string Name; public string Comment; public bool Locked; }
         private class LudBackups { public string Dir; public string Stamp; public List<LudBackup> List; }
@@ -356,7 +354,7 @@ namespace KippixHelper
         }
         private readonly object ludCacheLock = new object();
         private LudCache ludCache;
-        private int ludRuns;   // backups / restores finished: a list read across one isn't kept
+        private int ludRuns;
         private string LudCacheFile { get { return Path.Combine(plugin.GetPluginUserDataPath(), "ludusavi-cache.json"); } }
 
         private static string FileStamp(string file)
@@ -370,7 +368,7 @@ namespace KippixHelper
             return Directory.Exists(dir) ? Directory.GetLastWriteTimeUtc(dir).Ticks.ToString(CultureInfo.InvariantCulture) : "-";
         }
 
-        /// <summary>The backups folder and which of its folders hold a mapping.yaml (written last, and exFAT doesn't date folders).</summary>
+        // mapping.yaml is checked too: it's written last, and exFAT doesn't date folders
         private static string FoldersStamp(string root)
         {
             if (!Directory.Exists(root)) return "-";
@@ -383,13 +381,11 @@ namespace KippixHelper
 
         private static string FullDir(string path)
         {
-            // (a relative or ~ path is Ludusavi's to work out: not cached)
             if (path == null || !Regex.IsMatch(path, @"^([A-Za-z]:[\\/]|\\\\)")) return null;
             string full = Path.GetFullPath(path);
             return full.Length > 3 ? full.TrimEnd('\\') : full;
         }
 
-        /// <summary>restore: path: from Ludusavi's config.yaml (the folder "find" and "backups" read), or null if it isn't plainly written.</summary>
         private static string LudusaviRestorePath(string yaml)
         {
             bool inside = false;
@@ -413,13 +409,11 @@ namespace KippixHelper
             return null;
         }
 
-        /// <summary>Fills in s.Env and s.Root. Env stays null when any of it is uncertain: Ludusavi is then asked every time.</summary>
         private static void LudusaviStamp(LudusaviSetup s)
         {
             s.Env = s.Root = null;
             try
             {
-                // a link or shim hides where the real program (and a portable config) is
                 if (FullDir(s.Exe) == null || !File.Exists(s.Exe) || (File.GetAttributes(s.Exe) & FileAttributes.ReparsePoint) != 0 || File.Exists(Path.ChangeExtension(s.Exe, ".shim"))) return;
                 string dir = Path.GetDirectoryName(s.Exe);
                 if (!File.Exists(Path.Combine(dir, "ludusavi.portable"))) dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ludusavi");
@@ -441,7 +435,6 @@ namespace KippixHelper
             try { ludCache = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<LudCache>(File.ReadAllText(LudCacheFile, Encoding.UTF8)); } catch (Exception) { }
         }
 
-        /// <summary>The cache for this stamp (a different stamp starts an empty one). Call inside ludCacheLock.</summary>
         private LudCache LudCacheFor(string env)
         {
             LudCacheLoad();
@@ -449,7 +442,6 @@ namespace KippixHelper
             return ludCache;
         }
 
-        /// <summary>Writes the cache file. Call inside ludCacheLock.</summary>
         private void LudCacheSave()
         {
             try
@@ -465,7 +457,6 @@ namespace KippixHelper
 
         private static string LudTitleKey(Game g) { return g.Id + "|" + SteamIdOf(g) + "|" + g.Name; }
 
-        /// <summary>The kept title ("": unknown to Ludusavi), or null: ask. "Unknown" lasts a day at most, and until a backup folder appears.</summary>
         private string CachedTitle(LudusaviSetup s, Game g)
         {
             if (s.Env == null) return null;
@@ -481,7 +472,6 @@ namespace KippixHelper
             return dir == null ? FoldersStamp(root) : DirStamp(root) + "|" + DirStamp(dir) + "|" + FileStamp(Path.Combine(dir, "mapping.yaml"));
         }
 
-        /// <summary>The kept list of backups while its folder is unchanged, or null: ask.</summary>
         private List<SaveBackup> CachedBackups(LudusaviSetup s, string title)
         {
             if (s.Env == null) return null;
@@ -495,7 +485,6 @@ namespace KippixHelper
             catch (Exception) { return null; }
         }
 
-        /// <summary>Keeps something Ludusavi said, unless its files changed while it was answering.</summary>
         private void LudCacheKeep(LudusaviSetup s, Action<LudCache> put)
         {
             if (s.Env == null) return;
@@ -505,7 +494,6 @@ namespace KippixHelper
             lock (ludCacheLock) { put(LudCacheFor(s.Env)); LudCacheSave(); }
         }
 
-        /// <summary>After a backup or restore: that game's list is asked for again.</summary>
         private void LudCacheForget(string title)
         {
             lock (ludCacheLock)
@@ -639,7 +627,6 @@ namespace KippixHelper
             var game = g;
             KippixShared.SafeWork.Queue(_ =>
             {
-                // known and unchanged since: shown at once, without starting Ludusavi
                 if (gen != savesGen) return;
                 try
                 {
@@ -671,7 +658,6 @@ namespace KippixHelper
             });
         }
 
-        /// <summary>The card for a title (null: no Ludusavi, "": unknown game) and its backups, newest first.</summary>
         private void ShowSavesCard(int gen, string title, List<SaveBackup> all)
         {
             string line, sub = Loc("LOC_KX_SavesCardSub", "Back up now or restore");
