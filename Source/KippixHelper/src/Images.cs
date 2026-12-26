@@ -59,14 +59,13 @@ namespace KippixHelper
             return string.IsNullOrEmpty(path) ? null : Decode(path, width);
         }
 
-        /// <summary>A file on this PC, not kept, scaled down to cover screenW x screenH (UniformToFill) without upscaling.</summary>
         public static ImageSource LoadAtMost(string path, int maxWidth, int maxHeight = 0)
         {
             int width, height;
             try
             {
                 if (string.IsNullOrEmpty(path)) return null;
-                using (var s = File.OpenRead(path))   // (its size only: nothing is decoded yet)
+                using (var s = File.OpenRead(path))
                 {
                     var frame = BitmapFrame.Create(s, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
                     width = frame.PixelWidth;

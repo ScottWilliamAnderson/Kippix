@@ -117,7 +117,7 @@ namespace KippixHelper
                     try
                     {
                         var art = UiTools.FindByName(status, "KX_LaunchArt");
-                        if (art == null || !status.IsVisible) return;   // (closed again already)
+                        if (art == null || !status.IsVisible) return;
                         // Splash Screen shows its own picture: ours stays plain underneath it
                         if (SplashScreenTakesOver(launchGame)) { art.BeginAnimation(UIElement.OpacityProperty, null); art.Opacity = 0; return; }
                         FillLaunchArt();
@@ -141,10 +141,9 @@ namespace KippixHelper
 
         private LaunchArt startingArt;
         private LaunchArt StartingArt { get { return startingArt ?? (startingArt = new LaunchArt(OnUi)); } }
-        private string launchPageFile;   // the page's picture when it's a file still to be read
+        private string launchPageFile;
         private bool launchArtLetGo;
 
-        /// <summary>The launch screen has gone: its big picture isn't kept (read again if the screen comes back).</summary>
         private void LetGoOfLaunchArt(FrameworkElement status)
         {
             StartingArt.Drop();
@@ -154,7 +153,6 @@ namespace KippixHelper
             if (art != null) art.Background = null;
         }
 
-        /// <summary>A launch cancelled before its screen ever showed: nothing would let go of its picture.</summary>
         private void LetGoIfUnseen()
         {
             var at = launchGameAt;
@@ -173,7 +171,6 @@ namespace KippixHelper
             t.Start();
         }
 
-        /// <summary>Real pixel dimensions of the screen Playnite is on.</summary>
         private static void LaunchScreenPixels(out int width, out int height)
         {
             try
@@ -191,10 +188,7 @@ namespace KippixHelper
             width = 1920; height = 1080;
         }
 
-        /// <summary>
-        /// Puts the starting game's background art (and its cover, for a game with no background art) on the launch screen.
-        /// arrived: run again by itself, its picture having just been decoded.
-        /// </summary>
+        /// <summary>Puts the starting game's background art (and its cover, for a game with no background art) on the launch screen.</summary>
         private void FillLaunchArt(bool arrived = false)
         {
             var g = launchGame;
@@ -228,17 +222,16 @@ namespace KippixHelper
                 else if (had == null || had.ImageSource != pic)
                 {
                     art.Background = new System.Windows.Media.ImageBrush(pic) { Stretch = System.Windows.Media.Stretch.UniformToFill };
-                    // after the screen came up, with nothing under it: it fades in rather than popping up
                     var under = boundBg as System.Windows.Controls.Image;
                     if (arrived && status.IsVisible && (under == null || under.Source == null))
                         art.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(200))) { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
                 }
             }
-            // with a background, nothing else shows under it (the cover only stands in when there's no background, not while it's coming)
+            // with a background, nothing else shows under it (the cover only stands in when there's no background)
             if (coverImg != null) coverImg.Visibility = pic != null || coming ? Visibility.Collapsed : Visibility.Visible;
             if (boundBg != null) boundBg.Visibility = pic != null ? Visibility.Collapsed : Visibility.Visible;
             bool cover = pic == null && !coming && SetLaunchImage(coverImg, g.CoverImage, 900);
-            if (!arrived || pic == null)   // (else done already, while it was coming)
+            if (!arrived || pic == null)
                 try { ApplySplashLayout(status, g, pic != null || coming); } catch (Exception ex) { logger.Warn("Kippix: splash screen layout: " + ex.Message); }   // (1.0.1)
             string said = "launch art: " + g.Name + ": screen " + (status != null ? "found" : "not found") + ", art " + (art != null ? "found" : "not found")
                         + ", background " + (pic != null ? "from " + from + " " + Describe(pic) : coming ? "on its way" : "none (" + (g.BackgroundImage ?? "no file") + ")") + ", cover " + (cover ? "shown" : "hidden")
@@ -247,7 +240,6 @@ namespace KippixHelper
             if (said != lastLaunchLog) { lastLaunchLog = said; logger.Info("Kippix: " + said); }
         }
 
-        /// <summary>A game picture's file, if it's on this PC and there.</summary>
         private string LaunchFile(string file)
         {
             if (string.IsNullOrEmpty(file) || file.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return null;
@@ -285,7 +277,7 @@ namespace KippixHelper
             if (path == null && v is Uri) path = ((Uri)v).LocalPath;
             if (!string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
             {
-                launchPageFile = path;   // (FillLaunchArt has it decoded off the UI thread)
+                launchPageFile = path;
                 what = "its file " + path;
                 return null;
             }
