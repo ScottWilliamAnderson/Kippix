@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -98,6 +101,46 @@ namespace KippixHelper
         private Action<string> filePickDone;
         private readonly Stack<string> pickerCameFrom = new Stack<string>();   // to put the highlight back on the folder you left
 
+        private const int PickerFirst = 20, PickerSlice = 4, PickerAhead = 6;
+        private List<PickRow> pickerFull = new List<PickRow>();
+        private DispatcherTimer pickerFill;   // made on first use: ui is null in the constructor
+
+        private bool PickerFilling { get { return openPanel == "options" && optionsPage == "picker" && PickerRows.Count < pickerFull.Count; } }
+
+        private void FillPickerTo(int count)
+        {
+            for (int i = PickerRows.Count; i < count && i < pickerFull.Count; i++) PickerRows.Add(pickerFull[i]);
+        }
+
+        private void PickerFillFollow()
+        {
+            if (!PickerFilling || ui == null) { if (pickerFill != null) pickerFill.Stop(); return; }
+            if (pickerFill == null)
+            {
+                // ApplicationIdle: after highlight placement (ContextIdle)
+                pickerFill = new DispatcherTimer(DispatcherPriority.ApplicationIdle, ui) { Interval = TimeSpan.FromMilliseconds(10) };
+                pickerFill.Tick += (s, e) =>
+                {
+                    if (PickerFilling) FillPickerTo(PickerRows.Count + PickerSlice);
+                    if (!PickerFilling) pickerFill.Stop();
+                };
+            }
+            pickerFill.Start();
+        }
+
+        // Direct step avoids WPF MoveFocus re-measuring every row on each press
+        private bool PickerStep(FrameworkElement from, int dir)
+        {
+            int i = openPanel == "options" && optionsPage == "picker" && from != null ? pickerFull.IndexOf(from.DataContext as PickRow) : -1;
+            if (i < 0) return false;
+            do i += dir; while (i >= 0 && i < pickerFull.Count && !pickerFull[i].IsRow);
+            if (i < 0 || i >= pickerFull.Count) return true;
+            if (PickerFilling) { FillPickerTo(i + 1 + PickerAhead); from.UpdateLayout(); }
+            var list = UiTools.FindByName(Application.Current.MainWindow, "KX_PickerList") as ItemsControl;
+            var row = list != null ? UiTools.FindChild<ButtonBase>(list.ItemContainerGenerator.ContainerFromIndex(i)) : null;
+            return row != null && row.Focus();
+        }
+
         private void InitPicker()
         {
             if (PickerRows == null) PickerRows = new ObservableCollection<PickRow>();
@@ -135,6 +178,7 @@ namespace KippixHelper
         private void ListPicker(string focusPath)
         {
             PickerRows.Clear();
+            pickerFull = new List<PickRow>();
             try
             {
                 if (string.IsNullOrEmpty(pickerPath)) ListPickerPlaces();
@@ -142,13 +186,16 @@ namespace KippixHelper
             }
             catch (Exception ex)
             {
-                PickerRows.Add(new PickRow { Text = Loc("LOC_KX_PickerCantOpen", "This folder can't be opened."), Sub = ex.Message, Icon = "info", IsInfo = true });
+                pickerFull.Add(new PickRow { Text = Loc("LOC_KX_PickerCantOpen", "This folder can't be opened."), Sub = ex.Message, Icon = "info", IsInfo = true });
             }
+            int at = focusPath != null ? pickerFull.FindIndex(r => string.Equals(r.Key, focusPath, StringComparison.OrdinalIgnoreCase)) : -1;
+            var target = at >= 0 ? pickerFull[at] : null;
+            FillPickerTo(Math.Max(PickerFirst, at + 1 + PickerAhead));
+            PickerFillFollow();
             Notify("PickerPathText");
             if (ui != null)
                 ui.BeginInvoke(new Action(() =>
                 {
-                    var target = focusPath != null ? PickerRows.FirstOrDefault(r => string.Equals(r.Key, focusPath, StringComparison.OrdinalIgnoreCase)) : null;
                     if (target != null) UiTools.FocusItem("KX_PickerList", target);
                     else UiTools.FocusInside("KX_OptionsPanel");
                 }), DispatcherPriority.ContextIdle);
@@ -166,14 +213,14 @@ namespace KippixHelper
                 Tuple.Create(Loc("LOC_KX_PlacePictures", "Pictures"), Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)),
                 Tuple.Create(Loc("LOC_KX_PlaceVideos", "Videos"), Environment.GetFolderPath(Environment.SpecialFolder.MyVideos))
             };
-            PickerRows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_PickerPlaces", "PLACES") });
+            pickerFull.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_PickerPlaces", "PLACES") });
             foreach (var p in places)
             {
                 if (string.IsNullOrEmpty(p.Item2) || !Directory.Exists(p.Item2)) continue;
                 string path = p.Item2;
-                PickerRows.Add(new PickRow { Text = p.Item1, Sub = path, Icon = "place", Key = path, Command = new RelayCommand(_ => PickerOpen(path)) });
+                pickerFull.Add(new PickRow { Text = p.Item1, Sub = path, Icon = "place", Key = path, Command = new RelayCommand(_ => PickerOpen(path)) });
             }
-            PickerRows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_PickerDrives", "DRIVES") });
+            pickerFull.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_PickerDrives", "DRIVES") });
             foreach (var d in DriveInfo.GetDrives())
             {
                 try
@@ -182,7 +229,7 @@ namespace KippixHelper
                     string root = d.RootDirectory.FullName;
                     string label = string.IsNullOrEmpty(d.VolumeLabel) ? root : d.VolumeLabel + " (" + root.TrimEnd('\\') + ")";
                     string free = KippixOverlay.Capture.DriveSize(d.AvailableFreeSpace) + " " + Loc("LOC_KX_Free", "free");
-                    PickerRows.Add(new PickRow { Text = label, Sub = free, Icon = "drive", Key = root, Command = new RelayCommand(_ => PickerOpen(root)) });
+                    pickerFull.Add(new PickRow { Text = label, Sub = free, Icon = "drive", Key = root, Command = new RelayCommand(_ => PickerOpen(root)) });
                 }
                 catch (Exception) { }
             }
@@ -193,7 +240,7 @@ namespace KippixHelper
             if (pickerFolders)
             {
                 string here = pickerPath;
-                PickerRows.Add(new PickRow
+                pickerFull.Add(new PickRow
                 {
                     Text = Loc("LOC_KX_PickerUseFolder", "Use this folder"), Sub = here, Icon = "use",
                     Command = new RelayCommand(_ => PickerChoose(here))
@@ -202,37 +249,39 @@ namespace KippixHelper
             string parent = null;
             try { var p = Directory.GetParent(pickerPath); parent = p != null ? p.FullName : ""; } catch (Exception) { parent = ""; }
             string up = parent;
-            PickerRows.Add(new PickRow { Text = Loc("LOC_KX_PickerUp", "Up a folder"), Sub = string.IsNullOrEmpty(up) ? Loc("LOC_KX_PickerTopShort", "Places and drives") : up, Icon = "up",
+            pickerFull.Add(new PickRow { Text = Loc("LOC_KX_PickerUp", "Up a folder"), Sub = string.IsNullOrEmpty(up) ? Loc("LOC_KX_PickerTopShort", "Places and drives") : up, Icon = "up",
                                          Command = new RelayCommand(_ => PickerUp()) });
 
-            var dirs = new DirectoryInfo(pickerPath).GetDirectories()
-                .Where(d => (d.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0)
+            var folder = new DirectoryInfo(pickerPath);
+            var entries = (pickerFolders ? folder.EnumerateDirectories() : folder.EnumerateFileSystemInfos())
+                .Where(x => (x.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0).ToList();
+            var dirs = entries.OfType<DirectoryInfo>()
                 .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).Take(500).ToList();
             List<FileInfo> files = new List<FileInfo>();
             if (!pickerFolders)
-                files = new DirectoryInfo(pickerPath).GetFiles()
-                    .Where(f => (f.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0 && (pickerExts.Length == 0 || pickerExts.Contains(f.Extension.ToLowerInvariant())))
+                files = entries.OfType<FileInfo>()
+                    .Where(f => pickerExts.Length == 0 || pickerExts.Contains(f.Extension.ToLowerInvariant()))
                     .OrderByDescending(f => f.LastWriteTime).Take(300).ToList();
             if (files.Count > 0)
             {
-                PickerRows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_PickerFiles", "FILES") });
+                pickerFull.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_PickerFiles", "FILES") });
                 foreach (var f in files)
                 {
                     string path = f.FullName;
-                    PickerRows.Add(new PickRow { Text = f.Name, Sub = f.LastWriteTime.ToString("d MMM yyyy, HH:mm"), Icon = "file", Key = path, Command = new RelayCommand(_ => PickerChoose(path)) });
+                    pickerFull.Add(new PickRow { Text = f.Name, Sub = f.LastWriteTime.ToString("d MMM yyyy, HH:mm"), Icon = "file", Key = path, Command = new RelayCommand(_ => PickerChoose(path)) });
                 }
             }
             if (dirs.Count > 0)
             {
-                PickerRows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_PickerFolders", "FOLDERS") });
+                pickerFull.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_PickerFolders", "FOLDERS") });
                 foreach (var d in dirs)
                 {
                     string path = d.FullName;
-                    PickerRows.Add(new PickRow { Text = d.Name, Icon = "folder", Key = path, Command = new RelayCommand(_ => PickerOpen(path)) });
+                    pickerFull.Add(new PickRow { Text = d.Name, Icon = "folder", Key = path, Command = new RelayCommand(_ => PickerOpen(path)) });
                 }
             }
             if (dirs.Count == 0 && files.Count == 0)
-                PickerRows.Add(new PickRow { Text = pickerFolders ? Loc("LOC_KX_PickerNoFolders", "No folders in here.") : Loc("LOC_KX_PickerNoFiles", "Nothing here that can be used."), Icon = "info", IsInfo = true });
+                pickerFull.Add(new PickRow { Text = pickerFolders ? Loc("LOC_KX_PickerNoFolders", "No folders in here.") : Loc("LOC_KX_PickerNoFiles", "Nothing here that can be used."), Icon = "info", IsInfo = true });
         }
 
         private void PickerOpen(string path)
