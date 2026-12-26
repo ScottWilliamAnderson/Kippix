@@ -4,7 +4,6 @@ using System.Net;
 
 namespace KippixShared
 {
-    /// <summary>A WebClient with gzip that gives up on a dead connection (.NET waits 100 s for an answer, 300 s per read).</summary>
     internal class QuickWebClient : WebClient
     {
         private readonly int answerMs, stallMs;
@@ -25,7 +24,7 @@ namespace KippixShared
             return r;
         }
 
-        /// <summary>DownloadFile, but a download that was cut off throws (.NET keeps the half it got and says nothing).</summary>
+        // .NET keeps the half of a cut-off download and says nothing
         public void DownloadWhole(string url, string file)
         {
             gzip = false;   // unpacking hides the length

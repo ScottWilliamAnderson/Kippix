@@ -255,7 +255,7 @@ namespace KippixHelper
                     {
                         Directory.CreateDirectory(dir);
                         string host = new Uri(svc.Web).Host;
-                        string part = cached + "." + Guid.NewGuid().ToString("N") + ".tmp";   // only a whole picture gets the real name
+                        string part = cached + "." + Guid.NewGuid().ToString("N") + ".tmp";
                         try
                         {
                             using (var wc = new KippixShared.QuickWebClient())
@@ -264,7 +264,7 @@ namespace KippixHelper
                                 wc.DownloadWhole("https://www.google.com/s2/favicons?domain=" + Uri.EscapeDataString(host) + "&sz=128", part);
                             }
                             try { File.Move(part, cached); }
-                            catch (IOException) { if (!File.Exists(cached)) throw; }   // another load got it first
+                            catch (IOException) { if (!File.Exists(cached)) throw; }
                         }
                         finally { try { File.Delete(part); } catch (Exception) { } }
                         file = cached;

@@ -802,10 +802,6 @@ namespace KippixHelper
 
         private class GogProduct { public string Name, Header, Link; public DateTime? Release; public bool ComingSoon; }
 
-        /// <summary>
-        /// Each id's product, in the same order (null: couldn't be had), six at a time. Once GOG goes quiet or says "too many
-        /// requests" no more are asked for: the next import gets the rest.
-        /// </summary>
         private GogProduct[] GogProducts(List<string> ids)
         {
             const int AtOnce = 6;
@@ -827,7 +823,6 @@ namespace KippixHelper
                         if (r != null && (int)r.StatusCode == 429) Volatile.Write(ref stop, true);
                         if (r == null)
                         {
-                            // a whole round failed, or a long wait in which nothing else was answered either
                             long t = clock.ElapsedMilliseconds;
                             bool quiet = t - began > 5000 && t - Interlocked.Read(ref answered) > 5000;
                             if (Interlocked.Increment(ref failed) >= AtOnce || quiet) Volatile.Write(ref stop, true);
@@ -842,7 +837,7 @@ namespace KippixHelper
             for (int n = 1; n < Math.Min(AtOnce, ids.Count); n++)
             {
                 var t = new Thread(work) { IsBackground = true, Name = "Kippix GOG wishlist" };
-                try { t.Start(); } catch (Exception) { break; }   // no room for more: fewer at once
+                try { t.Start(); } catch (Exception) { break; }
                 threads.Add(t);
             }
             work();
@@ -851,7 +846,6 @@ namespace KippixHelper
             return found;
         }
 
-        /// <summary>One product (null: GOG's answer was no use). A failed request throws its WebException.</summary>
         private GogProduct GogProductInfo(string id)
         {
             try
