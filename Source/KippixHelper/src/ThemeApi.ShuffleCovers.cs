@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -248,12 +250,18 @@ namespace KippixHelper
             catch (Exception ex) { logger.Warn("Kippix: shuffle covers (card): " + ex.Message); }
         }
 
+        // each card's newest request, counted on the UI thread: a worker skips one the card has moved on from
+        private readonly ConditionalWeakTable<Image, StrongBox<int>> shuffleAsks = new ConditionalWeakTable<Image, StrongBox<int>>();
+
         private void ShuffleCard(FrameworkElement card, double slotWidth = 0)
         {
             var img = UiTools.FindByName(card, "KX_ShuffleCover") as Image;
             if (img == null) return;
             Guid id = ShuffleOn ? EntryId(card.DataContext) : Guid.Empty;
             string file = id != Guid.Empty ? ShuffleCoverFile(id) : null;
+            var ask = shuffleAsks.GetOrCreateValue(img);
+            if (!Equals(img.Tag, file)) ask.Value++;
+            int mine = ask.Value;
             if (file == null)
             {
                 img.Tag = null;
@@ -270,6 +278,7 @@ namespace KippixHelper
             if (img.Source != null) img.Source = null;   // (Playnite's cover shows until the pick is decoded)
             KippixShared.SafeWork.Queue(_ =>
             {
+                if (Volatile.Read(ref ask.Value) != mine) return;
                 var loaded = Images.Load(file, px);
                 if (loaded != null) OnUi(() => { if (Equals(img.Tag, file)) img.Source = loaded; });
             });

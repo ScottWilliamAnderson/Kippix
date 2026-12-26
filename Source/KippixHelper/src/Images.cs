@@ -162,18 +162,19 @@ namespace KippixHelper
 
     /// <summary>
     /// Decoded pictures kept by how much memory they take: past the limit the ones used longest ago go first, down to three
-    /// quarters of it. One used in the last few seconds stays whatever the size, so what's on screen is never read over and over.
-    /// Safe on any thread. A null (a file that couldn't be read) is remembered too.
+    /// quarters of it. One used in the last few seconds stays until a burst goes a quarter past the limit: then age no longer
+    /// counts, or fast scrolling fills a 32-bit Playnite. Safe on any thread. A null (a file that couldn't be read) is remembered too.
     /// </summary>
     internal sealed class PictureStore
     {
-        private sealed class Kept { public ImageSource Picture; public long Bytes, Used; public int At; }
-        private readonly Dictionary<string, Kept> kept = new Dictionary<string, Kept>(StringComparer.OrdinalIgnoreCase);
-        private readonly long max;
-        private long bytes, uses;
+        private sealed class Kept { public string Key; public ImageSource Picture; public long Bytes; public int At; }
+        private readonly Dictionary<string, LinkedListNode<Kept>> kept = new Dictionary<string, LinkedListNode<Kept>>(StringComparer.OrdinalIgnoreCase);
+        private readonly LinkedList<Kept> order = new LinkedList<Kept>();   // used longest ago first
+        private readonly long max, hardMax;
+        private long bytes;
         private const int KeepMs = 15000;
 
-        public PictureStore(int megabytes) { max = megabytes * 1024L * 1024; }
+        public PictureStore(int megabytes) { max = megabytes * 1024L * 1024; hardMax = max + max / 4; }
 
         public int Count { get { lock (kept) return kept.Count; } }
 
@@ -181,25 +182,25 @@ namespace KippixHelper
         {
             lock (kept)
             {
-                Kept k;
-                if (!kept.TryGetValue(key, out k)) { picture = null; return false; }
-                k.Used = ++uses;
-                k.At = Environment.TickCount;
-                picture = k.Picture;
+                LinkedListNode<Kept> node;
+                if (!kept.TryGetValue(key, out node)) { picture = null; return false; }
+                Touch(node);
+                picture = node.Value.Picture;
                 return true;
             }
         }
 
         public void Put(string key, ImageSource picture)
         {
-            var k = new Kept { Picture = picture, Bytes = SizeOf(picture), At = Environment.TickCount };
+            long size = SizeOf(picture);
             lock (kept)
             {
-                Kept old;
-                if (kept.TryGetValue(key, out old)) bytes -= old.Bytes;   // (two threads decoded the same picture at once)
-                k.Used = ++uses;
-                kept[key] = k;
-                bytes += k.Bytes;
+                LinkedListNode<Kept> node;
+                if (!kept.TryGetValue(key, out node)) kept[key] = node = order.AddLast(new Kept { Key = key });
+                bytes += size - node.Value.Bytes;   // (two threads decoded the same picture at once: the last one stays)
+                node.Value.Picture = picture;
+                node.Value.Bytes = size;
+                Touch(node);
                 if (bytes > max) Trim();
             }
         }
@@ -207,21 +208,37 @@ namespace KippixHelper
         public void Remove(Func<string, bool> which)
         {
             lock (kept)
-                foreach (string k in kept.Keys.Where(which).ToList()) { bytes -= kept[k].Bytes; kept.Remove(k); }
+                foreach (string k in kept.Keys.Where(which).ToList()) Drop(kept[k]);
         }
 
-        public void Clear() { lock (kept) { kept.Clear(); bytes = 0; } }
+        public void Clear() { lock (kept) { kept.Clear(); order.Clear(); bytes = 0; } }
 
-        /// <summary>(The caller holds the lock.)</summary>
+        // (Touch, Drop and Trim: the caller holds the lock)
+        private void Touch(LinkedListNode<Kept> node)
+        {
+            node.Value.At = Environment.TickCount;
+            if (node == order.Last) return;
+            order.Remove(node);
+            order.AddLast(node);
+        }
+
+        private void Drop(LinkedListNode<Kept> node)
+        {
+            bytes -= node.Value.Bytes;
+            kept.Remove(node.Value.Key);
+            order.Remove(node);
+        }
+
         private void Trim()
         {
             long target = max / 4 * 3;
             int now = Environment.TickCount;
-            foreach (var entry in kept.OrderBy(e => e.Value.Used).ToList())
+            bool burst = bytes > hardMax;
+            while (bytes > target && kept.Count > 1)   // (the newest always stays, even one bigger than the limit)
             {
-                if (bytes <= target || unchecked(now - entry.Value.At) < KeepMs) break;   // (in order of use: the rest are newer still)
-                bytes -= entry.Value.Bytes;
-                kept.Remove(entry.Key);
+                bool recent = unchecked(now - order.First.Value.At) < KeepMs;
+                if (recent && !(burst && bytes > max)) break;   // (in order of use: the rest are newer still)
+                Drop(order.First);
             }
         }
 
