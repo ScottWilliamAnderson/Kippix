@@ -172,6 +172,7 @@ namespace KippixHelper
                         StateText = deaf ? Loc("LOC_BBH_Deafened", "deafened") : mute ? Loc("LOC_BBH_Muted", "muted") : ""
                     });
                 }
+                LoadPictures(VoiceMembers, v => v.AvatarUrl);
             }
 
             foreach (string n in new[] { "DiscordStatusText", "CallName",
@@ -191,6 +192,71 @@ namespace KippixHelper
         {
             object o;
             return d.TryGetValue(k, out o) && o is bool && (bool)o;
+        }
+
+        // =====================================================================
+        // Pictures (all of this runs on the UI thread, except Images.Load)
+        // =====================================================================
+
+        private const int DiscordPicturePx = 64, DiscordPictureLoads = 8, DiscordPictureRetryMs = 30000;
+        private readonly Dictionary<string, List<DiscordPictureRow>> pictureWaiting = new Dictionary<string, List<DiscordPictureRow>>();   // by address: each one loads once
+        private readonly Dictionary<string, int> pictureFailed = new Dictionary<string, int>();
+        private readonly Queue<string> pictureQueue = new Queue<string>();
+        private int pictureLoads;
+
+        private void LoadPictures<T>(IEnumerable<T> rows, Func<T, string> address) where T : DiscordPictureRow
+        {
+            foreach (var row in rows)
+            {
+                string url = address(row);
+                if (string.IsNullOrEmpty(url)) continue;
+                row.Picture = Images.Peek(url, DiscordPicturePx);   // already decoded: there from the first frame
+                if (row.Picture != null) continue;
+                int failed;
+                if (pictureFailed.TryGetValue(url, out failed) && unchecked(Environment.TickCount - failed) < DiscordPictureRetryMs) continue;
+                List<DiscordPictureRow> waiting;
+                if (!pictureWaiting.TryGetValue(url, out waiting))
+                {
+                    pictureWaiting[url] = waiting = new List<DiscordPictureRow>();
+                    pictureQueue.Enqueue(url);
+                }
+                waiting.Add(row);
+            }
+            NextPictures();
+        }
+
+        private void NextPictures()
+        {
+            while (pictureLoads < DiscordPictureLoads && pictureQueue.Count > 0)
+            {
+                string url = pictureQueue.Dequeue();
+                if (!pictureWaiting[url].Any(StillListed)) { pictureWaiting.Remove(url); continue; }
+                pictureLoads++;
+                KippixShared.SafeWork.Queue(_ =>
+                {
+                    ImageSource img = null;
+                    try { img = Images.Load(url, DiscordPicturePx); } catch (Exception) { }
+                    OnUi(() =>
+                    {
+                        pictureLoads--;
+                        var rows = pictureWaiting[url];
+                        pictureWaiting.Remove(url);
+                        if (img == null) pictureFailed[url] = Environment.TickCount;
+                        else
+                        {
+                            pictureFailed.Remove(url);
+                            foreach (var row in rows.Where(StillListed)) row.Picture = img;
+                        }
+                        NextPictures();
+                    });
+                });
+            }
+        }
+
+        /// <summary>False once its list was rebuilt or left. (Not discordRequest: the voice list outlives page changes.)</summary>
+        private bool StillListed(DiscordPictureRow row)
+        {
+            return VoiceMembers.Contains(row as VoiceItem) || DiscordList.Contains(row as DiscordRow) || DiscordMessages.Contains(row as MessageItem);
         }
 
         // =====================================================================
@@ -343,6 +409,7 @@ namespace KippixHelper
                         Command = new RelayCommand(_ => OpenChat(id, title, true, "chats"))
                     });
                 }
+                LoadPictures(DiscordList, r => r.IconUrl);
                 if (DiscordList.Count == 0)
                     SetNote(Loc("LOC_BBH_NoChats", "Couldn't read your chats from Discord. Make sure Discord is running and signed in, then try again."));
             });
@@ -433,6 +500,7 @@ namespace KippixHelper
                         });
                     }
                 }
+                LoadPictures(DiscordList, r => r.IconUrl);
                 if (DiscordList.Count == 0) SetNote(Loc("LOC_BBH_NoServers", "No servers found."));
             });
         }
@@ -534,6 +602,7 @@ namespace KippixHelper
                         });
                     }
                 }
+                LoadPictures(DiscordMessages, m => m.AvatarUrl);
                 if (DiscordMessages.Count == 0) SetNote(Loc("LOC_BBH_NoMessages", "No messages to show."));
                 RefreshDiscord();
             });
