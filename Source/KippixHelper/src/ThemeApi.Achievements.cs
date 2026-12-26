@@ -194,7 +194,7 @@ namespace KippixHelper
         {
             AchGames = new ObservableCollection<AchGameRow>();
             AchItems = new ObservableCollection<AchItemRow>();
-            achCards = new CardFill<AchItemRow>(AchItems, ui, () =>
+            achCards = new CardFill<AchItemRow>(AchItems, () => ui, () =>
                 openPanel == null || achPage == "games" ? (bool?)null : openPanel == "achievements" && achPage == "game");
             AchPickerOptions = new ObservableCollection<PickOption>();
             AchDetailFacts = new ObservableCollection<string>();

@@ -243,7 +243,7 @@ namespace KippixHelper
         {
             InitStoreExtras();
             StoreItems = new ObservableCollection<StoreItem>();
-            storeCards = new CardFill<StoreItem>(StoreItems, ui, () =>
+            storeCards = new CardFill<StoreItem>(StoreItems, () => ui, () =>
                 openPanel == null || storeCardsGen != storeListGen ? (bool?)null : openPanel == "store" && storePage == "list");
             StoreChips = new ObservableCollection<PickOption>();
             StorePrices = new ObservableCollection<StorePrice>();

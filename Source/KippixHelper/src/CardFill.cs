@@ -13,30 +13,38 @@ namespace KippixHelper
     {
         internal const int First = 16, Slice = 8;   // (8: also the longest row, so Through always has the row below)
         private readonly ObservableCollection<T> shown;
+        private readonly Func<Dispatcher> getUi;
         private readonly Func<bool?> showing;   // true: its page is up, false: another page is over it (wait), null: gone (stop)
         // ApplicationIdle: after the calls that place the highlight and Playnite's covers (both ContextIdle), never before them
-        private readonly DispatcherTimer timer;
+        private DispatcherTimer timer;   // made on first use: ThemeApi's constructor runs before Start() sets ui
         private List<T> all = new List<T>();
         private int next;   // All[0..next) is on screen; after it only kept cards, in All's order
 
-        internal CardFill(ObservableCollection<T> list, Dispatcher ui, Func<bool?> isShowing)
+        internal CardFill(ObservableCollection<T> list, Func<Dispatcher> ui, Func<bool?> isShowing)
         {
             shown = list;
+            getUi = ui;
             showing = isShowing;
-            timer = new DispatcherTimer(DispatcherPriority.ApplicationIdle, ui);
+        }
+
+        private DispatcherTimer Timer()
+        {
+            if (timer != null) return timer;
+            timer = new DispatcherTimer(DispatcherPriority.ApplicationIdle, getUi() ?? Dispatcher.CurrentDispatcher);
             timer.Tick += (s, e) =>
             {
                 bool? up = showing();
                 if (up == null) { timer.Stop(); return; }
                 if (up.Value) Fill(Slice, 0); else timer.Interval = TimeSpan.FromMilliseconds(200);
             };
+            return timer;
         }
 
         internal IList<T> All { get { return all; } }
 
         internal void Clear()
         {
-            timer.Stop();
+            if (timer != null) timer.Stop();
             all = new List<T>();
             next = 0;
             shown.Clear();
@@ -65,7 +73,7 @@ namespace KippixHelper
         {
             bool filling = next < all.Count;
             all.AddRange(more);
-            if (filling) timer.Start(); else Fill(First, 0);
+            if (filling) Timer().Start(); else Fill(First, 0);
         }
 
         internal void RemoveAt(int index)
@@ -94,9 +102,10 @@ namespace KippixHelper
                 if (budget-- <= 0 && next >= through) break;
                 shown.Insert(next, all[next]);
             }
-            if (next >= all.Count) { timer.Stop(); return; }
-            timer.Interval = TimeSpan.FromMilliseconds(10);
-            timer.Start();
+            if (next >= all.Count) { if (timer != null) timer.Stop(); return; }
+            var t = Timer();
+            t.Interval = TimeSpan.FromMilliseconds(10);
+            t.Start();
         }
     }
 }
