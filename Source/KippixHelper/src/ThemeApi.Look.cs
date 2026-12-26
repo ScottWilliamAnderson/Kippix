@@ -811,6 +811,7 @@ namespace KippixHelper
             ambientFiles = null;
             lastInput = DateTime.Now;
             RestoreUnderAmbient();
+            ShuffleCatchUp();
             Notify("IsAmbientOn");
             Notify("AmbientImage");
             // the highlight back where it was (the "Try it now" row in the settings, a card on the home screen), if it moved
