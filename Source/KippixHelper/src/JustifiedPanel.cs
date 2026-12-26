@@ -203,6 +203,20 @@ namespace KippixHelper
             return new Rect(itemX[index], itemRow[index] * RowH, itemW[index], RowH);
         }
 
+        internal List<KeyValuePair<object, double>> ComingTiles()
+        {
+            var coming = new List<KeyValuePair<object, double>>();
+            var owner = Owner;
+            if (owner == null || viewport.Width <= 0) return coming;
+            if (!modelValid || modelCount != owner.Items.Count) BuildModel(owner, viewport.Width);
+            if (rows.Count == 0) return coming;
+            int selected = SelectedIndex(owner);
+            double at = Snapped(OffsetShowing(selected, selected < 0 ? 0 : offset));
+            int r0 = Math.Min(rows.Count - 1, (int)Math.Round(at / RowH)), r1 = Math.Min(rows.Count - 1, r0 + VisibleRows - 1);
+            for (int i = rows[r0].First; i < rows[r1].First + rows[r1].Count; i++) coming.Add(new KeyValuePair<object, double>(owner.Items[i], itemW[i]));
+            return coming;
+        }
+
         public int RowOf(int index)
         {
             return modelValid && index >= 0 && index < modelCount ? itemRow[index] : -1;
