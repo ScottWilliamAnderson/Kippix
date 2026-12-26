@@ -40,16 +40,18 @@ namespace KippixOverlay
         private const int FoldersRecheckMs = 60000;
         private static readonly ConcurrentDictionary<string, AddonFolders> addonFolders = new ConcurrentDictionary<string, AddonFolders>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Where an add-on kept under another id has its data (none: not installed). Guarded by locking the entry.</summary>
         private sealed class AddonFolders
         {
             public string[] Dirs;
-            public DateTime Stamp;   // ExtensionsData's own write time: it moves when an add-on's folder appears
+            public DateTime Stamp;
             public int CheckedAt;
             public bool Checking;
         }
 
-        /// <summary>"&lt;gameId&gt;.json" in the add-on's known folder; only when that folder isn't there, in folders named like the add-on.</summary>
+        /// <summary>
+        /// Finds "&lt;gameId&gt;.json" written by an add-on. Tries the known folder first, then any
+        /// ExtensionsData sub-folder whose name contains <paramref name="hint"/>.
+        /// </summary>
         private static string FindFile(string extData, string knownId, string folder, string hint, Guid gameId)
         {
             if (string.IsNullOrEmpty(extData)) return null;
@@ -71,7 +73,6 @@ namespace KippixOverlay
             return null;
         }
 
-        /// <summary>The folders to try, searched for once; again when ExtensionsData changes, and in the background when a minute old.</summary>
         private static string[] FoldersLike(string extData, string knownId, string folder, string hint)
         {
             AddonFolders c = addonFolders.GetOrAdd(extData + "|" + knownId + "|" + folder + "|" + hint, _ => new AddonFolders());
@@ -111,7 +112,6 @@ namespace KippixOverlay
             return found.ToArray();
         }
 
-        // Only names below ExtensionsData count (the path to it may contain the hint); a match takes its sub-folders along.
         private static void AddFolders(string dir, string hint, bool matched, int depth, List<string> found)
         {
             if (depth > 4) return;
