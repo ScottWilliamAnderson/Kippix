@@ -66,9 +66,8 @@ namespace KippixLinks
     }
 
     /// <summary>
-    /// The saved links, in links.bin, encrypted for this Windows user (DPAPI). Every change is saved at once:
-    /// the user's own edits before the call returns, "opened" and page titles just after it, on a pool thread.
-    /// All calls on the UI thread (Flush: any thread).
+    /// The saved links, in links.bin, encrypted for this Windows user (DPAPI). Edits are saved at once, "opened" and titles on a pool thread.
+    /// All calls on the UI thread, except Flush.
     /// </summary>
     public class LinkStore
     {
@@ -82,11 +81,11 @@ namespace KippixLinks
         private bool unavailable;
         private DateTime lastStamp = DateTime.MinValue;
 
-        private const int FirstRetryMs = 50, LastRetryMs = 3200;   // (doubling: about 6 s of tries for a busy file)
-        private readonly object disk = new object();   // held for each write; taken before gate, never inside it
-        private readonly object gate = new object();   // guards the three below
-        private Dictionary<string, object> pending;    // the newest state that isn't on disk yet
-        private bool writing;                          // the background writer is running
+        private const int FirstRetryMs = 50, LastRetryMs = 3200;
+        private readonly object disk = new object();   // taken before gate, never inside it
+        private readonly object gate = new object();
+        private Dictionary<string, object> pending;
+        private bool writing;
         private int retryMs;
         private volatile bool saveFailed;
 
@@ -143,7 +142,7 @@ namespace KippixLinks
             items.Clear();
             key = NewKey();
             unavailable = false;   // (the user asked for the old list to go: writing over it is what's wanted now)
-            lock (disk)   // (no background write in between)
+            lock (disk)
             {
                 Save();
                 if (SaveFailed) DeleteQuietly(file, "store: couldn't delete the old links file");
@@ -331,7 +330,6 @@ namespace KippixLinks
             return new DateTime(t, DateTimeKind.Utc);
         }
 
-        /// <summary>On disk when this returns; if the file is busy, the background writer goes on trying.</summary>
         private void Save()
         {
             if (Stage() && !WritePending()) StartWriter();
@@ -342,14 +340,12 @@ namespace KippixLinks
             if (Stage()) StartWriter();
         }
 
-        /// <summary>Playnite is closing: writes what isn't on disk yet (a busy file is tried for 1.5 s).</summary>
         public void Flush()
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!WritePending() && clock.ElapsedMilliseconds < 1500) Thread.Sleep(FirstRetryMs);
         }
 
-        /// <summary>Copies the list as it is now into pending, over any older copy.</summary>
         private bool Stage()
         {
             if (unavailable)
@@ -391,7 +387,6 @@ namespace KippixLinks
                 int wait = 0;
                 lock (gate)
                 {
-                    // (given up: pending stays, for the next save or Flush)
                     if (pending == null || retryMs > LastRetryMs) { writing = false; return; }
                     if (!ok) { wait = retryMs; retryMs *= 2; }
                 }
@@ -399,7 +394,6 @@ namespace KippixLinks
             }
         }
 
-        /// <summary>Writes the newest state, if there is one. False: it didn't reach the disk and is still pending.</summary>
         private bool WritePending()
         {
             lock (disk)

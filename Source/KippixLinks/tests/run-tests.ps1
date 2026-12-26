@@ -299,7 +299,6 @@ try {
     $re4 = New-Object KippixLinks.LinkStore $tmp
     Check (-not $re4.Unavailable -and $re4.Items.Count -eq 1 -and $re4.Items[0].Url -eq "https://example.org/kept-while-locked") "once free again, the list is all there"
 
-    # opened / title are written just after the call: a busy file is tried again, and Flush writes what is left
     foreach ($how in @("retry", "flush")) {
         $lock = [IO.File]::Open((Join-Path $tmp "links.bin"), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
         $clock = [Diagnostics.Stopwatch]::StartNew()
