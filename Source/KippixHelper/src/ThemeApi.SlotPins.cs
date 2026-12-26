@@ -37,7 +37,6 @@ namespace KippixHelper
             return p != null ? p.Slot : 0;
         }
 
-        /// <summary>SlotOf for a whole pass: the first pin of a game wins, ids not written as Guid.ToString() never match.</summary>
         private Dictionary<Guid, int> SlotMap()
         {
             var map = new Dictionary<Guid, int>();
@@ -82,7 +81,7 @@ namespace KippixHelper
         {
             private readonly List<SortDescription> sorts;
             private readonly IComparer custom;
-            private readonly Dictionary<Type, PropertyInfo>[] props;   // one per sort
+            private readonly Dictionary<Type, PropertyInfo>[] props;
             public DescComparer(List<SortDescription> sorts, IComparer custom)
             {
                 this.sorts = sorts ?? new List<SortDescription>();
@@ -99,7 +98,6 @@ namespace KippixHelper
                 if (!props[i].TryGetValue(t, out p)) { p = t.GetProperty(name, BindingFlags.Public | BindingFlags.Instance); props[i][t] = p; }
                 try { return p != null ? p.GetValue(o, null) : null; } catch (Exception) { return null; }
             }
-            // each value is read once, when a comparison first gets to it
             private object Key(SortRow r, int i)
             {
                 if (r.Keys == null) r.Keys = new object[props.Length];
@@ -134,9 +132,9 @@ namespace KippixHelper
         private class SortRow
         {
             public object Item;
-            public int Slot, Order;   // Order: its place in Playnite's list
+            public int Slot, Order;
             public object[] Keys;
-            public int Read;          // how many Keys are filled in
+            public int Read;
         }
 
         private ListCollectionView HomeListView()
