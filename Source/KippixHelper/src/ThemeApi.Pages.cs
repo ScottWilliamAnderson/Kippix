@@ -85,8 +85,8 @@ namespace KippixHelper
         private bool pageQuietOpen;   // going back a page: the back sound has already played
 
         public ObservableCollection<PageRow> PageRows { get; private set; }
-        public ObservableCollection<PageTile> PageTiles { get; private set; }   // the ones on screen so far
-        private PageTileFill pageTiles;                                         // .All: the whole list
+        public ObservableCollection<PageTile> PageTiles { get; private set; }
+        private PageTileFill pageTiles;
         public ObservableCollection<PickRow> PageChips { get; private set; }
         public List<PageStat> PageStats { get; private set; }
         public string PageTitle { get; private set; }
@@ -325,7 +325,6 @@ namespace KippixHelper
             }), DispatcherPriority.ContextIdle);
         }
 
-        /// <summary>Puts the tiles up to this one, and the row below it, on the page before the highlight moves there or on from it.</summary>
         private void FillPageThrough(PageTile tile)
         {
             if (openPanel != "page" || !pageTiles.Through(tile)) return;
@@ -470,7 +469,6 @@ namespace KippixHelper
         private Task tileCovers;
         private int tileCoversFor = -1;
 
-        /// <summary>These tiles' covers, after the ones already asked for (one batch at a time); dropped once the tiles are cleared or the page is left.</summary>
         private void LoadTileCovers(List<PageTile> tiles)
         {
             int list = pageTiles.Version;
