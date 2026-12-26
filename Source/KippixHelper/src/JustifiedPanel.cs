@@ -54,6 +54,8 @@ namespace KippixHelper
         private double modelWidth = -1;
         private bool modelValid;
         private double marginX, marginY;            // the tile's own margins inside its container (left + right, top + bottom)
+        private static readonly Dictionary<string, Size> knownMargins = new Dictionary<string, Size>();   // the margins last read, by list name
+        private string marginsKey;
         private bool resetPending, hadFocusAtReset, keepAnchorInView;
         private int failures;
         private int highlight = -1;
@@ -84,8 +86,8 @@ namespace KippixHelper
 
         public int RowCount { get { return rows.Count; } }
         public int ItemCount { get { return modelCount; } }
-        public double TileMarginX { get { return marginX; } }
-        public double TileMarginY { get { return marginY; } }
+        public double TileMarginX { get { SeedMargins(); return marginX; } }
+        public double TileMarginY { get { SeedMargins(); return marginY; } }
         /// <summary>How many whole rows the list shows.</summary>
         public int VisibleRows { get { return Math.Max(1, (int)Math.Floor((viewport.Height - bottomRoom + 1) / RowH)); } }
         /// <summary>The first row in view.</summary>
@@ -273,6 +275,7 @@ namespace KippixHelper
             var icg = owner.ItemContainerGenerator;
             if (resetPending) DropPooled(children);             // (a new set of games: the generator has forgotten the tiles it had been given back)
             DropDeadChildren(children, icg);
+            SeedMargins();
             ReadTileMargins(children);
 
             int n = owner.Items.Count;
@@ -444,6 +447,17 @@ namespace KippixHelper
             pooled.Clear();
         }
 
+        /// <summary>A new panel starts from its list's last known margins, so its rows are right first time (ReadTileMargins corrects them).</summary>
+        private void SeedMargins()
+        {
+            if (marginsKey != null) return;
+            var owner = Owner;
+            if (owner == null) return;
+            marginsKey = owner.Name ?? "";
+            Size known;
+            if (marginsKey.Length > 0 && knownMargins.TryGetValue(marginsKey, out known)) { marginX = known.Width; marginY = known.Height; }
+        }
+
         /// <summary>The margin the tile's template keeps round the picture (Playnite's item spacing). True when it's not what the rows were worked out with.</summary>
         private bool ReadTileMargins(UIElementCollection children)
         {
@@ -458,6 +472,7 @@ namespace KippixHelper
                 if (Math.Abs(mx - marginX) < 0.5 && Math.Abs(my - marginY) < 0.5) return false;
                 marginX = mx;
                 marginY = my;
+                if (!string.IsNullOrEmpty(marginsKey)) knownMargins[marginsKey] = new Size(mx, my);
                 if (!marginsQueued)
                 {
                     marginsQueued = true;
