@@ -299,6 +299,17 @@ try {
     $re4 = New-Object KippixLinks.LinkStore $tmp
     Check (-not $re4.Unavailable -and $re4.Items.Count -eq 1 -and $re4.Items[0].Url -eq "https://example.org/kept-while-locked") "once free again, the list is all there"
 
+    foreach ($how in @("retry", "flush")) {
+        $lock = [IO.File]::Open((Join-Path $tmp "links.bin"), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        try { $re4.MarkOpened($re4.Items[0]); $re4.SetTitle($re4.Items[0], $how); $took = $clock.ElapsedMilliseconds; Start-Sleep -Milliseconds 300 }
+        finally { $lock.Close() }
+        Check ($took -lt 100) ("opened / title don't wait for a busy file (" + $took + " ms)")
+        if ($how -eq "flush") { $re4.Flush() } else { Start-Sleep -Milliseconds 1500 }
+        $re5 = New-Object KippixLinks.LinkStore $tmp
+        Check ($re5.Items[0].Title -eq $how -and $re5.Items[0].Count -eq $re4.Items[0].Count -and -not $re4.SaveFailed) ("the latest state is on disk once the file is free (" + $how + ")")
+    }
+
     # a save that can't reach the disk is reported (the panel says so)
     $roDir = Join-Path $tmp "ro"
     $ro = New-Object KippixLinks.LinkStore $roDir

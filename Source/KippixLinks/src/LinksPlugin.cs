@@ -72,6 +72,7 @@ namespace KippixLinks
         {
             try { handoff.Stop(); } catch (Exception ex) { SafeLog.Warn("stop: handoff", ex); }
             try { if (topBar != null) topBar.Stop(); } catch (Exception ex) { SafeLog.Warn("stop: top bar", ex); }
+            try { if (store != null) store.Flush(); } catch (Exception ex) { SafeLog.Warn("stop: links", ex); }
         }
 
         public override IEnumerable<MainMenuItem> GetMainMenuItems(GetMainMenuItemsArgs args)
