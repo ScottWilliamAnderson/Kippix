@@ -530,16 +530,15 @@ namespace KippixHelper
             return null;
         }
 
-        // Steam's wide pictures, app id -> file, listed on a worker: looked for one by one they cost 1-2 ms a game on the UI thread
         private const int SteamWideKeepMs = 5 * 60 * 1000;
         private static readonly object steamWideGate = new object();
-        private static volatile Dictionary<string, string> steamWideIndex;   // never changed once it's here; null until the first scan ends
-        private static volatile ConcurrentDictionary<string, string> steamWideEarly = new ConcurrentDictionary<string, string>();   // looked up one by one until then
-        private static volatile int steamWideDue = Environment.TickCount;   // when to scan again
+        private static volatile Dictionary<string, string> steamWideIndex;
+        private static volatile ConcurrentDictionary<string, string> steamWideEarly = new ConcurrentDictionary<string, string>();
+        private static volatile int steamWideDue = Environment.TickCount;
         private static bool steamWideScanning;
         private static int steamWideGen;
 
-        /// <summary>Steam's wide library picture for an app, if Steam has it on this PC.</summary>
+        /// <summary>Steam's wide library picture for an app, if Steam has it on this PC (older and newer cache layouts).</summary>
         private static string SteamWideArt(string appId)
         {
             if (string.IsNullOrEmpty(appId)) return null;
@@ -551,7 +550,7 @@ namespace KippixHelper
             {
                 string f;
                 index.TryGetValue(appId, out f);
-                if (f == null || !due || File.Exists(f)) return f;   // (an old list: Steam may have replaced the picture since)
+                if (f == null || !due || File.Exists(f)) return f;
             }
             return early.GetOrAdd(appId, FindSteamWideArt);
         }
@@ -568,7 +567,7 @@ namespace KippixHelper
             KippixShared.SafeWork.Queue(_ =>
             {
                 Dictionary<string, string> index = null;
-                try { index = ListSteamWideArt(); } catch (Exception) { }   // (unreadable: the old list stays, tried again later)
+                try { index = ListSteamWideArt(); } catch (Exception) { }
                 lock (steamWideGate)
                 {
                     steamWideScanning = false;
@@ -580,7 +579,6 @@ namespace KippixHelper
             });
         }
 
-        /// <summary>Steam games were added: their pictures may be newer than the list.</summary>
         private static void ForgetSteamWideArt()
         {
             bool used;
@@ -595,7 +593,6 @@ namespace KippixHelper
             if (used) ScanSteamWideArt();
         }
 
-        /// <summary>Called once at start: lists the pictures before the tiles ask, and again when Steam games are added.</summary>
         private void HookSteamWideArt()
         {
             if (TileArtOn || IsBoardMode) ScanSteamWideArt();
@@ -630,7 +627,6 @@ namespace KippixHelper
             return index;
         }
 
-        /// <summary>One app's picture, looked for on the disk (older and newer cache layouts).</summary>
         private static string FindSteamWideArt(string appId)
         {
             try

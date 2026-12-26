@@ -1345,7 +1345,7 @@ namespace KippixHelper
             {
                 int kind = BoardArtKind(c, t.Width, t.Height);   // (cropped: for the part that's left, which its picture fills)
                 string cover = ShuffledCover(g, FilePathOf(g.CoverImage)), bg = FilePathOf(g.BackgroundImage);
-                switch (kind)   // (WideArtPath only where nothing before it is there)
+                switch (kind)
                 {
                     case 2: artFile = WideArtPath(g) ?? bg ?? cover; break;
                     case 3: artFile = bg ?? WideArtPath(g) ?? cover; logoFile = LogoFileOf(g.Id); break;
