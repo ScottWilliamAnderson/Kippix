@@ -223,7 +223,7 @@ namespace KippixHelper
                         ? restPool.Where(id => !pinnedIds.Contains(id)).Distinct().ToList() : new List<Guid>();
             int restAt = 0;
             var seen = new HashSet<Guid>();   // (1.0.2) on an earlier page
-            var dry = new HashSet<List<Guid>>();   // lists with nothing unshown left (seen only grows, so they stay that way)
+            var dry = new HashSet<List<Guid>>();   // seen only grows, so these stay used up
             for (int p = 0; p < pages; p++)
             {
                 var used = new HashSet<Guid>();
@@ -1237,7 +1237,6 @@ namespace KippixHelper
             foreach (var t in BoardTiles.ToList()) BoardFillOne(t, storeCards);
         }
 
-        /// <summary>Only this tile again (it was sized); the others keep what they show.</summary>
         private void BoardRefillTile(BoardTile t)
         {
             if (t == null || t.IsSlot || t.Card == null) return;
@@ -1249,7 +1248,6 @@ namespace KippixHelper
             if (changed || kind == "logo" || kind == "info" || kind == "hltb") BoardFillPieces(BoardHighlightGame());
         }
 
-        /// <summary>What a tile shows on this page (storeCards: every Store tile, in order; only a Store tile needs it).</summary>
         private void BoardFillOne(BoardTile t, List<BoardTile> storeCards)
         {
             if (t.IsSlot) return;

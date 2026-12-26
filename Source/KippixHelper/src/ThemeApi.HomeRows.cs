@@ -519,7 +519,6 @@ namespace KippixHelper
         /// <summary>The games in Playnite's list right now (its filter): only these can be selected, so only these go in the rows. Null if unknown.</summary>
         private HashSet<Guid> GamesInView() { List<Guid> order; return GamesInView(false, out order); }
 
-        /// <summary>The same, and (ordered) those games in the list's own order.</summary>
         private HashSet<Guid> GamesInView(bool ordered, out List<Guid> order)
         {
             order = null;
@@ -536,7 +535,7 @@ namespace KippixHelper
                     set.Add(id);
                     if (ordered) ids.Add(id);
                 }
-                order = ids;   // (only once it's whole)
+                order = ids;
                 if (!rowsListHooked)
                 {
                     rowsListHooked = true;

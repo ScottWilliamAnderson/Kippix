@@ -565,7 +565,6 @@ namespace KippixHelper
             catch (Exception) { return Guid.Empty; }
         }
 
-        /// <summary>A plain "Guid Id" property is read straight through a delegate; any other type by reflection each time.</summary>
         private static Func<object, Guid> EntryIdReader(Type type)
         {
             try
