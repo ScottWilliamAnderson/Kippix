@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -33,11 +35,50 @@ namespace KippixHelper
             string key = width + "|" + path;
             ImageSource hit;
             if (cache.TryGetValue(key, out hit)) return hit;
-            ImageSource img = Decode(path, width);
-            // a download that failed may work next time (busy CDN, brief drop-out): only remember it when it worked
-            if (img == null && IsWeb(path)) return null;
-            cache.Put(key, img);
-            return img;
+            Flight flight;
+            bool mine = false;
+            lock (flights)
+            {
+                if (cache.TryGetValue(key, out hit)) return hit;   // (landed since)
+                if (!flights.TryGetValue(key, out flight)) { flights[key] = flight = new Flight(); mine = true; }
+            }
+            if (!mine) return flight.Owner == Thread.CurrentThread ? Decode(path, width) : flight.Wait();
+            try
+            {
+                ImageSource img = flight.Picture = Decode(path, width);
+                lock (flights)
+                {
+                    // a download that failed may work next time (busy CDN, brief drop-out): only remember it when it worked
+                    if (InFlight(key, flight) && (img != null || !IsWeb(path))) cache.Put(key, img);
+                }
+                return img;
+            }
+            finally
+            {
+                try { lock (flights) if (InFlight(key, flight)) flights.Remove(key); }
+                finally { flight.Land(); }
+            }
+        }
+
+        /// <summary>A picture being decoded: whoever else asks for it meanwhile waits for this one.</summary>
+        private sealed class Flight
+        {
+            public readonly Thread Owner = Thread.CurrentThread;   // (a waiting UI thread can be re-entered: it must never wait for itself)
+            public ImageSource Picture;
+            private bool landed;
+
+            public void Land() { lock (this) { landed = true; Monitor.PulseAll(this); } }
+            public ImageSource Wait() { lock (this) { while (!landed) Monitor.Wait(this); return Picture; } }
+        }
+
+        // lock order: flights, then the cache's own lock (which never calls back out here)
+        private static readonly Dictionary<string, Flight> flights = new Dictionary<string, Flight>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>False once Forget has dropped it: its picture is the old one. (The caller holds the lock.)</summary>
+        private static bool InFlight(string key, Flight flight)
+        {
+            Flight now;
+            return flights.TryGetValue(key, out now) && now == flight;
         }
 
         /// <summary>The picture if it's already decoded at this width (nothing is read); null otherwise.</summary>
@@ -50,7 +91,13 @@ namespace KippixHelper
         /// <summary>A file that has changed under the same name: it's read again next time.</summary>
         public static void Forget(string path)
         {
-            if (!string.IsNullOrEmpty(path)) cache.Remove(k => k.EndsWith("|" + path, StringComparison.OrdinalIgnoreCase));
+            if (string.IsNullOrEmpty(path)) return;
+            Func<string, bool> same = k => k.EndsWith("|" + path, StringComparison.OrdinalIgnoreCase);
+            lock (flights)
+            {
+                foreach (string k in flights.Keys.Where(same).ToList()) flights.Remove(k);
+                cache.Remove(same);
+            }
         }
 
         /// <summary>Same, without keeping it in memory (big backgrounds, full screen pictures).</summary>
@@ -78,7 +125,7 @@ namespace KippixHelper
                 bmp.StreamSource = new MemoryStream(bytes);
                 bmp.EndInit();
                 bmp.Freeze();
-                return bytes.Length > BigFile ? PixelsOnly(bmp) : bmp;
+                return bytes.Length > BigFile || bytes.Length > PixelBytes(bmp) / 10 ? PixelsOnly(bmp) : bmp;
             }
             catch (Exception)
             {
@@ -88,22 +135,27 @@ namespace KippixHelper
             }
         }
 
-        // a BitmapImage holds on to the whole file it came from: a 5 MB background shown 640 pixels across would stay 6 MB
+        // a BitmapImage holds on to the whole file it came from: a 5 MB background shown 640 pixels across would stay 6 MB,
+        // and a 300 KB cover shown 300 across is mostly file. Under a tenth of the pixels it isn't worth the copy.
         private const int BigFile = 512 * 1024;
+
+        private static long PixelBytes(BitmapSource bmp) { return (long)bmp.PixelWidth * bmp.PixelHeight * bmp.Format.BitsPerPixel / 8; }
 
         /// <summary>Just the decoded pixels, without the file behind them.</summary>
         private static BitmapSource PixelsOnly(BitmapSource bmp)
         {
+            IntPtr pixels = IntPtr.Zero;   // (not a byte[]: a large one per cover would break up a 32-bit heap)
             try
             {
-                int stride = (bmp.PixelWidth * bmp.Format.BitsPerPixel + 7) / 8;
-                var pixels = new byte[stride * bmp.PixelHeight];
-                bmp.CopyPixels(pixels, stride, 0);
-                var copy = BitmapSource.Create(bmp.PixelWidth, bmp.PixelHeight, bmp.DpiX, bmp.DpiY, bmp.Format, bmp.Palette, pixels, stride);
+                int stride = (bmp.PixelWidth * bmp.Format.BitsPerPixel + 7) / 8, size = checked(stride * bmp.PixelHeight);
+                pixels = Marshal.AllocHGlobal(size);
+                bmp.CopyPixels(Int32Rect.Empty, pixels, size, stride);
+                var copy = BitmapSource.Create(bmp.PixelWidth, bmp.PixelHeight, bmp.DpiX, bmp.DpiY, bmp.Format, bmp.Palette, pixels, size, stride);
                 copy.Freeze();
                 return copy;
             }
             catch (Exception) { return bmp; }
+            finally { Marshal.FreeHGlobal(pixels); }
         }
 
         private static byte[] WebBytes(string url)
