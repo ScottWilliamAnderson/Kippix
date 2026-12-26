@@ -126,8 +126,8 @@
                                         </Border>
                                     </StackPanel>
                                     <!-- the highlight: the accent edge and a soft glow, just outside the card (the helper fades it in) -->
-                                    <Border x:Name="KX_CarRing" CornerRadius="{Binding RingCorner}" Margin="{Binding RingMargin}" BorderThickness="3" BorderBrush="{DynamicResource KX_CardRingBrush}" Opacity="0" IsHitTestVisible="False">
-                                        <Border.Effect><DropShadowEffect Color="{Binding Color, Source={StaticResource KX_CardGlowBrush}, FallbackValue=White}" BlurRadius="{DynamicResource KX_CardGlowSize}" ShadowDepth="0" Opacity="{DynamicResource KX_CardGlowOpacity}" /></Border.Effect>
+                                    <Border x:Name="KX_CarRing" Tag="{DynamicResource KX_CardGlowBrush}" CornerRadius="{Binding RingCorner}" Margin="{Binding RingMargin}" BorderThickness="3" BorderBrush="{DynamicResource KX_CardRingBrush}" Opacity="0" IsHitTestVisible="False">
+                                        <Border.Effect><DropShadowEffect Color="{Binding Tag.Color, ElementName=KX_CarRing, FallbackValue=White}" BlurRadius="{DynamicResource KX_CardGlowSize}" ShadowDepth="0" Opacity="{DynamicResource KX_CardGlowOpacity}" /></Border.Effect>
                                     </Border>
                                 </Grid>
                             </DataTemplate>
