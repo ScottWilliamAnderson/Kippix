@@ -8,10 +8,6 @@ using System.Windows.Media.Animation;
 
 namespace KippixHelper
 {
-    /// <summary>
-    /// The screensaver holds still (same picture, no drift) while another app is in front, the screen is off or the PC sleeps,
-    /// then carries on. AmbientTick looks every 2 s, so quick focus changes pass by; Windows reports the screen and sleep.
-    /// </summary>
     public partial class ThemeApi
     {
         private bool ambientPaused, ambientScreenOff, ambientSuspended, ambientDriftHeld;
@@ -23,7 +19,6 @@ namespace KippixHelper
         [DllImport("user32.dll")] private static extern IntPtr RegisterPowerSettingNotification(IntPtr window, ref Guid setting, int flags);
         [DllImport("user32.dll")] private static extern bool UnregisterPowerSettingNotification(IntPtr note);
 
-        /// <summary>A window of Playnite's process is in front (IsActive can stay true behind another app).</summary>
         private static bool PlayniteOwnsForeground()
         {
             uint pid = 0;
@@ -37,7 +32,7 @@ namespace KippixHelper
             if (!ambientOn) return;
             var w = Application.Current != null ? Application.Current.MainWindow : null;
             bool pause = ambientScreenOff || ambientSuspended || w == null || w.WindowState == WindowState.Minimized || !PlayniteOwnsForeground();
-            if (pause) HoldAmbientDrift(w, true);   // (every look: WPF drops a hold sent as the drift begins)
+            if (pause) HoldAmbientDrift(w, true);   // WPF drops a hold sent as the drift begins
             else if (ambientDriftHeld || ambientPaused) HoldAmbientDrift(w, false);
             if (pause == ambientPaused) return;
             ambientPaused = pause;
@@ -110,12 +105,12 @@ namespace KippixHelper
 
         private IntPtr AmbientPowerMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            if (msg != 0x218) return IntPtr.Zero;   // WM_POWERBROADCAST
+            if (msg != 0x218) return IntPtr.Zero;
             try
             {
                 int what = wParam.ToInt32();
-                if (what == 4) ambientSuspended = true;                             // PBT_APMSUSPEND
-                else if (what == 7 || what == 0x12) ambientSuspended = false;       // PBT_APMRESUMESUSPEND / RESUMEAUTOMATIC
+                if (what == 4) ambientSuspended = true;
+                else if (what == 7 || what == 0x12) ambientSuspended = false;
                 else if (what == 0x8013 && lParam != IntPtr.Zero && (Guid)Marshal.PtrToStructure(lParam, typeof(Guid)) == sessionDisplayStatus)
                 {
                     ambientScreenOff = Marshal.ReadInt32(lParam, 20) == 0;          // POWERBROADCAST_SETTING.Data: 0 off, 1 on, 2 dimmed

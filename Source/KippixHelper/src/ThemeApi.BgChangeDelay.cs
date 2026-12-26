@@ -192,7 +192,6 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
-        /// <summary>The same for the FadeImages inside a named part (the screensaver, the game page).</summary>
         private void BgDetachFadeGcUnder(string part, DependencyObject root)
         {
             var host = root != null ? UiTools.FindByName(root, part) : null;
