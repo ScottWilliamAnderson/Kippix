@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -31,16 +32,17 @@ namespace KippixHelper
         {
             get
             {
-                // (WPF reads this only for rows that are drawn: scrolling down asks for the next covers)
+                // (WPF reads this when the tile's row is put on the page)
                 if (cover == null && !asked && Loader != null && !string.IsNullOrEmpty(CoverPath)) { asked = true; Loader(this); }
                 return cover;
             }
         }
+        internal void CoverDropped() { asked = false; }
         internal void SetCover(ImageSource img) { cover = img; Notify("Cover"); }
         internal void SetSub(string sub) { if (sub == Sub) return; Sub = sub; Notify("Sub"); }
     }
 
-    /// <summary>One row of covers on the Library tab (rows are what the list virtualises).</summary>
+    /// <summary>One row of covers on the Library tab.</summary>
     public class HubLibRow
     {
         public List<HubTile> Tiles { get; set; }
@@ -474,8 +476,11 @@ namespace KippixHelper
         }
 
         private List<HubLibEntry> hubLibAll;
-        private List<HubLibRow> hubLibRows = new List<HubLibRow>();
-        public List<HubLibRow> HubLibRows { get { return hubLibRows; } }
+        private const int HubRowsFirst = 5, HubRowsAhead = 2;
+        private List<HubLibRow> hubLibAllRows = new List<HubLibRow>();
+        private ObservableCollection<HubLibRow> hubLibRows = new ObservableCollection<HubLibRow>();
+        public ObservableCollection<HubLibRow> HubLibRows { get { return hubLibRows; } }
+        private ScrollViewer hubLibScroller;
         public string HubLibStatus { get; private set; }
         private int hubLibGen;
         private readonly Stack<Tuple<HubTile, int>> hubCoverQueue = new Stack<Tuple<HubTile, int>>();
@@ -601,8 +606,12 @@ namespace KippixHelper
                 if (i > 0) while (tiles.Count < cols) tiles.Add(new HubTile { IsFiller = true, Name = "" });
                 rows.Add(new HubLibRow { Tiles = tiles });
             }
-            hubLibRows = rows;
+            DropHubCovers();
+            hubLibAllRows = rows;
+            hubLibRows = new ObservableCollection<HubLibRow>(rows.Take(HubRowsFirst));
+            if (hubLibScroller != null) hubLibScroller.ScrollToTop();
             Notify("HubLibRows");
+            ui.BeginInvoke(new Action(FillHubLibView), DispatcherPriority.Loaded);
             int all = hubLibAll.Count, inst = hubLibAll.Count(e => e.Installed);
             PageSub = string.Format(Loc("LOC_KX_HubLibCount", "{0} games · {1} installed"), all.ToString("N0", CultureInfo.CurrentCulture), inst.ToString("N0", CultureInfo.CurrentCulture))
                     + (shown.Count != all ? "   ·   " + string.Format(Loc("LOC_KX_HubLibShowing", "showing {0}"), shown.Count.ToString("N0", CultureInfo.CurrentCulture)) : "");
@@ -612,6 +621,55 @@ namespace KippixHelper
                                                          : Loc("LOC_KX_LibNoneMatch", "No games match these filters."))
                                              : "");
         }
+
+        private bool MoreHubLibRows(int count)
+        {
+            count = Math.Min(count, hubLibAllRows.Count);
+            if (hubLibRows.Count >= count) return false;
+            while (hubLibRows.Count < count) hubLibRows.Add(hubLibAllRows[hubLibRows.Count]);
+            return true;
+        }
+
+        private void FillHubLibBelow(HubTile tile)
+        {
+            if (tile == null || hubLibRows.Count == hubLibAllRows.Count) return;
+            int row = hubLibRows.Count - 1;
+            while (row >= 0 && !hubLibRows[row].Tiles.Contains(tile)) row--;
+            if (row < 0) return;
+            if (MoreHubLibRows(row + 2 + HubRowsAhead))
+            {
+                var list = UiTools.FindByName(Application.Current.MainWindow, "KX_HubLibList");
+                if (list != null) list.UpdateLayout();
+            }
+            var rows = hubLibRows;
+            ui.BeginInvoke(new Action(() => { if (ReferenceEquals(rows, hubLibRows)) MoreHubLibRows(row + 3 + HubRowsAhead); }), DispatcherPriority.ApplicationIdle);
+        }
+
+        private void FillHubLibView()
+        {
+            try
+            {
+                if (hubLibRows.Count == hubLibAllRows.Count) return;
+                var list = UiTools.FindByName(Application.Current.MainWindow, "KX_HubLibList") as ItemsControl;
+                if (list == null || !list.IsVisible) return;
+                var sv = FindAncestor<ScrollViewer>(list, null);
+                if (sv == null) return;
+                if (!ReferenceEquals(sv, hubLibScroller))
+                {
+                    if (hubLibScroller != null) hubLibScroller.ScrollChanged -= HubLibScrolled;
+                    hubLibScroller = sv;
+                    sv.ScrollChanged += HubLibScrolled;
+                }
+                var first = list.ItemContainerGenerator.ContainerFromIndex(0) as FrameworkElement;
+                if (first == null || first.ActualHeight <= 0) return;
+                double below = sv.ScrollableHeight - sv.VerticalOffset;
+                if (below <= 0) sv.ScrollToVerticalOffset(sv.VerticalOffset);   // a jump to the end isn't pulled along by the rows it adds
+                MoreHubLibRows(hubLibRows.Count + (int)Math.Ceiling(HubRowsAhead - below / first.ActualHeight));
+            }
+            catch (Exception ex) { logger.Warn("Kippix: profile library rows: " + ex.Message); }
+        }
+
+        private void HubLibScrolled(object sender, ScrollChangedEventArgs e) { FillHubLibView(); }
 
         private int HubLibColumns()
         {
@@ -813,12 +871,22 @@ namespace KippixHelper
         private void ClearHubLibrary()
         {
             hubLibGen++;
-            lock (hubCoverQueue) hubCoverQueue.Clear();
+            DropHubCovers();
             if (hubLibAll == null && hubLibRows.Count == 0) return;
             hubLibAll = null;
-            hubLibRows = new List<HubLibRow>();
+            hubLibAllRows = new List<HubLibRow>();
+            hubLibRows = new ObservableCollection<HubLibRow>();
             Notify("HubLibRows");
             SetHubLibStatus("");
+        }
+
+        private void DropHubCovers()
+        {
+            lock (hubCoverQueue)
+            {
+                foreach (var c in hubCoverQueue) c.Item1.CoverDropped();
+                hubCoverQueue.Clear();
+            }
         }
 
         /// <summary>A cover to read (newest first, so the rows on screen come before ones scrolled past). One reader at a time; it stops when there's nothing left.</summary>

@@ -1415,6 +1415,7 @@ namespace KippixHelper
                 }
                 if (fe != null) FillPageThrough(fe.DataContext as PageTile);
                 var panel = UiTools.FindByName(Application.Current.MainWindow, PanelElement(openPanel));
+                if (e.Key == Key.Down && fe != null) FillHubLibBelow(fe.DataContext as HubTile);
                 if (panel == null || !panel.IsAncestorOf(focused)) return;
                 if (fe != null) FillRowsThrough(fe.DataContext as PageRow);
 
