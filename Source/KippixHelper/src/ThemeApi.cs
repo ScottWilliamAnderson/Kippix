@@ -1412,6 +1412,7 @@ namespace KippixHelper
                     if (TourColStep(fe, e.Key) || TourNextBack(fe, e.Key)) { e.Handled = true; NavMoved(lr); return; }
                 }
                 var panel = UiTools.FindByName(Application.Current.MainWindow, PanelElement(openPanel));
+                if (e.Key == Key.Down && fe != null) FillHubLibBelow(fe.DataContext as HubTile);
                 if (panel == null || !panel.IsAncestorOf(focused)) return;
 
                 FocusNavigationDirection dir = e.Key == Key.Up ? FocusNavigationDirection.Up
