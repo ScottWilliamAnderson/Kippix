@@ -193,6 +193,32 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
+        private static readonly string[] BgFades = { "Image1FadeIn", "Image2FadeIn", "Image1FadeOut", "Image2FadeOut", "BorderDarkenFadeOut" };
+
+        private void BgFadeLengths()
+        {
+            BgFadeLength(bgMine);
+            var bc = bgChanger as System.Windows.Controls.ContentControl;
+            if (bc != null) BgFadeLength(bc.Content as FrameworkElement);
+        }
+
+        private void BgFadeLength(FrameworkElement fe)
+        {
+            if (fe == null) return;
+            var length = new Duration(TimeSpan.FromMilliseconds(settings.ReduceMotion ? 1 : 200));
+            foreach (string name in BgFades)
+            {
+                try
+                {
+                    var f = fe.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                    var sb = f != null ? f.GetValue(fe) as System.Windows.Media.Animation.Storyboard : null;
+                    if (sb == null || sb.IsFrozen) continue;
+                    foreach (var a in sb.Children) if (!a.IsFrozen && a.Duration != length) a.Duration = length;
+                }
+                catch (Exception) { }
+            }
+        }
+
         private void BgDetachFadeGcUnder(string part, DependencyObject root)
         {
             var host = root != null ? UiTools.FindByName(root, part) : null;
@@ -205,6 +231,7 @@ namespace KippixHelper
         {
             if (bgPlaynite == null || bgMine == null) return;
             BgHoldDecode();
+            BgFadeLengths();
             foreach (string name in new[] { "IsBlurEnabled", "BlurAmount", "HighQualityBlur", "ImageDarkeningBrush", "ImageOpacityMask" })
             {
                 try
@@ -269,12 +296,12 @@ namespace KippixHelper
             catch (Exception) { }
         }
 
-        // (0.99.22) Kippix's picture is driven by the selected game itself (Playnite's SelectedGame, read every 50 ms), not by
+        // (0.99.22) Kippix's picture is driven by the selected game itself (Playnite's SelectedGame, read as it changes), not by
         // Playnite's picture: a game counts once it has stayed selected for the chosen time, and only then is its background
         // (Playnite's own DisplayBackgroundImageObject, so the same picture, size and fallbacks) put on Kippix's picture.
         // A moment with nothing selected, or a game passed on the way, never shows. Last session's picture (KX_StartupBg)
         // goes once Kippix's picture has something, so it can't show through between two games.
-        private System.Windows.Threading.DispatcherTimer bgDriveTimer;
+        private System.Windows.Threading.DispatcherTimer bgDriveTimer, bgWaitTimer;
         private Guid bgWantId = Guid.Empty, bgShownId = Guid.Empty;
         private DateTime bgWantSince, bgShownAt;
         private Type bgVmType, bgEntryType;
@@ -284,9 +311,21 @@ namespace KippixHelper
         private void BgDriveStart()
         {
             if (bgDriveTimer != null) return;
-            bgDriveTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(50) };
+            bgDriveTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
             bgDriveTimer.Tick += (s, e) => BgDriveTick();
             bgDriveTimer.Start();
+        }
+
+        private void BgWaitStart(double ms)
+        {
+            if (bgWaitTimer == null)
+            {
+                bgWaitTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Loaded);
+                bgWaitTimer.Tick += (s, e) => { bgWaitTimer.Stop(); BgDriveTick(true); };
+            }
+            bgWaitTimer.Stop();
+            bgWaitTimer.Interval = TimeSpan.FromMilliseconds(ms);
+            bgWaitTimer.Start();
         }
 
         /// <summary>Playnite's selected game (its list entry) from the main view's model, or null.</summary>
@@ -313,7 +352,7 @@ namespace KippixHelper
             return bgIdProp != null && bgObjProp != null ? e : null;
         }
 
-        private void BgDriveTick()
+        private void BgDriveTick(bool waited = false)
         {
             try
             {
@@ -329,10 +368,17 @@ namespace KippixHelper
                 if (entry == null) { BgChangerTick(); return; }   // nothing selected for a moment: what's showing stays
                 var id = (Guid)bgIdProp.GetValue(entry, null);
                 var now = DateTime.Now;
-                if (id != bgWantId) { bgWantId = id; bgWantSince = now; }
-                if (id == bgShownId) { BgChangerTick(); return; }
                 int ms = Math.Max(0, Math.Min(BgChangeMax, settings.BgChangeDelay));
-                if (bgShownId != Guid.Empty && (now - bgWantSince).TotalMilliseconds < ms) { BgChangerTick(); return; }
+                if (id != bgWantId)
+                {
+                    bgWantId = id;
+                    bgWantSince = now;
+                    waited = false;
+                    if (bgWaitTimer != null) bgWaitTimer.Stop();
+                    if (id != bgShownId && bgShownId != Guid.Empty && ms > 0) BgWaitStart(ms);
+                }
+                if (id == bgShownId) { BgChangerTick(); return; }
+                if (!waited && bgShownId != Guid.Empty && (now - bgWantSince).TotalMilliseconds < ms) { BgChangerTick(); return; }
                 bgMine.SetValue(bgSourceDp, bgObjProp.GetValue(entry, null));
                 bool first = bgShownId == Guid.Empty;
                 bgShownId = id;
@@ -363,6 +409,7 @@ namespace KippixHelper
                     bgChanger = layers != null ? UiTools.FindByName(layers, "BackgroundChanger_PluginBackgroundImage") as FrameworkElement : null;
                     bgChangerShown = true;
                     if (bgChanger == null) return;
+                    BgFadeLengths();
                 }
                 bool on = settings.UseBcBackgrounds && BcInstalled;
                 bool show = on && bgShownId != Guid.Empty && bgShownId == bgWantId;
@@ -376,7 +423,7 @@ namespace KippixHelper
                 if (show == bgChangerShown) return;
                 bgChangerShown = show;
                 bool still = settings.ReduceMotion;
-                bgChanger.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(still ? 1 : show ? 500 : 150)));
+                bgChanger.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(still ? 1 : show ? 200 : 100)));
             }
             catch (Exception) { }
         }

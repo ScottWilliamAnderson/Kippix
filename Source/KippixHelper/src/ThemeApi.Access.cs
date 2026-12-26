@@ -70,6 +70,7 @@ namespace KippixHelper
             try { ApplyThemeColour(); } catch (Exception ex) { logger.Warn("Kippix: theme colour: " + ex.Message); }   // (1.1.0)
             if (ReduceMotionNow) HookStillZooms();
             try { ApplyBackgroundMotion(); } catch (Exception) { }
+            BgFadeLengths();
         }
 
         private static readonly string[] FontKeys = { "KX_FontText", "KX_FontSub", "KX_FontDim", "KX_FontHeader", "KX_FontTitle", "KX_FontPill", "KX_FontChip" };
