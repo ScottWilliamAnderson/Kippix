@@ -600,10 +600,10 @@ namespace KippixHelper
                 want.Add(t);
             }
             var focused = FocusedPageItem() as PageTile;
-            bool hadFocus = focused != null && PageTiles.Contains(focused);
-            SyncPageTiles(want);
-            if (hadFocus && !PageTiles.Contains(focused))
-                FocusPageSoon(PageTiles.Count > 0 ? (object)PageTiles[0] : PageChips.FirstOrDefault());   // (its game no longer fits)
+            bool hadFocus = focused != null && pageTiles.All.Contains(focused);
+            pageTiles.Show(want, focused);
+            if (hadFocus && !pageTiles.All.Contains(focused))
+                FocusPageSoon(pageTiles.All.Count > 0 ? (object)pageTiles.All[0] : PageChips.FirstOrDefault());   // (its game no longer fits)
 
             string sub;
             if (n > 0)
@@ -632,7 +632,7 @@ namespace KippixHelper
                     lines.Add(pcgwBusy ? Loc("LOC_KX_SplitBulkBusy", "PCGamingWiki is busy right now: the player counts carry on next time you open this page.")
                                        : Loc("LOC_KX_SplitBulkDown", "PCGamingWiki isn't answering right now: the player counts carry on next time you open this page."));
             }
-            if (PageTiles.Count == 0)
+            if (pageTiles.All.Count == 0)
                 lines.Add(all.Count == 0
                     ? (online ? Loc("LOC_KX_SplitNoneOnline", "None of your games is marked for online multiplayer.")
                               : Loc("LOC_KX_SplitNone", "None of your games is marked for local multiplayer (Playnite's features: Split screen, Shared screen, Local co-op…)."))
@@ -640,21 +640,6 @@ namespace KippixHelper
             SetPageStatus(string.Join("\n", lines.ToArray()));
             NotifyPage();
             LoadPageImages();
-        }
-
-        /// <summary>PageTiles made to match the list, moving as little as possible (tiles that stay keep their place on screen and the highlight).</summary>
-        private void SyncPageTiles(List<PageTile> want)
-        {
-            var keep = new HashSet<PageTile>(want);
-            for (int i = PageTiles.Count - 1; i >= 0; i--)
-                if (!keep.Contains(PageTiles[i])) PageTiles.RemoveAt(i);
-            for (int i = 0; i < want.Count; i++)
-            {
-                if (i < PageTiles.Count && ReferenceEquals(PageTiles[i], want[i])) continue;
-                int at = PageTiles.IndexOf(want[i]);
-                if (at >= 0) PageTiles.Move(at, i);
-                else PageTiles.Insert(i, want[i]);
-            }
         }
 
         // ---------------- PCGamingWiki's api ----------------

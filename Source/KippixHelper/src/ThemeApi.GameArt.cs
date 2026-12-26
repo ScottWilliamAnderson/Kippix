@@ -267,7 +267,7 @@ namespace KippixHelper
                         }
                     NotifyPage();
                     var f = FocusedPageItem();
-                    if (PageTiles.Count > 0 && !(f is PageTile)) FocusPageSoon(PageTiles[0]);
+                    if (pageTiles.All.Count > 0 && !(f is PageTile)) FocusPageSoon(pageTiles.All[0]);
                 });
             });
         }
@@ -276,7 +276,7 @@ namespace KippixHelper
         {
             var t = new PageTile { Name = name, Sub = sub, Tag = tag, ArtWidth = kind == "grid" ? 180 : 400, ArtHeight = kind == "hero" ? 130 : kind == "logo" ? 170 : 270, Whole = kind == "logo" };
             t.Command = new RelayCommand(_ => PressGameArt(t, id, kind, read, ext));
-            PageTiles.Add(t);
+            pageTiles.Add(t);
             int gen = pageGen, px = kind == "grid" ? 260 : 560;
             KippixShared.SafeWork.Queue(_ =>
             {
@@ -303,7 +303,7 @@ namespace KippixHelper
                     OnUi(() =>
                     {
                         gameArtBusy = null;
-                        foreach (var t in PageTiles) if (t.InUse) { t.InUse = false; t.Sub = t.SubBefore; }
+                        foreach (var t in pageTiles.All) if (t.InUse) { t.InUse = false; t.Sub = t.SubBefore; }
                         tile.SubBefore = was;
                         tile.InUse = ok;
                         tile.Sub = ok ? Loc("LOC_KX_ArtInUse", "In use") : Loc("LOC_KX_ArtNotUsed", "That one didn't work. Try another.");
