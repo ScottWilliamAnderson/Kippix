@@ -14,7 +14,7 @@ using Playnite.SDK.Models;
 
 namespace KippixHelper
 {
-    /// <summary>A game cover on the profile's Library tab: its picture is only read once its row is put on the page.</summary>
+    /// <summary>A game cover on the profile's Library tab: its picture is only read once its row is on screen.</summary>
     public class HubTile : Observable
     {
         public string Name { get; set; }
@@ -32,12 +32,11 @@ namespace KippixHelper
         {
             get
             {
-                // (WPF reads this when the tile's row is put on the page: MoreHubLibRows)
+                // (WPF reads this when the tile's row is put on the page)
                 if (cover == null && !asked && Loader != null && !string.IsNullOrEmpty(CoverPath)) { asked = true; Loader(this); }
                 return cover;
             }
         }
-        /// <summary>Taken off the reading list: its next row asks again.</summary>
         internal void CoverDropped() { asked = false; }
         internal void SetCover(ImageSource img) { cover = img; Notify("Cover"); }
         internal void SetSub(string sub) { if (sub == Sub) return; Sub = sub; Notify("Sub"); }
@@ -477,10 +476,9 @@ namespace KippixHelper
         }
 
         private List<HubLibEntry> hubLibAll;
-        private const int HubRowsFirst = 5, HubRowsAhead = 2;   // (a screen shows about 3)
+        private const int HubRowsFirst = 5, HubRowsAhead = 2;
         private List<HubLibRow> hubLibAllRows = new List<HubLibRow>();
         private ObservableCollection<HubLibRow> hubLibRows = new ObservableCollection<HubLibRow>();
-        /// <summary>The rows on the page so far: the start of hubLibAllRows, more as you get near the end (MoreHubLibRows).</summary>
         public ObservableCollection<HubLibRow> HubLibRows { get { return hubLibRows; } }
         private ScrollViewer hubLibScroller;
         public string HubLibStatus { get; private set; }
@@ -613,7 +611,7 @@ namespace KippixHelper
             hubLibRows = new ObservableCollection<HubLibRow>(rows.Take(HubRowsFirst));
             if (hubLibScroller != null) hubLibScroller.ScrollToTop();
             Notify("HubLibRows");
-            ui.BeginInvoke(new Action(FillHubLibView), DispatcherPriority.Loaded);   // (once it's laid out)
+            ui.BeginInvoke(new Action(FillHubLibView), DispatcherPriority.Loaded);
             int all = hubLibAll.Count, inst = hubLibAll.Count(e => e.Installed);
             PageSub = string.Format(Loc("LOC_KX_HubLibCount", "{0} games · {1} installed"), all.ToString("N0", CultureInfo.CurrentCulture), inst.ToString("N0", CultureInfo.CurrentCulture))
                     + (shown.Count != all ? "   ·   " + string.Format(Loc("LOC_KX_HubLibShowing", "showing {0}"), shown.Count.ToString("N0", CultureInfo.CurrentCulture)) : "");
@@ -624,7 +622,6 @@ namespace KippixHelper
                                              : "");
         }
 
-        /// <summary>Puts the first `count` rows on the page. True when it had to add some.</summary>
         private bool MoreHubLibRows(int count)
         {
             count = Math.Min(count, hubLibAllRows.Count);
@@ -633,7 +630,6 @@ namespace KippixHelper
             return true;
         }
 
-        /// <summary>Down is about to leave this tile: the row it goes to and the ones after it are there first.</summary>
         private void FillHubLibBelow(HubTile tile)
         {
             if (tile == null || hubLibRows.Count == hubLibAllRows.Count) return;
@@ -645,11 +641,10 @@ namespace KippixHelper
                 var list = UiTools.FindByName(Application.Current.MainWindow, "KX_HubLibList");
                 if (list != null) list.UpdateLayout();
             }
-            var rows = hubLibRows;   // (the next Down's row, once the highlight has moved: that press then has nothing to wait for)
+            var rows = hubLibRows;
             ui.BeginInvoke(new Action(() => { if (ReferenceEquals(rows, hubLibRows)) MoreHubLibRows(row + 3 + HubRowsAhead); }), DispatcherPriority.ApplicationIdle);
         }
 
-        /// <summary>Scrolled (wheel, touch, the highlight) or laid out again: rows to fill the view and HubRowsAhead past it.</summary>
         private void FillHubLibView()
         {
             try
@@ -668,7 +663,7 @@ namespace KippixHelper
                 var first = list.ItemContainerGenerator.ContainerFromIndex(0) as FrameworkElement;
                 if (first == null || first.ActualHeight <= 0) return;
                 double below = sv.ScrollableHeight - sv.VerticalOffset;
-                if (below <= 0) sv.ScrollToVerticalOffset(sv.VerticalOffset);   // (a jump to the end isn't pulled along by the rows it adds)
+                if (below <= 0) sv.ScrollToVerticalOffset(sv.VerticalOffset);   // a jump to the end isn't pulled along by the rows it adds
                 MoreHubLibRows(hubLibRows.Count + (int)Math.Ceiling(HubRowsAhead - below / first.ActualHeight));
             }
             catch (Exception ex) { logger.Warn("Kippix: profile library rows: " + ex.Message); }
