@@ -255,11 +255,18 @@ namespace KippixHelper
                     {
                         Directory.CreateDirectory(dir);
                         string host = new Uri(svc.Web).Host;
-                        using (var wc = new System.Net.WebClient())
+                        string part = cached + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                        try
                         {
-                            wc.Headers[System.Net.HttpRequestHeader.UserAgent] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
-                            wc.DownloadFile("https://www.google.com/s2/favicons?domain=" + Uri.EscapeDataString(host) + "&sz=128", cached);
+                            using (var wc = new KippixShared.QuickWebClient())
+                            {
+                                wc.Headers[System.Net.HttpRequestHeader.UserAgent] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+                                wc.DownloadWhole("https://www.google.com/s2/favicons?domain=" + Uri.EscapeDataString(host) + "&sz=128", part);
+                            }
+                            try { File.Move(part, cached); }
+                            catch (IOException) { if (!File.Exists(cached)) throw; }
                         }
+                        finally { try { File.Delete(part); } catch (Exception) { } }
                         file = cached;
                     }
                     var img = Images.Load(file, 64);

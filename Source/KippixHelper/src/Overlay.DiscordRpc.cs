@@ -368,7 +368,7 @@ namespace KippixOverlay
                 form["redirect_uri"] = RedirectUri;
 
                 string body;
-                using (var wc = new WebClient())
+                using (var wc = new KippixShared.QuickWebClient(15000))
                 {
                     wc.Headers[HttpRequestHeader.UserAgent] = "Kippix (Playnite add-on)";
                     body = Encoding.UTF8.GetString(wc.UploadValues("https://discord.com/api/oauth2/token", "POST", form));

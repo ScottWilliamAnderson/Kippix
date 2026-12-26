@@ -568,16 +568,20 @@ namespace KippixHelper
                             gogOk = ids.Count > 0;
                             foreach (string id in ids) stillThere.Add("gog:" + id);
                             var have = new HashSet<string>(current.Where(w => !string.IsNullOrEmpty(w.GogId)).Select(w => w.GogId));
-                            foreach (string id in ids.Where(i => !have.Contains(i) && !dismissed.Contains("gog:" + i)).Take(60))
+                            var fresh = ids.Where(i => !have.Contains(i) && !dismissed.Contains("gog:" + i)).Take(60).ToList();
+                            var products = GogProducts(fresh);
+                            var readAt = DateTime.Now;
+                            for (int n = 0; n < fresh.Count; n++)
                             {
-                                var p = GogProductInfo(id);
+                                string id = fresh[n];
+                                var p = products[n];
                                 if (p == null) continue;
                                 // already on the wishlist through another store (same name): don't add it twice
                                 if (current.Concat(added).Any(w => NormName(w.Name) == NormName(p.Name))) continue;
                                 added.Add(new WishItem
                                 {
                                     GogId = id, Name = p.Name, Image = p.Header, Store = "GOG", Id = id, ImportedFrom = "gog", Link = p.Link,
-                                    Added = DateTime.Now, Currency = CurrencyCode, ReleaseDate = p.Release, ComingSoon = p.ComingSoon, ReleaseCheckedAt = DateTime.Now
+                                    Added = readAt.AddMilliseconds(n), Currency = CurrencyCode, ReleaseDate = p.Release, ComingSoon = p.ComingSoon, ReleaseCheckedAt = DateTime.Now
                                 });
                             }
                         }
@@ -875,11 +879,63 @@ namespace KippixHelper
 
         private class GogProduct { public string Name, Header, Link; public DateTime? Release; public bool ComingSoon; }
 
+        private GogProduct[] GogProducts(List<string> ids)
+        {
+            const int AtOnce = 6;
+            var found = new GogProduct[ids.Count];
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            long answered = -1;
+            int next = -1, failed = 0;
+            bool stop = false;
+            ThreadStart work = () =>
+            {
+                int i;
+                while (!Volatile.Read(ref stop) && (i = Interlocked.Increment(ref next)) < found.Length)
+                {
+                    long began = clock.ElapsedMilliseconds;
+                    try { found[i] = GogProductInfo(ids[i]); }
+                    catch (System.Net.WebException ex)
+                    {
+                        var r = ex.Response as System.Net.HttpWebResponse;
+                        if (r != null && (int)r.StatusCode == 429) Volatile.Write(ref stop, true);
+                        if (r == null)
+                        {
+                            long t = clock.ElapsedMilliseconds;
+                            bool quiet = t - began > 5000 && t - Interlocked.Read(ref answered) > 5000;
+                            if (Interlocked.Increment(ref failed) >= AtOnce || quiet) Volatile.Write(ref stop, true);
+                            continue;
+                        }
+                    }
+                    Interlocked.Exchange(ref failed, 0);
+                    Interlocked.Exchange(ref answered, clock.ElapsedMilliseconds);
+                }
+            };
+            var threads = new List<Thread>();
+            for (int n = 1; n < Math.Min(AtOnce, ids.Count); n++)
+            {
+                var t = new Thread(work) { IsBackground = true, Name = "Kippix GOG wishlist" };
+                try { t.Start(); } catch (Exception) { break; }
+                threads.Add(t);
+            }
+            work();
+            foreach (var t in threads) t.Join();
+            if (stop) logger.Info("Kippix: GOG wishlist: stopped early, " + found.Count(p => p != null) + " of " + ids.Count + " games read");
+            return found;
+        }
+
         private GogProduct GogProductInfo(string id)
         {
             try
             {
-                var d = StoreJson("https://api.gog.com/products/" + Uri.EscapeDataString(id) + "?locale=en-US") as Dictionary<string, object>;
+                string url = "https://api.gog.com/products/" + Uri.EscapeDataString(id) + "?locale=en-US", body;
+                using (var web = new KippixShared.QuickWebClient())
+                {
+                    web.Headers[System.Net.HttpRequestHeader.UserAgent] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Kippix";
+                    web.Headers[System.Net.HttpRequestHeader.AcceptLanguage] = "en-GB,en;q=0.8";
+                    web.Encoding = System.Text.Encoding.UTF8;
+                    body = web.DownloadString(url);
+                }
+                var d = ParseStoreJson(body, url) as Dictionary<string, object>;
                 if (d == null || FStr(d, "title").Length == 0) return null;
                 var p = new GogProduct { Name = FStr(d, "title") };
                 var images = Dig(d, "images") as Dictionary<string, object>;
@@ -896,6 +952,7 @@ namespace KippixHelper
                 if (flags != null && Dig(flags, "active") is bool && (bool)Dig(flags, "active")) p.ComingSoon = true;
                 return p;
             }
+            catch (System.Net.WebException) { throw; }
             catch (Exception) { return null; }
         }
     }
