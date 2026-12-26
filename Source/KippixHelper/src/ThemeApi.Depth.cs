@@ -10,8 +10,7 @@ namespace KippixHelper
     /// Home settings › Background › MOTION › Depth (Look and feel until r14): the home background (KX_BgLayers in Main.xaml: the art, your picture, the live background) sits
     /// a little "behind" the screen. It's zoomed to 1.04 so its edges never show, drifts very slowly by itself, and shifts a few
     /// pixels the other way when you move (D-pad, stick or arrow keys), then eases back. Strength Off / Low / Medium / High.
-    /// Cheap: one TransformGroup on one element, animated by WPF (30 fps). Off with Reduce motion and while a game runs; the drift
-    /// holds still while the home screen is covered or Playnite isn't in front (DriftCovered, from LiveTick).
+    /// Cheap: one TransformGroup on one element, animated by WPF (30 fps). Off with Reduce motion and while a game runs.
     /// </summary>
     public partial class ThemeApi
     {
@@ -23,7 +22,7 @@ namespace KippixHelper
 
         private FrameworkElement depthTarget;
         private TranslateTransform depthKick, depthDrift;
-        private AnimationClock depthClockX, depthClockY;   // the drift (none while it holds still)
+        private AnimationClock depthClockX, depthClockY;
         private TimeSpan depthPlayedX, depthPlayedY;
         private bool depthOn;
         private int depthDriftFor = -1;   // the strength the drift was started for (not restarted, so it doesn't jump)
@@ -96,7 +95,7 @@ namespace KippixHelper
                 depthTarget = target;
                 depthKick = new TranslateTransform();
                 depthDrift = new TranslateTransform();
-                depthPlayedX = TimeSpan.FromSeconds(DepthSecsX / 2);   // (the middle: where it starts from)
+                depthPlayedX = TimeSpan.FromSeconds(DepthSecsX / 2);
                 depthPlayedY = TimeSpan.FromSeconds(DepthSecsY / 2);
                 var g = new TransformGroup();
                 g.Children.Add(new ScaleTransform(DepthZoom, DepthZoom));
@@ -113,9 +112,8 @@ namespace KippixHelper
             DepthMove();
         }
 
-        private const double DepthSecsX = 11, DepthSecsY = 15;   // each way: two slow sines that never quite line up
+        private const double DepthSecsX = 11, DepthSecsY = 15;
 
-        /// <summary>The drift moves on from where it held still, or holds (home covered, Playnite not in front).</summary>
         private void DepthMove()
         {
             if (!depthOn || depthDrift == null) return;

@@ -4,13 +4,9 @@ using System.Windows.Threading;
 
 namespace KippixHelper
 {
-    /// <summary>
-    /// The typing caret on the Search page and the on-screen keyboard: on and off every 550 ms from a timer (an animation drew 30
-    /// frames a second for as long as the page was open), and solid with nothing running after about 10 s without typing.
-    /// </summary>
     public partial class ThemeApi
     {
-        private const int CaretBlinks = 18;   // × 550 ms
+        private const int CaretBlinks = 18;
 
         private DispatcherTimer caretTimer;
         private int caretBlinks;
@@ -18,7 +14,6 @@ namespace KippixHelper
 
         private bool CaretShown { get { return kbOpen || openPanel == "search"; } }
 
-        /// <summary>Something was typed, or the page opened: solid now, then blinking again.</summary>
         private void CaretWake()
         {
             CaretSet(false);

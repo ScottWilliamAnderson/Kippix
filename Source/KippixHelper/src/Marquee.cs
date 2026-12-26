@@ -13,7 +13,7 @@ namespace KippixHelper
     /// (0.90) Words that don't fit on a row (cut off with "…", or a note wrapped past its last line) slowly scroll while the row
     /// has the highlight or the mouse is over it, so they can be read; they go back as they were when it moves on.
     /// The text is moved for the time being into a small clipped strip in its place (a Canvas, so nothing squeezes it), and
-    /// put back exactly where it was afterwards. It stops while Playnite's window isn't the active one.
+    /// put back exactly where it was afterwards.
     /// </summary>
     internal static class Marquee
     {
@@ -36,7 +36,7 @@ namespace KippixHelper
         private static bool installed;
         private static Func<bool> enabled;
         private static readonly Dictionary<UIElement, List<Running>> active = new Dictionary<UIElement, List<Running>>();
-        private static readonly HashSet<UIElement> waiting = new HashSet<UIElement>();   // rows to look at again when the window is back
+        private static readonly HashSet<UIElement> waiting = new HashSet<UIElement>();
         private static Window hooked;
 
         /// <summary>Once: watches every button-like row getting / losing the highlight or the mouse.</summary>
@@ -60,7 +60,6 @@ namespace KippixHelper
                 foreach (var a in active) { waiting.Add(a.Key); foreach (var r in a.Value) End(r); }
                 active.Clear();
             };
-            // (a moment later: the texts just put back need measuring first)
             win.Activated += (s, e) => win.Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (!win.IsActive) return;
@@ -192,7 +191,7 @@ namespace KippixHelper
                 var tb = r.Text;
                 tb.BeginAnimation(Canvas.LeftProperty, null);
                 tb.BeginAnimation(Canvas.TopProperty, null);
-                r.Clock.Controller.Stop();   // (left alone it ticks on until the garbage collector finds it)
+                r.Clock.Controller.Stop();   // left alone it ticks on until it's garbage collected
                 r.Clock.Controller.Remove();
                 var canvas = VisualTreeHelper.GetParent(tb) as Canvas;
                 if (canvas != null) canvas.Children.Remove(tb);

@@ -438,8 +438,8 @@ namespace KippixHelper
         // =====================================================================
 
         private ScaleTransform motionScale;
-        private AnimationClock motionClock;   // (none while the zoom holds still)
-        private TimeSpan motionPlayed;        // how far in it held still
+        private AnimationClock motionClock;
+        private TimeSpan motionPlayed;
         private FrameworkElement motionTarget;
         private string motionSig;
         private bool motionPaused, homeCovered;
@@ -518,7 +518,6 @@ namespace KippixHelper
         private double MotionTo { get { return MotionZoom[Math.Max(0, Math.Min(2, settings.MotionAmount))]; } }
         private double MotionSecs { get { return MotionSeconds[Math.Max(0, Math.Min(3, settings.MotionSpeed))]; } }
 
-        /// <summary>The zoom moves on from where it held still, or holds (home covered, Playnite not in front, a trailer over it).</summary>
         private void MotionMove()
         {
             if (motionScale == null) return;
@@ -526,7 +525,6 @@ namespace KippixHelper
             else if (motionClock == null) motionClock = DriftRun(motionScale, 1.0, MotionTo, MotionSecs, motionPlayed, ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty);
         }
 
-        /// <summary>From LiveTick: the home background came into sight or went out of it.</summary>
         private void DriftCovered(bool covered)
         {
             if (covered == homeCovered) return;
@@ -535,10 +533,7 @@ namespace KippixHelper
             DepthMove();
         }
 
-        /// <summary>
-        /// Slowly there and back for ever at 30 fps, begun <paramref name="played"/> in. Key frames instead of AutoReverse: the
-        /// clock's CurrentTime then says which way it was going too.
-        /// </summary>
+        // key frames, not AutoReverse: CurrentTime then also gives the direction
         private static AnimationClock DriftRun(Animatable on, double from, double to, double secs, TimeSpan played, params DependencyProperty[] props)
         {
             var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
@@ -552,14 +547,13 @@ namespace KippixHelper
             return clock;
         }
 
-        /// <summary>Holds it where it is without a clock (a paused one still has WPF tick at its frame rate).</summary>
         private static void DriftHold(Animatable on, ref AnimationClock clock, ref TimeSpan played, params DependencyProperty[] props)
         {
             if (on == null || clock == null) return;
             played = clock.CurrentTime ?? played;
             foreach (var p in props)
             {
-                on.SetValue(p, on.GetValue(p));   // what it shows now becomes its own value
+                on.SetValue(p, on.GetValue(p));   // bake in the current value: a paused clock would keep WPF ticking
                 on.ApplyAnimationClock(p, null);
             }
             clock.Controller.Stop();
@@ -567,7 +561,7 @@ namespace KippixHelper
             clock = null;
         }
 
-        /// <summary>(0.99) BackgroundChanger's background (over the home screen's own) zooms with it: the same transform on both.</summary>
+        /// <summary>(0.99) BackgroundChanger's background (over the home screen's own) zooms with it.</summary>
         private void BcMotion(Window win)
         {
             try
