@@ -8,6 +8,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Input;
@@ -252,7 +253,7 @@ namespace KippixHelper
         // (0.99.67) every backup of the game, newest first: each one can be restored (not just the last)
         private List<SaveBackup> savesList = new List<SaveBackup>();
         private class SaveBackup { public DateTime When; public string Name; public string Comment; public bool Locked; }
-        private readonly Dictionary<Guid, string> ludusaviTitles = new Dictionary<Guid, string>();   // "" = Ludusavi doesn't know it
+        private readonly Dictionary<string, string> ludusaviTitles = new Dictionary<string, string>();   // "" = Ludusavi doesn't know it (only used when its files can't be stamped)
         private int savesGen;
         private readonly object savesLookupLock = new object();
 
@@ -261,6 +262,8 @@ namespace KippixHelper
             public string Exe = "ludusavi";
             public string BackupPath;        // null: Ludusavi's own
             public bool OwnAfterPlay;        // the add-on itself backs up after playing
+            public string Env;               // stamp of the program and its files (null: don't cache), from LudusaviStamp
+            public string Root;              // the backups folder it reads
         }
 
         private LudusaviSetup ReadLudusaviSetup()
@@ -340,10 +343,188 @@ namespace KippixHelper
             try { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(text) as Dictionary<string, object>; } catch (Exception) { return null; }
         }
 
+        // ---- What Ludusavi answered, kept on disk (it reads an 18 MB manifest, about 2 s, for every question) ----
+
+        private class LudTitle { public string Title; public string Folders; public long At; }
+        private class LudBackup { public long When; public string Name; public string Comment; public bool Locked; }
+        private class LudBackups { public string Dir; public string Stamp; public List<LudBackup> List; }
+        private class LudCache
+        {
+            public string Env;
+            public Dictionary<string, LudTitle> Titles = new Dictionary<string, LudTitle>();
+            public Dictionary<string, LudBackups> Backups = new Dictionary<string, LudBackups>();
+        }
+        private readonly object ludCacheLock = new object();
+        private LudCache ludCache;
+        private int ludRuns;   // backups / restores finished: a list read across one isn't kept
+        private string LudCacheFile { get { return Path.Combine(plugin.GetPluginUserDataPath(), "ludusavi-cache.json"); } }
+
+        private static string FileStamp(string file)
+        {
+            var f = new FileInfo(file);
+            return f.Exists ? f.LastWriteTimeUtc.Ticks + ":" + f.Length : "-";
+        }
+
+        private static string DirStamp(string dir)
+        {
+            return Directory.Exists(dir) ? Directory.GetLastWriteTimeUtc(dir).Ticks.ToString(CultureInfo.InvariantCulture) : "-";
+        }
+
+        /// <summary>The backups folder and which of its folders hold a mapping.yaml (written last, and exFAT doesn't date folders).</summary>
+        private static string FoldersStamp(string root)
+        {
+            if (!Directory.Exists(root)) return "-";
+            string at = DirStamp(root);
+            ulong h = 14695981039346656037;
+            foreach (string d in Directory.GetDirectories(root).OrderBy(x => x, StringComparer.Ordinal))
+                foreach (char c in d + (File.Exists(Path.Combine(d, "mapping.yaml")) ? "|1" : "|0")) h = unchecked((h ^ c) * 1099511628211);
+            return at + ":" + h.ToString("x", CultureInfo.InvariantCulture);
+        }
+
+        private static string FullDir(string path)
+        {
+            // (a relative or ~ path is Ludusavi's to work out: not cached)
+            if (path == null || !Regex.IsMatch(path, @"^([A-Za-z]:[\\/]|\\\\)")) return null;
+            string full = Path.GetFullPath(path);
+            return full.Length > 3 ? full.TrimEnd('\\') : full;
+        }
+
+        /// <summary>restore: path: from Ludusavi's config.yaml (the folder "find" and "backups" read), or null if it isn't plainly written.</summary>
+        private static string LudusaviRestorePath(string yaml)
+        {
+            bool inside = false;
+            int indent = -1;
+            foreach (string raw in yaml.Split('\n'))
+            {
+                string line = raw.TrimEnd(), text = line.TrimStart();
+                if (text.Length == 0 || text[0] == '#') continue;
+                int at = line.Length - text.Length;
+                if (at == 0) { if (inside) return null; inside = line == "restore:"; continue; }
+                if (!inside) continue;
+                if (indent < 0) indent = at;
+                if (at != indent || !text.StartsWith("path: ", StringComparison.Ordinal)) continue;
+                string v = text.Substring(6).Trim();
+                var m = Regex.Match(v, @"^""((?:[^""\\]|\\\\)*)""$");
+                if (m.Success) return m.Groups[1].Value.Replace(@"\\", @"\");
+                m = Regex.Match(v, "^'((?:[^']|'')*)'$");
+                if (m.Success) return m.Groups[1].Value.Replace("''", "'");
+                return Regex.IsMatch(v, @"^[A-Za-z\\][^#]*$") ? v : null;
+            }
+            return null;
+        }
+
+        /// <summary>Fills in s.Env and s.Root. Env stays null when any of it is uncertain: Ludusavi is then asked every time.</summary>
+        private static void LudusaviStamp(LudusaviSetup s)
+        {
+            s.Env = s.Root = null;
+            try
+            {
+                // a link or shim hides where the real program (and a portable config) is
+                if (FullDir(s.Exe) == null || !File.Exists(s.Exe) || (File.GetAttributes(s.Exe) & FileAttributes.ReparsePoint) != 0 || File.Exists(Path.ChangeExtension(s.Exe, ".shim"))) return;
+                string dir = Path.GetDirectoryName(s.Exe);
+                if (!File.Exists(Path.Combine(dir, "ludusavi.portable"))) dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ludusavi");
+                string config = Path.Combine(dir, "config.yaml");
+                if (!File.Exists(config) || !File.Exists(Path.Combine(dir, "manifest.yaml"))) return;
+                var sb = new StringBuilder("1|" + s.Exe + "|" + FileStamp(s.Exe) + "|" + config + "|" + FileStamp(config));
+                string root = FullDir(s.BackupPath ?? LudusaviRestorePath(File.ReadAllText(config, Encoding.UTF8)));
+                if (root == null) return;
+                foreach (string f in Directory.GetFiles(dir, "manifest*.yaml").OrderBy(x => x, StringComparer.Ordinal)) sb.Append("|" + Path.GetFileName(f) + "|" + FileStamp(f));
+                s.Root = root;
+                s.Env = sb.Append("|" + root).ToString();
+            }
+            catch (Exception) { s.Env = s.Root = null; }
+        }
+
+        private void LudCacheLoad()
+        {
+            if (ludCache != null) return;
+            try { ludCache = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<LudCache>(File.ReadAllText(LudCacheFile, Encoding.UTF8)); } catch (Exception) { }
+        }
+
+        /// <summary>The cache for this stamp (a different stamp starts an empty one). Call inside ludCacheLock.</summary>
+        private LudCache LudCacheFor(string env)
+        {
+            LudCacheLoad();
+            if (ludCache == null || ludCache.Env != env || ludCache.Titles == null || ludCache.Backups == null) ludCache = new LudCache { Env = env };
+            return ludCache;
+        }
+
+        /// <summary>Writes the cache file. Call inside ludCacheLock.</summary>
+        private void LudCacheSave()
+        {
+            try
+            {
+                string file = LudCacheFile, tmp = file + ".tmp";
+                Directory.CreateDirectory(Path.GetDirectoryName(file));
+                File.WriteAllText(tmp, new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(ludCache), Encoding.UTF8);
+                try { if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file); }
+                catch (Exception) { File.Copy(tmp, file, true); File.Delete(tmp); }
+            }
+            catch (Exception ex) { logger.Warn("Kippix: saves: the Ludusavi cache wasn't written: " + ex.Message); }
+        }
+
+        private static string LudTitleKey(Game g) { return g.Id + "|" + SteamIdOf(g) + "|" + g.Name; }
+
+        /// <summary>The kept title ("": unknown to Ludusavi), or null: ask. "Unknown" lasts a day at most, and until a backup folder appears.</summary>
+        private string CachedTitle(LudusaviSetup s, Game g)
+        {
+            if (s.Env == null) return null;
+            LudTitle t;
+            lock (ludCacheLock) if (!LudCacheFor(s.Env).Titles.TryGetValue(LudTitleKey(g), out t) || t == null || t.Title == null) return null;
+            if (t.Title.Length > 0) return t.Title;
+            long age = DateTime.UtcNow.Ticks - t.At;
+            try { return age >= 0 && age < TimeSpan.TicksPerDay && t.Folders == FoldersStamp(s.Root) ? "" : null; } catch (Exception) { return null; }
+        }
+
+        private static string BackupsStamp(string root, string dir)
+        {
+            return dir == null ? FoldersStamp(root) : DirStamp(root) + "|" + DirStamp(dir) + "|" + FileStamp(Path.Combine(dir, "mapping.yaml"));
+        }
+
+        /// <summary>The kept list of backups while its folder is unchanged, or null: ask.</summary>
+        private List<SaveBackup> CachedBackups(LudusaviSetup s, string title)
+        {
+            if (s.Env == null) return null;
+            try
+            {
+                LudBackups b;
+                lock (ludCacheLock) if (!LudCacheFor(s.Env).Backups.TryGetValue(title, out b) || b == null || b.List == null) return null;
+                if (b.Stamp != BackupsStamp(s.Root, b.Dir)) return null;
+                return b.List.Select(x => new SaveBackup { When = new DateTime(x.When, DateTimeKind.Utc).ToLocalTime(), Name = x.Name, Comment = x.Comment, Locked = x.Locked }).ToList();
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>Keeps something Ludusavi said, unless its files changed while it was answering.</summary>
+        private void LudCacheKeep(LudusaviSetup s, Action<LudCache> put)
+        {
+            if (s.Env == null) return;
+            var now = new LudusaviSetup { Exe = s.Exe, BackupPath = s.BackupPath };
+            LudusaviStamp(now);
+            if (now.Env != s.Env) return;
+            lock (ludCacheLock) { put(LudCacheFor(s.Env)); LudCacheSave(); }
+        }
+
+        /// <summary>After a backup or restore: that game's list is asked for again.</summary>
+        private void LudCacheForget(string title)
+        {
+            lock (ludCacheLock)
+            {
+                ludRuns++;
+                LudCacheLoad();
+                if (ludCache != null && ludCache.Backups != null && ludCache.Backups.Remove(title)) LudCacheSave();
+            }
+        }
+
         /// <summary>Ludusavi's own name for the game ("" if it doesn't know it, null if Ludusavi couldn't be run).</summary>
         private string LudusaviTitle(LudusaviSetup s, Game g)
         {
-            lock (ludusaviTitles) { string known; if (ludusaviTitles.TryGetValue(g.Id, out known)) return known; }
+            LudusaviStamp(s);
+            string key = LudTitleKey(g), kept = CachedTitle(s, g);
+            if (kept != null) return kept;
+            if (s.Env == null) lock (ludusaviTitles) { string known; if (ludusaviTitles.TryGetValue(key, out known)) return known; }
+            string folders = null;
+            try { if (s.Env != null) folders = FoldersStamp(s.Root); } catch (Exception) { }
             string steam = SteamIdOf(g);
             int exit;
             string outText = RunLudusavi(s, "find", (steam != null ? "--steam-id " + steam + " " : "") + "-- " + Quote(g.Name), 60000, out exit);
@@ -352,19 +533,39 @@ namespace KippixHelper
             var root = JsonObj(outText);
             var games = root != null ? Cfg(root, "games") as Dictionary<string, object> : null;
             if (exit == 0 && games != null && games.Count > 0) title = games.Keys.First();
-            lock (ludusaviTitles) ludusaviTitles[g.Id] = title;
+            // an unknown game exits 1 too, but is named in the answer: any other failure isn't kept
+            if (title.Length == 0 && !(Cfg(root, "errors", "unknownGames") is object[])) return title;
+            if (s.Env == null) { lock (ludusaviTitles) ludusaviTitles[key] = title; return title; }
+            if (title.Length == 0 && folders == null) return title;
+            LudCacheKeep(s, c =>
+            {
+                string id = g.Id + "|";
+                foreach (string old in c.Titles.Keys.Where(k => k.StartsWith(id, StringComparison.Ordinal)).ToList()) c.Titles.Remove(old);
+                c.Titles[key] = new LudTitle { Title = title, Folders = title.Length == 0 ? folders : null, At = DateTime.UtcNow.Ticks };
+            });
             return title;
         }
 
         /// <summary>The game's backups (Ludusavi's list), newest first.</summary>
         private List<SaveBackup> LudusaviBackupList(LudusaviSetup s, string title)
         {
-            var list = new List<SaveBackup>();
-            int exit;
+            LudusaviStamp(s);
+            var list = CachedBackups(s, title);
+            if (list != null) return list;
+            list = new List<SaveBackup>();
+            int exit, runs = Volatile.Read(ref ludRuns);
+            DateTime asked = DateTime.UtcNow;
+            string before = null;
+            try { if (s.Env != null) before = FoldersStamp(s.Root); } catch (Exception) { }
             string outText = RunLudusavi(s, "backups", "-- " + Quote(title), 60000, out exit);
             var root = JsonObj(outText);
+            var games = Cfg(root, "games") as Dictionary<string, object>;
             var backups = Cfg(root, "games", title, "backups") as object[];
-            if (backups == null) return list;
+            if (backups == null)
+            {
+                if (exit == 0 && games != null && games.Count == 0) KeepBackups(s, title, null, list, before, asked, runs);
+                return list;
+            }
             foreach (var b in backups)
             {
                 var d = b as Dictionary<string, object>;
@@ -378,7 +579,30 @@ namespace KippixHelper
                     Locked = d.TryGetValue("locked", out lk) && lk is bool && (bool)lk
                 });
             }
-            return list.OrderByDescending(x => x.When).ToList();
+            list = list.OrderByDescending(x => x.When).ToList();
+            string dir = Cfg(root, "games", title, "backupPath") as string;
+            if (exit == 0 && dir != null) KeepBackups(s, title, dir, list, before, asked, runs);
+            return list;
+        }
+
+        private void KeepBackups(LudusaviSetup s, string title, string dir, List<SaveBackup> list, string before, DateTime asked, int runs)
+        {
+            if (s.Env == null || before == null) return;
+            try
+            {
+                if (dir != null)
+                {
+                    dir = FullDir(dir);
+                    if (dir == null || !string.Equals(Path.GetDirectoryName(dir), s.Root, StringComparison.OrdinalIgnoreCase)) return;
+                }
+                string stamp = BackupsStamp(s.Root, dir);
+                // written to while Ludusavi was reading: the list may already be old
+                if (before != FoldersStamp(s.Root)) return;
+                if (dir != null && (Directory.GetLastWriteTimeUtc(dir) >= asked || File.GetLastWriteTimeUtc(Path.Combine(dir, "mapping.yaml")) >= asked)) return;
+                var kept = list.Select(x => new LudBackup { When = x.When.ToUniversalTime().Ticks, Name = x.Name, Comment = x.Comment, Locked = x.Locked }).ToList();
+                LudCacheKeep(s, c => { if (runs == ludRuns) c.Backups[title] = new LudBackups { Dir = dir, Stamp = stamp, List = kept }; });
+            }
+            catch (Exception) { }
         }
 
         /// <summary>"2 hours ago" (just the how-long-ago part of WhenText).</summary>
@@ -415,41 +639,62 @@ namespace KippixHelper
             var game = g;
             KippixShared.SafeWork.Queue(_ =>
             {
+                // known and unchanged since: shown at once, without starting Ludusavi
+                if (gen != savesGen) return;
+                try
+                {
+                    var s = ReadLudusaviSetup();
+                    LudusaviStamp(s);
+                    string title = CachedTitle(s, game);
+                    var kept = string.IsNullOrEmpty(title) ? null : CachedBackups(s, title);
+                    if (kept != null || title == "") { ShowSavesCard(gen, title, kept ?? new List<SaveBackup>()); return; }
+                }
+                catch (Exception) { }
                 // going through games quickly: only the one you stop on is looked up, one at a time
                 Thread.Sleep(700);
                 if (gen != savesGen) return;
                 lock (savesLookupLock)
                 {
-                if (gen != savesGen) return;
-                string line, sub = Loc("LOC_KX_SavesCardSub", "Back up now or restore");
-                DateTime? last = null;
-                string lastName = null;
-                var all = new List<SaveBackup>();
-                try
-                {
-                    var s = ReadLudusaviSetup();
-                    string title = LudusaviTitle(s, game);
-                    if (title == null) { line = Loc("LOC_KX_SavesNoProgram", "Ludusavi (the program) wasn't found"); sub = Loc("LOC_KX_SavesNoProgramSub", "Set its location in the Ludusavi add-on settings"); }
-                    else if (title.Length == 0) { line = Loc("LOC_KX_SavesUnknown", "Ludusavi doesn't know where this game saves"); sub = ""; }
-                    else
+                    if (gen != savesGen) return;
+                    try
                     {
-                        all = LudusaviBackupList(s, title);
-                        if (all.Count > 0) { last = all[0].When; lastName = all[0].Name; }
-                        line = last.HasValue ? string.Format(Loc("LOC_KX_SavesLast", "Last backup: {0}"), WhenText(last.Value)) : Loc("LOC_KX_SavesNone", "No backups yet");
-                        if (all.Count > 1) sub = string.Format(Loc("LOC_KX_SavesCount", "{0} backups to restore from"), all.Count);
+                        var s = ReadLudusaviSetup();
+                        string title = LudusaviTitle(s, game);
+                        ShowSavesCard(gen, title, string.IsNullOrEmpty(title) ? new List<SaveBackup>() : LudusaviBackupList(s, title));
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.Warn("Kippix: Ludusavi: " + ex.Message);
+                        ShowSavesCard(gen, Loc("LOC_KX_SavesError", "Couldn't ask Ludusavi"), Loc("LOC_KX_SavesCardSub", "Back up now or restore"), new List<SaveBackup>());
                     }
                 }
-                catch (Exception ex) { line = Loc("LOC_KX_SavesError", "Couldn't ask Ludusavi"); logger.Warn("Kippix: Ludusavi: " + ex.Message); }
-                OnUi(() =>
-                {
-                    if (gen != savesGen) return;
-                    savesLast = last;
-                    savesLastBackupName = lastName;
-                    savesList = all;
-                    SetSavesCard(line, sub);
-                    if (optionsPage == "detsaves" && openPanel == "options") SavesRowsInPlace();   // (0.86: the highlight stays where you've moved it)
-                });
-                }
+            });
+        }
+
+        /// <summary>The card for a title (null: no Ludusavi, "": unknown game) and its backups, newest first.</summary>
+        private void ShowSavesCard(int gen, string title, List<SaveBackup> all)
+        {
+            string line, sub = Loc("LOC_KX_SavesCardSub", "Back up now or restore");
+            if (title == null) { line = Loc("LOC_KX_SavesNoProgram", "Ludusavi (the program) wasn't found"); sub = Loc("LOC_KX_SavesNoProgramSub", "Set its location in the Ludusavi add-on settings"); }
+            else if (title.Length == 0) { line = Loc("LOC_KX_SavesUnknown", "Ludusavi doesn't know where this game saves"); sub = ""; }
+            else
+            {
+                line = all.Count > 0 ? string.Format(Loc("LOC_KX_SavesLast", "Last backup: {0}"), WhenText(all[0].When)) : Loc("LOC_KX_SavesNone", "No backups yet");
+                if (all.Count > 1) sub = string.Format(Loc("LOC_KX_SavesCount", "{0} backups to restore from"), all.Count);
+            }
+            ShowSavesCard(gen, line, sub, all);
+        }
+
+        private void ShowSavesCard(int gen, string line, string sub, List<SaveBackup> all)
+        {
+            OnUi(() =>
+            {
+                if (gen != savesGen) return;
+                savesLast = all.Count > 0 ? all[0].When : (DateTime?)null;
+                savesLastBackupName = all.Count > 0 ? all[0].Name : null;
+                savesList = all;
+                SetSavesCard(line, sub);
+                if (optionsPage == "detsaves" && openPanel == "options") SavesRowsInPlace();   // (0.86: the highlight stays where you've moved it)
             });
         }
 
@@ -475,9 +720,14 @@ namespace KippixHelper
                     else
                     {
                         int exit;
-                        string outText = restore
-                            ? RunLudusavi(s, "restore --force", (backupName != null ? "--backup " + Quote(backupName) + " " : "") + "-- " + Quote(title), 600000, out exit)
-                            : RunLudusavi(s, "backup --force", "-- " + Quote(title), 600000, out exit);
+                        string outText;
+                        try
+                        {
+                            outText = restore
+                                ? RunLudusavi(s, "restore --force", (backupName != null ? "--backup " + Quote(backupName) + " " : "") + "-- " + Quote(title), 600000, out exit)
+                                : RunLudusavi(s, "backup --force", "-- " + Quote(title), 600000, out exit);
+                        }
+                        finally { LudCacheForget(title); }
                         var root = JsonObj(outText);
                         object failed = Cfg(root, "errors", "someGamesFailed");
                         object files = Cfg(root, "games", title, "files");
