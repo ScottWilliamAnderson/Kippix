@@ -30,25 +30,60 @@ namespace KippixHelper
         public static FrameworkElement FindByName(DependencyObject root, string name)
         {
             if (root == null) return null;
-            if (name != null)
-            {
-                WeakReference wr;
-                bool had;
-                lock (foundShowing) had = foundShowing.TryGetValue(name, out wr);
-                if (had)
-                {
-                    var known = wr.Target as FrameworkElement;
-                    try
-                    {
-                        if (known != null && known.Name == name && known.IsVisible && known.CheckAccess() && (ReferenceEquals(known, root) || known.IsDescendantOf(root))) return known;
-                    }
-                    catch (Exception) { }
-                    lock (foundShowing) foundShowing.Remove(name);
-                }
-            }
+            var known = KnownShowing(root, name);
+            if (known != null) return known;
             var fe0 = FindByNameWalk(root, name);
             if (fe0 != null && name != null && fe0.IsVisible) lock (foundShowing) foundShowing[name] = new WeakReference(fe0);
             return fe0;
+        }
+
+        private static FrameworkElement KnownShowing(DependencyObject root, string name)
+        {
+            if (name == null) return null;
+            WeakReference wr;
+            bool had;
+            lock (foundShowing) had = foundShowing.TryGetValue(name, out wr);
+            if (!had) return null;
+            var known = wr.Target as FrameworkElement;
+            try
+            {
+                if (known != null && known.Name == name && known.IsVisible && known.CheckAccess() && (ReferenceEquals(known, root) || known.IsDescendantOf(root))) return known;
+            }
+            catch (Exception) { }
+            lock (foundShowing) foundShowing.Remove(name);
+            return null;
+        }
+
+        public static FrameworkElement[] FindByNames(DependencyObject root, string[] names)
+        {
+            var found = new FrameworkElement[names.Length];
+            if (root == null) return found;
+            var left = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (SharedNames.Contains(names[i])) { found[i] = FindByName(root, names[i]); continue; }
+                found[i] = KnownShowing(root, names[i]);
+                if (found[i] == null) left[names[i]] = i;
+            }
+            var queue = new Queue<DependencyObject>();
+            queue.Enqueue(root);
+            while (queue.Count > 0 && left.Count > 0)
+            {
+                var d = queue.Dequeue();
+                var fe = d as FrameworkElement;
+                string name = fe != null ? fe.Name : null;
+                int at;
+                if (!string.IsNullOrEmpty(name) && left.TryGetValue(name, out at))
+                {
+                    found[at] = fe;
+                    left.Remove(name);
+                    if (fe.IsVisible) lock (foundShowing) foundShowing[name] = new WeakReference(fe);
+                }
+                int n = 0;
+                try { n = VisualTreeHelper.GetChildrenCount(d); } catch (Exception) { }
+                for (int i = 0; i < n; i++) queue.Enqueue(VisualTreeHelper.GetChild(d, i));
+            }
+            return found;
         }
 
         /// <summary>

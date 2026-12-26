@@ -262,6 +262,13 @@ namespace KippixHelper
             var details = detailsOpen ? UiTools.FindByName(win, "PART_ElemGameDetails") : null;
             var fade = details != null ? UiTools.FindByName(details, "PART_ImageBackground") : null;
             if (fade == null || !fade.IsVisible) fade = UiTools.FindByName(win, "PART_ImageBackground");
+            if (fade != null && ReferenceEquals(fade, bgPlaynite))
+            {
+                // BgHoldDecode keeps this one from decoding: only Kippix's own has the picture
+                var sel = SelectedGameNow();
+                fade = sel != null ? BgSettledOn(sel.Id) : null;
+                if (fade == null) { what = "home background still changing"; return null; }
+            }
             if (fade == null) { what = "no background element"; return null; }
             var inner = UiTools.FindAll<System.Windows.Controls.Image>(fade);
             what = "element " + (details != null ? "game page" : "home") + ", visible " + fade.IsVisible + ", " + inner.Count + " pictures inside";

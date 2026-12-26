@@ -37,9 +37,8 @@ namespace KippixHelper
         {
             if (details == null) return;
             detFadeHooked.RemoveWhere(x => PresentationSource.FromVisual(x) == null);   // (a page Playnite made again: the old parts go)
-            foreach (string n in DetFadeNames)
+            foreach (var fe in UiTools.FindByNames(details, DetFadeNames))
             {
-                var fe = UiTools.FindByName(details, n);
                 if (fe == null) continue;
                 if (fe.IsVisible) detFadeSeen.Add(fe);   // (already there: nothing to fade)
                 if (detFadeHooked.Contains(fe)) continue;
