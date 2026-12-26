@@ -182,31 +182,29 @@ namespace KippixHelper
             int gen = pageGen;
             KippixShared.SafeWork.Queue(_ =>
             {
-                var posts = new List<NewsPost>();
-                foreach (var g in list)
+                var found = new List<NewsPost>[list.Count];
+                bool complete = AskMany(list.Count, 6, n =>
                 {
-                    try
+                    var g = list[n];
+                    var posts = found[n] = new List<NewsPost>();
+                    var root = StoreJson("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?count=4&maxlength=260&format=json&appid=" + Uri.EscapeDataString(g.Item1)) as Dictionary<string, object>;
+                    var items = Dig(root, "appnews", "newsitems") as IEnumerable;
+                    if (items == null) return;
+                    foreach (var it in items.Cast<object>().OfType<Dictionary<string, object>>())
                     {
-                        var root = StoreJson("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?count=4&maxlength=260&format=json&appid=" + Uri.EscapeDataString(g.Item1)) as Dictionary<string, object>;
-                        var items = Dig(root, "appnews", "newsitems") as IEnumerable;
-                        if (items == null) continue;
-                        foreach (var it in items.Cast<object>().OfType<Dictionary<string, object>>())
+                        long when = FNum(it, "date");
+                        posts.Add(new NewsPost
                         {
-                            long when = FNum(it, "date");
-                            posts.Add(new NewsPost
-                            {
-                                AppId = g.Item1, Game = g.Item2, Title = FStr(it, "title"), Url = FStr(it, "url"), Label = FStr(it, "feedlabel"),
-                                Summary = CleanNews(FStr(it, "contents")), When = when > 0 ? UnixDate(when) : DateTime.MinValue,
-                                Official = FNum(it, "feed_type") == 1 || FStr(it, "feedname") == "steam_community_announcements"
-                            });
-                        }
+                            AppId = g.Item1, Game = g.Item2, Title = FStr(it, "title"), Url = FStr(it, "url"), Label = FStr(it, "feedlabel"),
+                            Summary = CleanNews(FStr(it, "contents")), When = when > 0 ? UnixDate(when) : DateTime.MinValue,
+                            Official = FNum(it, "feed_type") == 1 || FStr(it, "feedname") == "steam_community_announcements"
+                        });
                     }
-                    catch (Exception) { }
-                }
+                });
                 OnUi(() =>
                 {
-                    newsCache = posts;
-                    newsAt = DateTime.Now;
+                    newsCache = found.Where(p => p != null).SelectMany(p => p).ToList();
+                    newsAt = complete ? DateTime.Now : DateTime.Now.AddMinutes(-28);
                     if (gen == pageGen && pageKey == "news") FillNews();
                 });
             });

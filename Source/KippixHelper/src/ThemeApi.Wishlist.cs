@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Web.Script.Serialization;
 using Playnite.SDK.Models;
@@ -582,9 +583,7 @@ namespace KippixHelper
                         }
                         else note = (note.Length > 0 ? note + "  ·  " : "") + Loc("LOC_KX_WishGogSignIn", "Couldn't read your GOG wishlist: sign in to GOG in Playnite (its GOG library add-on) first");
                     }
-                    // their IsThereAnyDeal ids, for prices (a few at a time)
-                    foreach (var w in added.Take(25))
-                        try { w.ItadId = ItadLookup(w.SteamAppId, w.Name); } catch (Exception) { }
+                    MatchImportedOnItad(added);
                 }
                 catch (Exception ex) { logger.Warn("Kippix: wishlist import: " + ex.Message); }
                 OnUi(() =>
@@ -610,6 +609,25 @@ namespace KippixHelper
                     else SaveSettings();
                 });
             });
+        }
+
+        private void MatchImportedOnItad(List<WishItem> added)
+        {
+            if (added.Count == 0) return;
+            try
+            {
+                var ids = ItadIdsForSteam(added.Select(w => w.SteamAppId).ToList());
+                string id;
+                foreach (var w in added)
+                    if (!string.IsNullOrEmpty(w.SteamAppId) && ids.TryGetValue(w.SteamAppId, out id)) w.ItadId = id;
+            }
+            catch (Exception ex)
+            {
+                logger.Info("Kippix: wishlist ids: " + ex.Message);
+                if (NoAnswer(ex) || HttpCode(ex) == 429) return;
+            }
+            var left = added.Where(w => string.IsNullOrEmpty(w.ItadId)).Take(25).ToList();
+            AskMany(left.Count, 4, i => left[i].ItadId = ItadLookup(left[i].SteamAppId, left[i].Name));
         }
 
         /// <summary>Remembers a game you took off the wishlist here, so the import doesn't bring it back.</summary>
@@ -659,9 +677,11 @@ namespace KippixHelper
         private Dictionary<string, SteamAppInfo> SteamAppsInfo(List<string> ids, string key)
         {
             var result = new Dictionary<string, SteamAppInfo>();
+            var missed = new List<string>();
             for (int i = 0; i < ids.Count; i += 50)
             {
                 var batch = ids.Skip(i).Take(50).ToList();
+                bool answered = false;
                 try
                 {
                     var req = new Dictionary<string, object>
@@ -671,8 +691,16 @@ namespace KippixHelper
                         { "data_request", new Dictionary<string, object> { { "include_basic_info", true }, { "include_release", true }, { "include_assets", true } } }
                     };
                     string json = new JavaScriptSerializer().Serialize(req);
-                    string url = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" + Uri.EscapeDataString(json) + (string.IsNullOrEmpty(key) ? "" : "&key=" + Uri.EscapeDataString(key));
-                    var root = StoreJson(url) as Dictionary<string, object>;
+                    string url = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" + Uri.EscapeDataString(json);
+                    object root;
+                    try { root = StoreJson(url + (string.IsNullOrEmpty(key) ? "" : "&key=" + Uri.EscapeDataString(key))); }
+                    catch (WebException ex)
+                    {
+                        if (string.IsNullOrEmpty(key) || (HttpCode(ex) != 401 && HttpCode(ex) != 403)) throw;
+                        key = null;   // a key Steam refuses: this call works without one
+                        root = StoreJson(url);
+                    }
+                    answered = true;
                     var items = Dig(root, "response", "store_items") as IEnumerable;
                     if (items != null)
                         foreach (var it in items.Cast<object>().OfType<Dictionary<string, object>>())
@@ -702,16 +730,22 @@ namespace KippixHelper
                             result[id] = a;
                         }
                 }
-                catch (Exception ex) { logger.Info("Kippix: Steam store items: " + ex.Message); }
+                catch (Exception ex)
+                {
+                    logger.Info("Kippix: Steam store items: " + ex.Message);
+                    if (!answered && (NoAnswer(ex) || HttpCode(ex) == 429)) return result;
+                }
+                if (answered) missed.AddRange(batch.Where(x => !result.ContainsKey(x)));
             }
             // anything the batch call didn't give: Steam's app details, a few at a time
-            int asked = 0;
-            foreach (string id in ids.Where(x => !result.ContainsKey(x)))
+            int asked = 0, silent = 0;
+            foreach (string id in missed)
             {
                 if (asked++ >= 30) break;
                 try
                 {
                     var app = StoreJson("https://store.steampowered.com/api/appdetails?l=english&cc=" + Country + "&filters=basic,release_date&appids=" + Uri.EscapeDataString(id)) as Dictionary<string, object>;
+                    silent = 0;
                     var d = Dig(app, id, "data") as Dictionary<string, object>;
                     if (d == null) continue;
                     var a = new SteamAppInfo { Name = FStr(d, "name"), Header = FStr(d, "header_image") };
@@ -727,9 +761,52 @@ namespace KippixHelper
                     result[id] = a;
                     Thread.Sleep(900);   // Steam limits how often this can be asked
                 }
-                catch (Exception) { }
+                catch (Exception ex)
+                {
+                    silent = NoAnswer(ex) ? silent + 1 : 0;
+                    if (silent >= 2 || HttpCode(ex) == 429) break;
+                }
             }
             return result;
+        }
+
+        private static bool NoAnswer(Exception ex) { return ex is WebException && HttpCode(ex) == 0; }
+
+        private static int HttpCode(Exception ex)
+        {
+            var web = ex as WebException;
+            var resp = web != null ? web.Response as HttpWebResponse : null;
+            return resp != null ? (int)resp.StatusCode : 0;
+        }
+
+        private static bool AskMany(int count, int atOnce, Action<int> ask)
+        {
+            int next = -1, silent = 0, stop = 0;
+            ThreadStart work = () =>
+            {
+                int i;
+                while (Volatile.Read(ref stop) == 0 && (i = Interlocked.Increment(ref next)) < count)
+                {
+                    try { ask(i); Interlocked.Exchange(ref silent, 0); }
+                    catch (Exception ex)
+                    {
+                        if (!NoAnswer(ex)) Interlocked.Exchange(ref silent, 0);
+                        else if (Interlocked.Increment(ref silent) >= 2) Volatile.Write(ref stop, 1);
+                        if (HttpCode(ex) == 429) Volatile.Write(ref stop, 1);
+                        if (NoAnswer(ex)) Thread.Sleep(200);   // asks that time out together count together
+                    }
+                }
+            };
+            var threads = new List<Thread>();
+            for (int n = 1; n < Math.Min(atOnce, count); n++)
+            {
+                var t = new Thread(work) { IsBackground = true };
+                try { t.Start(); } catch (Exception) { break; }
+                threads.Add(t);
+            }
+            work();
+            foreach (var t in threads) t.Join();
+            return stop == 0;
         }
 
         private string ReleaseWords(string display, DateTime when)
