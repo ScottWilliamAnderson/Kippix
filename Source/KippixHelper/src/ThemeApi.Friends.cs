@@ -560,7 +560,7 @@ namespace KippixHelper
         private static Dictionary<string, object> GetJson(string url)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            using (var web = new WebClient())
+            using (var web = new KippixWebClient())
             {
                 web.Headers[HttpRequestHeader.UserAgent] = "Kippix (Playnite add-on)";
                 web.Encoding = Encoding.UTF8;

@@ -113,11 +113,15 @@ namespace KippixHelper
             {
                 try { if (File.Exists(file)) { File.SetLastWriteTimeUtc(file, DateTime.UtcNow); return File.ReadAllBytes(file); } } catch (Exception) { }
             }
+            string host = new Uri(url).Host;
+            if (WebHosts.Down(host)) return null;
             byte[] bytes;
-            using (var web = new WebClient())
+            long began = WebHosts.Now;
+            using (var web = new KippixWebClient())
             {
                 web.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 Kippix";
-                bytes = web.DownloadData(url);
+                try { bytes = web.DownloadData(url); }
+                catch (WebException ex) { WebHosts.Failed(host, ex, began); throw; }
             }
             if (file != null && bytes != null && bytes.Length > 0)
             {

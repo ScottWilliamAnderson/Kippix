@@ -1446,22 +1446,10 @@ namespace KippixHelper
         // ---------------- web helpers ----------------
 
         /// <summary>A WebClient that gives up after 20 seconds (the default is 100, which left the Store saying "Loading…" far too long).</summary>
-        private class StoreWebClient : WebClient
-        {
-            protected override WebRequest GetWebRequest(Uri address)
-            {
-                var r = base.GetWebRequest(address);
-                var h = r as HttpWebRequest;
-                if (h != null) { h.Timeout = 20000; h.ReadWriteTimeout = 20000; }
-                else if (r != null) r.Timeout = 20000;
-                return r;
-            }
-        }
-
         private static WebClient StoreWeb()
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            var web = new StoreWebClient();
+            var web = new KippixWebClient(20000, 20000);
             web.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Kippix";
             web.Headers[HttpRequestHeader.AcceptLanguage] = "en-GB,en;q=0.8";
             web.Encoding = Encoding.UTF8;

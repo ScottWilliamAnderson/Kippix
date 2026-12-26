@@ -236,7 +236,7 @@ namespace KippixOverlay
                 {
                     try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch (Exception) { }
                     string json;
-                    using (var wc = new WebClient())
+                    using (var wc = new KippixHelper.KippixWebClient())
                         json = wc.DownloadString("https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v0002/?format=json&gameid=" + appId);
                     var root = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
                     var map = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
