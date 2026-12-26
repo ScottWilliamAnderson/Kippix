@@ -37,6 +37,17 @@ namespace KippixHelper
             return p != null ? p.Slot : 0;
         }
 
+        private Dictionary<Guid, int> SlotMap()
+        {
+            var map = new Dictionary<Guid, int>();
+            foreach (var p in settings.SlotPins)
+            {
+                Guid id;
+                if (Guid.TryParse(p.GameId, out id) && id != Guid.Empty && id.ToString() == p.GameId && !map.ContainsKey(id)) map[id] = p.Slot;
+            }
+            return map;
+        }
+
         // ---------------- Playnite's list ----------------
 
         private ListCollectionView slotView;
@@ -70,22 +81,39 @@ namespace KippixHelper
         {
             private readonly List<SortDescription> sorts;
             private readonly IComparer custom;
-            private readonly Dictionary<string, PropertyInfo> props = new Dictionary<string, PropertyInfo>();
-            public DescComparer(List<SortDescription> sorts, IComparer custom) { this.sorts = sorts ?? new List<SortDescription>(); this.custom = custom; }
-            private object Get(object o, string name)
+            private readonly Dictionary<Type, PropertyInfo>[] props;
+            public DescComparer(List<SortDescription> sorts, IComparer custom)
             {
+                this.sorts = sorts ?? new List<SortDescription>();
+                this.custom = custom;
+                props = new Dictionary<Type, PropertyInfo>[this.sorts.Count];
+                for (int i = 0; i < props.Length; i++) props[i] = new Dictionary<Type, PropertyInfo>();
+            }
+            private object Get(object o, int i)
+            {
+                string name = sorts[i].PropertyName;
                 if (o == null || string.IsNullOrEmpty(name)) return null;
                 PropertyInfo p;
-                string key = o.GetType().FullName + "|" + name;
-                if (!props.TryGetValue(key, out p)) { p = o.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance); props[key] = p; }
+                var t = o.GetType();
+                if (!props[i].TryGetValue(t, out p)) { p = t.GetProperty(name, BindingFlags.Public | BindingFlags.Instance); props[i][t] = p; }
                 try { return p != null ? p.GetValue(o, null) : null; } catch (Exception) { return null; }
+            }
+            private object Key(SortRow r, int i)
+            {
+                if (r.Keys == null) r.Keys = new object[props.Length];
+                if (r.Read <= i) { r.Keys[i] = Get(r.Item, i); r.Read = i + 1; }
+                return r.Keys[i];
             }
             public int Compare(object a, object b)
             {
-                if (custom != null) return custom.Compare(a, b);
-                foreach (var s in sorts)
+                return custom != null ? custom.Compare(a, b) : Compare(new SortRow { Item = a }, new SortRow { Item = b });
+            }
+            public int Compare(SortRow a, SortRow b)
+            {
+                if (custom != null) return custom.Compare(a.Item, b.Item);
+                for (int i = 0; i < props.Length; i++)
                 {
-                    object x = Get(a, s.PropertyName), y = Get(b, s.PropertyName);
+                    object x = Key(a, i), y = Key(b, i);
                     int c;
                     if (x == null && y == null) c = 0;
                     else if (x == null) c = -1;
@@ -95,10 +123,18 @@ namespace KippixHelper
                     {
                         try { c = Comparer.Default.Compare(x, y); } catch (Exception) { c = 0; }
                     }
-                    if (c != 0) return s.Direction == ListSortDirection.Descending ? -c : c;
+                    if (c != 0) return sorts[i].Direction == ListSortDirection.Descending ? -c : c;
                 }
                 return 0;
             }
+        }
+
+        private class SortRow
+        {
+            public object Item;
+            public int Slot, Order;
+            public object[] Keys;
+            public int Read;
         }
 
         private ListCollectionView HomeListView()
@@ -192,14 +228,21 @@ namespace KippixHelper
                 var source = view.SourceCollection.Cast<object>().ToList();
                 var filter = view.Filter;
                 var shown = source.Where(o => filter == null || filter(o)).ToList();
-                var kept = shown.Select(o => new { o, slot = SlotOf(EntryId(o)) }).Where(x => x.slot > 0).OrderBy(x => x.slot).ToList();
                 var order = new Dictionary<object, int>();
                 for (int i = 0; i < source.Count; i++) order[source[i]] = i;
+                var slots = SlotMap();
+                var rows = new List<SortRow>(shown.Count);
+                foreach (var o in shown)
+                {
+                    int slot;
+                    slots.TryGetValue(EntryId(o), out slot);
+                    rows.Add(new SortRow { Item = o, Slot = slot, Order = order[o] });
+                }
                 // Playnite's order (ties keep the list's own order)
-                var rest = shown.Where(o => SlotOf(EntryId(o)) == 0)
-                                .OrderBy(o => o, Comparer<object>.Create((a, b) => { int c = fallback.Compare(a, b); return c != 0 ? c : order[a].CompareTo(order[b]); }))
-                                .ToList();
-                foreach (var k in kept) rest.Insert(Math.Min(rest.Count, k.slot - 1), k.o);
+                var rest = rows.Where(r => r.Slot == 0)
+                               .OrderBy(r => r, Comparer<SortRow>.Create((a, b) => { int c = fallback.Compare(a, b); return c != 0 ? c : a.Order.CompareTo(b.Order); }))
+                               .Select(r => r.Item).ToList();
+                foreach (var k in rows.Where(r => r.Slot > 0).OrderBy(r => r.Slot)) rest.Insert(Math.Min(rest.Count, k.Slot - 1), k.Item);
                 var rank = new Dictionary<object, int>();
                 for (int i = 0; i < rest.Count; i++) rank[rest[i]] = i;
                 var sorter = new SlotSorter { Rank = rank, Fallback = fallback };
