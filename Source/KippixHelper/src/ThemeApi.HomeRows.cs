@@ -742,18 +742,20 @@ namespace KippixHelper
                 foreach (var t in row.Tiles.ToList())
                 {
                     var tile = t;
-                    string f = t.CoverFile, asked = f;
+                    string f = t.CoverFile;
+                    Game g = null;
                     if (RowTilesWide)
-                    {
-                        // wide tiles: the same wide picture as the main row
-                        Game g = null;
                         try { g = api.Database.Games.Get(t.GameId); } catch (Exception) { }
-                        string wide = g != null ? WideArtPath(g) : null;
-                        if (wide != null) { f = wide; asked = null; }
-                    }
-                    if (string.IsNullOrEmpty(f)) continue;
+                    if (g == null && string.IsNullOrEmpty(f)) continue;
                     int px = RowCoverPixels;
-                    KippixShared.SafeWork.Queue(_ => { var img = Images.Load(f, px); if (img != null) OnUi(() => { if (asked == null || tile.CoverFile == asked) tile.Cover = img; }); });
+                    KippixShared.SafeWork.Queue(_ =>
+                    {
+                        string wide = g != null ? WideArtPath(g) : null;
+                        string path = wide ?? f;
+                        if (string.IsNullOrEmpty(path)) return;
+                        var img = Images.Load(path, px);
+                        if (img != null) OnUi(() => { if (wide != null || tile.CoverFile == f) tile.Cover = img; });
+                    });
                 }
         }
 

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -477,23 +478,23 @@ namespace KippixHelper
         {
             string key = g.Id.ToString();
             lock (wideArt) { if (wideArtLoading.Contains(key)) return; wideArtLoading.Add(key); }
-            string header = g.PluginId == SteamPluginId ? SteamWideArt(g.GameId) : null;
-            string bg = null, logoFile = null;
-            try
-            {
-                if (header == null && !string.IsNullOrEmpty(g.BackgroundImage) && !g.BackgroundImage.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                    bg = api.Database.GetFullFilePath(g.BackgroundImage);
-                if (header == null && bg == null && !string.IsNullOrEmpty(g.CoverImage) && !g.CoverImage.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                    bg = api.Database.GetFullFilePath(g.CoverImage);
-                if (header == null)
-                {
-                    string lf = Path.Combine(api.Paths.ConfigurationPath, "ExtraMetadata", "games", key, "Logo.png");
-                    if (File.Exists(lf)) logoFile = lf;
-                }
-            }
-            catch (Exception) { }
             KippixShared.SafeWork.Queue(_ =>
             {
+                string header = g.PluginId == SteamPluginId ? SteamWideArt(g.GameId) : null;
+                string bg = null, logoFile = null;
+                try
+                {
+                    if (header == null && !string.IsNullOrEmpty(g.BackgroundImage) && !g.BackgroundImage.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                        bg = api.Database.GetFullFilePath(g.BackgroundImage);
+                    if (header == null && bg == null && !string.IsNullOrEmpty(g.CoverImage) && !g.CoverImage.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                        bg = api.Database.GetFullFilePath(g.CoverImage);
+                    if (header == null)
+                    {
+                        string lf = Path.Combine(api.Paths.ConfigurationPath, "ExtraMetadata", "games", key, "Logo.png");
+                        if (File.Exists(lf)) logoFile = lf;
+                    }
+                }
+                catch (Exception) { }
                 ImageSource pic = null, lg = null;
                 try
                 {
@@ -529,20 +530,122 @@ namespace KippixHelper
             return null;
         }
 
+        private const int SteamWideKeepMs = 5 * 60 * 1000;
+        private static readonly object steamWideGate = new object();
+        private static volatile Dictionary<string, string> steamWideIndex;
+        private static volatile ConcurrentDictionary<string, string> steamWideEarly = new ConcurrentDictionary<string, string>();
+        private static volatile int steamWideDue = Environment.TickCount;
+        private static bool steamWideScanning;
+        private static int steamWideGen;
+
         /// <summary>Steam's wide library picture for an app, if Steam has it on this PC (older and newer cache layouts).</summary>
         private static string SteamWideArt(string appId)
         {
+            if (string.IsNullOrEmpty(appId)) return null;
+            bool due = unchecked(Environment.TickCount - steamWideDue) >= 0;
+            if (due) ScanSteamWideArt();
+            var early = steamWideEarly;
+            var index = steamWideIndex;
+            if (index != null)
+            {
+                string f;
+                index.TryGetValue(appId, out f);
+                if (f == null || !due || File.Exists(f)) return f;
+            }
+            return early.GetOrAdd(appId, FindSteamWideArt);
+        }
+
+        private static void ScanSteamWideArt()
+        {
+            int gen;
+            lock (steamWideGate)
+            {
+                if (steamWideScanning) return;
+                steamWideScanning = true;
+                gen = steamWideGen;
+            }
+            KippixShared.SafeWork.Queue(_ =>
+            {
+                Dictionary<string, string> index = null;
+                try { index = ListSteamWideArt(); } catch (Exception) { }
+                lock (steamWideGate)
+                {
+                    steamWideScanning = false;
+                    if (gen != steamWideGen) return;   // games were added meanwhile: the next lookup scans again
+                    if (index != null) steamWideIndex = index;
+                    steamWideEarly = new ConcurrentDictionary<string, string>();
+                    steamWideDue = unchecked(Environment.TickCount + SteamWideKeepMs);
+                }
+            });
+        }
+
+        private static void ForgetSteamWideArt()
+        {
+            bool used;
+            lock (steamWideGate)
+            {
+                used = steamWideIndex != null;
+                steamWideGen++;
+                steamWideIndex = null;
+                steamWideEarly = new ConcurrentDictionary<string, string>();
+                steamWideDue = Environment.TickCount;
+            }
+            if (used) ScanSteamWideArt();
+        }
+
+        private void HookSteamWideArt()
+        {
+            if (TileArtOn || IsBoardMode) ScanSteamWideArt();
+            api.Database.Games.ItemCollectionChanged += (s, e) =>
+            {
+                try { if (e.AddedItems != null && e.AddedItems.Any(g => g != null && g.PluginId == SteamPluginId)) ForgetSteamWideArt(); } catch (Exception) { }
+            };
+        }
+
+        private static string SteamLibraryCache()
+        {
+            string steam = SteamPaths.SteamPath();
+            return steam != null ? Path.Combine(steam, @"appcache\librarycache") : null;
+        }
+
+        private static Dictionary<string, string> ListSteamWideArt()
+        {
+            const string old = "_header.jpg";
+            var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            string cache = SteamLibraryCache();
+            if (cache == null || !Directory.Exists(cache)) return index;
+            foreach (string dir in Directory.GetDirectories(cache))
+            {
+                string f = SteamHeaderIn(dir);
+                if (f != null) index[Path.GetFileName(dir)] = f;
+            }
+            foreach (string f in Directory.GetFiles(cache, "*" + old))   // the older layout goes first, as in FindSteamWideArt
+            {
+                string name = Path.GetFileName(f);
+                if (name.EndsWith(old, StringComparison.OrdinalIgnoreCase)) index[name.Substring(0, name.Length - old.Length)] = f;
+            }
+            return index;
+        }
+
+        private static string FindSteamWideArt(string appId)
+        {
             try
             {
-                if (string.IsNullOrEmpty(appId)) return null;
-                string steam = SteamPaths.SteamPath();
-                if (steam == null) return null;
-                string cache = Path.Combine(steam, @"appcache\librarycache");
+                string cache = SteamLibraryCache();
+                if (cache == null) return null;
                 string f = Path.Combine(cache, appId + "_header.jpg");
                 if (File.Exists(f)) return f;
                 string dir = Path.Combine(cache, appId);
-                if (!Directory.Exists(dir)) return null;
-                f = Path.Combine(dir, "header.jpg");
+                return Directory.Exists(dir) ? SteamHeaderIn(dir) : null;
+            }
+            catch (Exception) { return null; }
+        }
+
+        private static string SteamHeaderIn(string dir)
+        {
+            try
+            {
+                string f = Path.Combine(dir, "header.jpg");
                 if (File.Exists(f)) return f;
                 foreach (string sub in Directory.GetDirectories(dir))
                 {
