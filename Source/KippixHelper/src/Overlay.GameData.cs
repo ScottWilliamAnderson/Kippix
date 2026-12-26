@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -36,44 +37,93 @@ namespace KippixOverlay
         /// <summary>What happened on the last achievement load, for the diagnostics line.</summary>
         public static string LastAchievementInfo = "";
 
+        private const int FoldersRecheckMs = 60000;
+        private static readonly ConcurrentDictionary<string, AddonFolders> addonFolders = new ConcurrentDictionary<string, AddonFolders>(StringComparer.OrdinalIgnoreCase);
+
+        private sealed class AddonFolders
+        {
+            public string[] Dirs;
+            public DateTime Stamp;
+            public int CheckedAt;
+            public bool Checking;
+        }
+
         /// <summary>
         /// Finds "&lt;gameId&gt;.json" written by an add-on. Tries the known folder first, then any
         /// ExtensionsData sub-folder whose name contains <paramref name="hint"/>.
         /// </summary>
         private static string FindFile(string extData, string knownId, string folder, string hint, Guid gameId)
         {
+            if (string.IsNullOrEmpty(extData)) return null;
             try
             {
                 string name = gameId.ToString() + ".json";
-                string direct = Path.Combine(Path.Combine(extData, knownId), Path.Combine(folder, name));
+                string known = Path.Combine(Path.Combine(extData, knownId), folder ?? "");
+                string direct = Path.Combine(known, name);
                 if (File.Exists(direct)) return direct;
-                if (!Directory.Exists(extData)) return null;
+                if (Directory.Exists(known)) return null;
 
-                // Anywhere under ExtensionsData, preferring paths that mention the add-on.
-                string fallback = null;
-                foreach (string f in SafeFind(extData, name, 0))
+                foreach (string dir in FoldersLike(extData, knownId, folder, hint))
                 {
-                    if (f.IndexOf(hint, StringComparison.OrdinalIgnoreCase) >= 0) return f;
-                    if (fallback == null) fallback = f;
+                    string f = Path.Combine(dir, name);
+                    if (File.Exists(f)) return f;
                 }
-                return fallback;
             }
             catch (Exception) { }
             return null;
         }
 
-        private static IEnumerable<string> SafeFind(string dir, string fileName, int depth)
+        private static string[] FoldersLike(string extData, string knownId, string folder, string hint)
         {
-            var found = new List<string>();
-            if (depth > 4) return found;
+            AddonFolders c = addonFolders.GetOrAdd(extData + "|" + knownId + "|" + folder + "|" + hint, _ => new AddonFolders());
+            lock (c)
+            {
+                DateTime stamp = Directory.GetLastWriteTimeUtc(extData);
+                if (c.Dirs == null || c.Stamp != stamp)
+                {
+                    c.Dirs = SearchFolders(extData, hint);
+                    c.Stamp = stamp;
+                    c.CheckedAt = Environment.TickCount;
+                }
+                else if (!c.Checking && unchecked((uint)(Environment.TickCount - c.CheckedAt)) > FoldersRecheckMs)
+                {
+                    c.Checking = true;
+                    KippixShared.SafeWork.Queue(_ => Recheck(c, extData, hint));
+                }
+                return c.Dirs;
+            }
+        }
+
+        private static void Recheck(AddonFolders c, string extData, string hint)
+        {
             try
             {
-                string f = Path.Combine(dir, fileName);
-                if (File.Exists(f)) found.Add(f);
-                foreach (string sub in Directory.GetDirectories(dir)) found.AddRange(SafeFind(sub, fileName, depth + 1));
+                DateTime stamp = Directory.GetLastWriteTimeUtc(extData);
+                string[] dirs = SearchFolders(extData, hint);
+                lock (c) { c.Dirs = dirs; c.Stamp = stamp; c.CheckedAt = Environment.TickCount; }
             }
-            catch (Exception) { }
-            return found;
+            finally { lock (c) c.Checking = false; }
+        }
+
+        private static string[] SearchFolders(string extData, string hint)
+        {
+            var found = new List<string>();
+            AddFolders(extData, hint, false, 1, found);
+            return found.ToArray();
+        }
+
+        private static void AddFolders(string dir, string hint, bool matched, int depth, List<string> found)
+        {
+            if (depth > 4) return;
+            string[] subs;
+            try { subs = Directory.GetDirectories(dir); }
+            catch (Exception) { return; }
+            foreach (string sub in subs)
+            {
+                bool match = matched || Path.GetFileName(sub).IndexOf(hint, StringComparison.OrdinalIgnoreCase) >= 0;
+                if (match) found.Add(sub);
+                AddFolders(sub, hint, match, depth + 1, found);
+            }
         }
 
         private static object ReadJson(string file)
