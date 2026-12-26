@@ -713,7 +713,7 @@ namespace KippixHelper
         private DateTime saveFirstQueued;
         private readonly object saveLock = new object();
         private long saveSeq, saveWrittenSeq;
-        private readonly SettingsText.Cache savedText = new SettingsText.Cache();   // (only the saves from the UI thread, sync: false)
+        private readonly SettingsText.Cache savedText = new SettingsText.Cache();
 
         private void QueueSettingsWrite()
         {

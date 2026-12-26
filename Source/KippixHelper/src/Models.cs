@@ -719,7 +719,7 @@ namespace KippixHelper
         public string CustomFrom;   // (0.91 only) the preset they started from
         public Dictionary<string, string> Saved;   // (0.92) your changes to each Kippix design ("kx1".."kx3" → a PresetSnap, JSON)
 
-        internal PresetSlot Copy()   // (a field added here: SettingsText.Same too)
+        internal PresetSlot Copy()
         {
             var c = (PresetSlot)MemberwiseClone();
             c.Saved = SettingsText.CopyOf(Saved, x => x);
@@ -898,7 +898,7 @@ namespace KippixHelper
         public bool ComingSoon;        // not out yet
         public System.DateTime ReleaseCheckedAt;
 
-        internal WishItem Copy() { return (WishItem)MemberwiseClone(); }   // (a field added here: SettingsText.Same too)
+        internal WishItem Copy() { return (WishItem)MemberwiseClone(); }
     }
 
     /// <summary>One top bar shortcut. The same list drives the top bar and the Shortcuts options page.</summary>

@@ -8,33 +8,25 @@ using System.Web.Script.Serialization;
 
 namespace KippixHelper
 {
-    /// <summary>
-    /// settings.json's text, the same as JavaScriptSerializer makes of the whole of the settings. The presets and the
-    /// wishlist (97% of it) keep their text between saves. Nothing has to say they changed: each save compares every value in
-    /// them with the copy their text was made from.
-    /// </summary>
     internal sealed class SettingsText
     {
         private static readonly string[] Names = { "Presets", "GamePreset", "StoreWishlist", "PresetBase" };
-        private static readonly Encoding Utf8 = new UTF8Encoding(false, true);   // (as File.WriteAllText)
+        private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
         private string json;
-        private readonly List<KeyValuePair<int, Section>> places = new List<KeyValuePair<int, Section>>();   // where a "null" in json stands for a section
+        private readonly List<KeyValuePair<int, Section>> places = new List<KeyValuePair<int, Section>>();
 
-        /// <summary>One section: a copy nothing else holds, so a worker can turn it into text.</summary>
         private sealed class Section
         {
             internal object Copy;
             private byte[] text;
-            internal byte[] Text { get { return text ?? (text = Utf8.GetBytes(Json(Copy))); } }   // (only asked for while a write holds its lock)
+            internal byte[] Text { get { return text ?? (text = Utf8.GetBytes(Json(Copy))); } }
         }
 
         private static string Json(object o) { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(o); }
 
-        /// <summary>All of it turned into text here and now.</summary>
         internal static SettingsText Whole(HelperSettings s) { return new SettingsText { json = Json(s) }; }
 
-        /// <summary>The sections as they were at the last save (UI thread only).</summary>
         internal sealed class Cache
         {
             private Section presets, game, wishes, fields;
@@ -53,7 +45,6 @@ namespace KippixHelper
             }
         }
 
-        /// <summary>Finds the sections' own keys: only the outermost object's, never text in a setting that looks like one.</summary>
         private bool Place(params Section[] sections)
         {
             int depth = 0;
@@ -91,8 +82,7 @@ namespace KippixHelper
 
         private static void Put(Stream f, byte[] b) { f.Write(b, 0, b.Length); }
 
-        // ---- the comparing: every field there is. One added to these classes and not here: Comparable is false, and every save is Whole ----
-
+        // a field added to these classes but not to Same(): Comparable is false and every save is Whole
         private static readonly bool Comparable = Plain(typeof(PresetSlot), 7) && Plain(typeof(WishItem), 21);
 
         private static bool Plain(Type t, int fields)
@@ -123,7 +113,7 @@ namespace KippixHelper
         private static bool Same(DateTime? a, DateTime? b)
         {
             if (a == null || b == null) return a == null && b == null;
-            return a.Value.Ticks == b.Value.Ticks && a.Value.Kind == b.Value.Kind;   // (== leaves out the kind, and the text depends on it)
+            return a.Value.Ticks == b.Value.Ticks && a.Value.Kind == b.Value.Kind;   // == ignores Kind, but the text depends on it
         }
 
         private static bool Same(List<WishItem> a, List<WishItem> b)
@@ -131,7 +121,7 @@ namespace KippixHelper
             if (a == null || b == null) return a == b;
             if (a.Count != b.Count) return false;
             int i = 0;
-            foreach (var w in b) if (!Same(a[i++], w)) return false;   // (foreach: a list changed meanwhile throws, and the save tries again)
+            foreach (var w in b) if (!Same(a[i++], w)) return false;   // foreach: a list changed meanwhile throws, and the save tries again
             return true;
         }
 
@@ -139,7 +129,7 @@ namespace KippixHelper
         {
             if (a == null || b == null) return a == b;
             if (a.Count != b.Count) return false;
-            using (var x = a.GetEnumerator())   // (side by side: the order is part of the text)
+            using (var x = a.GetEnumerator())
                 foreach (var y in b)
                     if (!x.MoveNext() || x.Current.Key != y.Key || !same(x.Current.Value, y.Value)) return false;
             return true;
