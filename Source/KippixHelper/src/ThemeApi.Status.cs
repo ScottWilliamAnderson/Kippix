@@ -68,6 +68,7 @@ namespace KippixHelper
         public void GameStarting(Game game)
         {
             launchPageBg = null;   // (nothing from the last launch shows meanwhile)
+            launchPageFile = null;
             launchPageBgWhat = "";
             launchGame = game;
             launchGameAt = DateTime.Now;
@@ -77,6 +78,8 @@ namespace KippixHelper
             OnUi(() => RunningStarting(game));   // (issue #11) keep browsing: where the highlight was
             OnUi(() =>
             {
+                StartingArt.Drop();
+                LetGoIfUnseen();
                 // the page's picture only when it's this game's, and settled (a tile started straight from home, or a
                 // game switched to from the overlay, still shows the previous game's)
                 try
@@ -98,7 +101,7 @@ namespace KippixHelper
             launchHooked = true;
             status.IsVisibleChanged += (s, e) =>
             {
-                if (!(bool)e.NewValue) return;
+                if (!(bool)e.NewValue) { try { LetGoOfLaunchArt(status); } catch (Exception) { } return; }
                 // (1.0.1) straight away, before the first frame: the first launch after Playnite starts builds the screen only as it
                 // shows, so the picture was filled in a frame late and its bound cover flashed up first
                 try
@@ -114,7 +117,7 @@ namespace KippixHelper
                     try
                     {
                         var art = UiTools.FindByName(status, "KX_LaunchArt");
-                        if (art == null) return;
+                        if (art == null || !status.IsVisible) return;
                         // Splash Screen shows its own picture: ours stays plain underneath it
                         if (SplashScreenTakesOver(launchGame)) { art.BeginAnimation(UIElement.OpacityProperty, null); art.Opacity = 0; return; }
                         FillLaunchArt();
@@ -136,11 +139,61 @@ namespace KippixHelper
             if (status != null && UiTools.FindByName(status, "KX_LaunchArt") == null) status.ApplyTemplate();
         }
 
+        private LaunchArt startingArt;
+        private LaunchArt StartingArt { get { return startingArt ?? (startingArt = new LaunchArt(OnUi)); } }
+        private string launchPageFile;
+        private bool launchArtLetGo;
+
+        private void LetGoOfLaunchArt(FrameworkElement status)
+        {
+            StartingArt.Drop();
+            launchPageBg = null;
+            launchArtLetGo = true;
+            var art = status != null ? UiTools.FindByName(status, "KX_LaunchBgArt") as System.Windows.Controls.Border : null;
+            if (art != null) art.Background = null;
+        }
+
+        private void LetGoIfUnseen()
+        {
+            var at = launchGameAt;
+            var t = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(10) };
+            t.Tick += (s, e) =>
+            {
+                t.Stop();
+                try
+                {
+                    var win = Application.Current != null ? Application.Current.MainWindow : null;
+                    var status = win != null ? UiTools.FindByName(win, "PART_ElemGameStatus") : null;
+                    if (at == launchGameAt && (status == null || !status.IsVisible)) LetGoOfLaunchArt(status);
+                }
+                catch (Exception) { }
+            };
+            t.Start();
+        }
+
+        private static void LaunchScreenPixels(out int width, out int height)
+        {
+            try
+            {
+                var mi = new LcMonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(LcMonitorInfo)) };
+                IntPtr h = new System.Windows.Interop.WindowInteropHelper(Application.Current.MainWindow).Handle;
+                if (h != IntPtr.Zero && GetMonitorInfo(MonitorFromWindow(h, 2), ref mi) && mi.Monitor.Right > mi.Monitor.Left && mi.Monitor.Bottom > mi.Monitor.Top)
+                {
+                    width = mi.Monitor.Right - mi.Monitor.Left;
+                    height = mi.Monitor.Bottom - mi.Monitor.Top;
+                    return;
+                }
+            }
+            catch (Exception) { }
+            width = 1920; height = 1080;
+        }
+
         /// <summary>Puts the starting game's background art (and its cover, for a game with no background art) on the launch screen.</summary>
-        private void FillLaunchArt()
+        private void FillLaunchArt(bool arrived = false)
         {
             var g = launchGame;
-            if (g == null || (DateTime.Now - launchGameAt).TotalMinutes > 2) return;
+            if (g == null || (!arrived && !launchArtLetGo && (DateTime.Now - launchGameAt).TotalMinutes > 2)) return;
+            launchArtLetGo = false;
             var win = Application.Current != null ? Application.Current.MainWindow : null;
             var status = win != null ? UiTools.FindByName(win, "PART_ElemGameStatus") : null;
             var art = status != null ? UiTools.FindByName(status, "KX_LaunchBgArt") as System.Windows.Controls.Border : null;
@@ -150,32 +203,49 @@ namespace KippixHelper
             // the picture: what the game page / home screen was showing, else the game's background file, else its wide art
             System.Windows.Media.ImageSource pic = launchPageBg;
             string from = pic != null ? "the page" : null;
-            if (pic == null) { pic = LaunchFile(g.BackgroundImage); if (pic != null) from = "background file"; }
-            if (pic == null && (string.IsNullOrEmpty(g.BackgroundImage) || !g.BackgroundImage.StartsWith("http", StringComparison.OrdinalIgnoreCase)))
+            bool coming = false;
+            if (pic == null)
             {
-                string wide = WideArtPath(g);
-                if (wide != null) { pic = Images.LoadUncached(wide, 0); if (pic != null) from = "wide art"; }
+                bool web = !string.IsNullOrEmpty(g.BackgroundImage) && g.BackgroundImage.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+                string file = launchPageFile ?? LaunchFile(g.BackgroundImage);
+                int sw, sh;
+                LaunchScreenPixels(out sw, out sh);
+                if (file != null || !web) StartingArt.Want(g.Id.ToString(), file, web ? (Func<string>)null : () => WideArtPath(g), sw, sh, () => FillLaunchArt(true));
+                pic = StartingArt.Picture;
+                from = StartingArt.From;
+                coming = StartingArt.Coming;
             }
             if (art != null)
-                art.Background = pic != null ? new System.Windows.Media.ImageBrush(pic) { Stretch = System.Windows.Media.Stretch.UniformToFill } : null;
+            {
+                var had = art.Background as System.Windows.Media.ImageBrush;
+                if (pic == null) art.Background = null;
+                else if (had == null || had.ImageSource != pic)
+                {
+                    art.Background = new System.Windows.Media.ImageBrush(pic) { Stretch = System.Windows.Media.Stretch.UniformToFill };
+                    var under = boundBg as System.Windows.Controls.Image;
+                    if (arrived && status.IsVisible && (under == null || under.Source == null))
+                        art.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(200))) { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+                }
+            }
             // with a background, nothing else shows under it (the cover only stands in when there's no background)
-            if (coverImg != null) coverImg.Visibility = pic != null ? Visibility.Collapsed : Visibility.Visible;
+            if (coverImg != null) coverImg.Visibility = pic != null || coming ? Visibility.Collapsed : Visibility.Visible;
             if (boundBg != null) boundBg.Visibility = pic != null ? Visibility.Collapsed : Visibility.Visible;
-            bool cover = pic == null && SetLaunchImage(coverImg, g.CoverImage, 900);
-            try { ApplySplashLayout(status, g, pic != null); } catch (Exception ex) { logger.Warn("Kippix: splash screen layout: " + ex.Message); }   // (1.0.1)
+            bool cover = pic == null && !coming && SetLaunchImage(coverImg, g.CoverImage, 900);
+            if (!arrived || pic == null)
+                try { ApplySplashLayout(status, g, pic != null || coming); } catch (Exception ex) { logger.Warn("Kippix: splash screen layout: " + ex.Message); }   // (1.0.1)
             string said = "launch art: " + g.Name + ": screen " + (status != null ? "found" : "not found") + ", art " + (art != null ? "found" : "not found")
-                        + ", background " + (pic != null ? "from " + from + " " + Describe(pic) : "none (" + (g.BackgroundImage ?? "no file") + ")") + ", cover " + (cover ? "shown" : "hidden")
+                        + ", background " + (pic != null ? "from " + from + " " + Describe(pic) : coming ? "on its way" : "none (" + (g.BackgroundImage ?? "no file") + ")") + ", cover " + (cover ? "shown" : "hidden")
                         + ", from the page: " + (launchPageBg != null ? launchPageBgWhat : "nothing [" + launchPageBgWhat + "]")
                         + ", details open: " + detailsOpen + ", trailer background: " + (settings.HomeBgMode == 2);
             if (said != lastLaunchLog) { lastLaunchLog = said; logger.Info("Kippix: " + said); }
         }
 
-        private System.Windows.Media.ImageSource LaunchFile(string file)
+        private string LaunchFile(string file)
         {
             if (string.IsNullOrEmpty(file) || file.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return null;
             string path = null;
             try { path = api.Database.GetFullFilePath(file); } catch (Exception) { }
-            return !string.IsNullOrEmpty(path) && System.IO.File.Exists(path) ? Images.LoadUncached(path, 0) : null;
+            return !string.IsNullOrEmpty(path) && System.IO.File.Exists(path) ? path : null;
         }
 
         private string lastLaunchLog;
@@ -207,8 +277,9 @@ namespace KippixHelper
             if (path == null && v is Uri) path = ((Uri)v).LocalPath;
             if (!string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
             {
-                var img = Images.LoadUncached(path, 0);
-                if (img != null) { what = path + " " + Describe(img); return img; }
+                launchPageFile = path;
+                what = "its file " + path;
+                return null;
             }
             what += ", its Source: " + (v == null ? "none" : v.GetType().Name);
             return null;

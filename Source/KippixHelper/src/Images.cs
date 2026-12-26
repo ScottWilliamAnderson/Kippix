@@ -59,6 +59,25 @@ namespace KippixHelper
             return string.IsNullOrEmpty(path) ? null : Decode(path, width);
         }
 
+        public static ImageSource LoadAtMost(string path, int maxWidth, int maxHeight = 0)
+        {
+            int width, height;
+            try
+            {
+                if (string.IsNullOrEmpty(path)) return null;
+                using (var s = File.OpenRead(path))
+                {
+                    var frame = BitmapFrame.Create(s, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
+                    width = frame.PixelWidth;
+                    height = frame.PixelHeight;
+                }
+            }
+            catch (Exception) { return null; }
+            int need = maxWidth;
+            if (maxHeight > 0 && height > 0) need = Math.Max(need, (int)Math.Ceiling((double)width * maxHeight / height));
+            return Decode(path, width > need ? need : 0);
+        }
+
         private static bool IsWeb(string path)
         {
             return path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
