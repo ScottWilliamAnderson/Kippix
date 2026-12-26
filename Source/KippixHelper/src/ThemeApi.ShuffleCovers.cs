@@ -250,7 +250,6 @@ namespace KippixHelper
             catch (Exception ex) { logger.Warn("Kippix: shuffle covers (card): " + ex.Message); }
         }
 
-        // each card's newest request, counted on the UI thread: a worker skips one the card has moved on from
         private readonly ConditionalWeakTable<Image, StrongBox<int>> shuffleAsks = new ConditionalWeakTable<Image, StrongBox<int>>();
 
         private void ShuffleCard(FrameworkElement card, double slotWidth = 0)

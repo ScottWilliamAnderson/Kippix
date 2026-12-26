@@ -162,14 +162,14 @@ namespace KippixHelper
 
     /// <summary>
     /// Decoded pictures kept by how much memory they take: past the limit the ones used longest ago go first, down to three
-    /// quarters of it. One used in the last few seconds stays until a burst goes a quarter past the limit: then age no longer
-    /// counts, or fast scrolling fills a 32-bit Playnite. Safe on any thread. A null (a file that couldn't be read) is remembered too.
+    /// quarters of it. One used in the last few seconds stays until a burst goes a quarter past the limit.
+    /// Safe on any thread. A null (a file that couldn't be read) is remembered too.
     /// </summary>
     internal sealed class PictureStore
     {
         private sealed class Kept { public string Key; public ImageSource Picture; public long Bytes; public int At; }
         private readonly Dictionary<string, LinkedListNode<Kept>> kept = new Dictionary<string, LinkedListNode<Kept>>(StringComparer.OrdinalIgnoreCase);
-        private readonly LinkedList<Kept> order = new LinkedList<Kept>();   // used longest ago first
+        private readonly LinkedList<Kept> order = new LinkedList<Kept>();
         private readonly long max, hardMax;
         private long bytes;
         private const int KeepMs = 15000;
@@ -197,7 +197,7 @@ namespace KippixHelper
             {
                 LinkedListNode<Kept> node;
                 if (!kept.TryGetValue(key, out node)) kept[key] = node = order.AddLast(new Kept { Key = key });
-                bytes += size - node.Value.Bytes;   // (two threads decoded the same picture at once: the last one stays)
+                bytes += size - node.Value.Bytes;
                 node.Value.Picture = picture;
                 node.Value.Bytes = size;
                 Touch(node);
@@ -213,7 +213,7 @@ namespace KippixHelper
 
         public void Clear() { lock (kept) { kept.Clear(); order.Clear(); bytes = 0; } }
 
-        // (Touch, Drop and Trim: the caller holds the lock)
+        // Touch, Drop and Trim: the caller holds the lock
         private void Touch(LinkedListNode<Kept> node)
         {
             node.Value.At = Environment.TickCount;
@@ -234,10 +234,10 @@ namespace KippixHelper
             long target = max / 4 * 3;
             int now = Environment.TickCount;
             bool burst = bytes > hardMax;
-            while (bytes > target && kept.Count > 1)   // (the newest always stays, even one bigger than the limit)
+            while (bytes > target && kept.Count > 1)
             {
                 bool recent = unchecked(now - order.First.Value.At) < KeepMs;
-                if (recent && !(burst && bytes > max)) break;   // (in order of use: the rest are newer still)
+                if (recent && !(burst && bytes > max)) break;
                 Drop(order.First);
             }
         }
