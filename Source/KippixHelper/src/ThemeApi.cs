@@ -273,6 +273,7 @@ namespace KippixHelper
         public void Stop()
         {
             if (timer != null) timer.Stop();
+            AmbientPowerUnhook();
             // the last background goes into settings.json too, where an older Kippix looks for it (saveQueued: the flush below
             // writes it on this thread even if SaveSettings has just handed an earlier copy to a worker)
             if (backgroundDirty || settings.LastBackground != lastBgInSettings) { SaveSettings(); saveQueued = true; }

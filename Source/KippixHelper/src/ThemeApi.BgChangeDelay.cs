@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Windows;
 
 namespace KippixHelper
@@ -96,7 +97,8 @@ namespace KippixHelper
         // it (bound to the selected game; never touched now: 0.99.19-0.99.20 moved its binding and that broke it), but out of
         // sight; Kippix's own picture just above it (KX_BgDelayedHost › a FadeImage of its own) shows what Playnite's has, the
         // chosen time after it changed (moving on meanwhile starts the wait again). Playnite's blur and darkening are copied over.
-        private FrameworkElement bgPlaynite, bgMine, bgMineGcDetached;
+        private FrameworkElement bgPlaynite, bgMine;
+        private static readonly ConditionalWeakTable<FrameworkElement, object> fadeGcDetached = new ConditionalWeakTable<FrameworkElement, object>();
         private DependencyProperty bgSourceDp, bgAnimDp;
         private bool bgWantAnim = true;
         private bool bgMineLogged;
@@ -167,7 +169,8 @@ namespace KippixHelper
         // Playnite's FadeImage.Image1FadeOut_Completed calls GC.Collect() on the UI thread; keep the cleanup, drop the GC.
         private void BgDetachFadeGc(FrameworkElement fe)
         {
-            if (fe == null || ReferenceEquals(bgMineGcDetached, fe)) return;
+            object done;
+            if (fe == null || fadeGcDetached.TryGetValue(fe, out done)) return;
             try
             {
                 var ty = fe.GetType();
@@ -184,9 +187,17 @@ namespace KippixHelper
                 var orig = (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), fe, mi);
                 sb.Completed -= orig;
                 sb.Completed += (s, e) => { img1.Source = null; img1.UpdateLayout(); };
-                bgMineGcDetached = fe;
+                fadeGcDetached.Add(fe, sb);
             }
             catch (Exception) { }
+        }
+
+        /// <summary>The same for the FadeImages inside a named part (the screensaver, the game page).</summary>
+        private void BgDetachFadeGcUnder(string part, DependencyObject root)
+        {
+            var host = root != null ? UiTools.FindByName(root, part) : null;
+            if (host == null) return;
+            foreach (var fe in UiTools.FindAll<FrameworkElement>(host)) if (fe.GetType().Name == "FadeImage") BgDetachFadeGc(fe);
         }
 
         /// <summary>Playnite's blur, darkening and fade settings on Kippix's picture too (they change with Playnite's own settings).</summary>
