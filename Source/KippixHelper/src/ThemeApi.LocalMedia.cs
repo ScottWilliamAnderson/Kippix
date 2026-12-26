@@ -218,7 +218,7 @@ namespace KippixHelper
                     {
                         if (!Directory.Exists(f.Item1)) { missing.Add(f.Item1); continue; }
                         string hint = f.Item2 != "auto" ? f.Item2 : GroupHint(Path.GetFileName(f.Item1.TrimEnd('\\', '/')));
-                        ScanLocalDir(f.Item1, hint, 0, items, watch);
+                        ScanLocalDir(new LocalDir(f.Item1), hint, 0, items, watch);
                     }
                     catch (Exception ex) { logger.Info("Kippix: shows & movies: " + f.Item1 + ": " + ex.Message); }
                 }
@@ -265,38 +265,65 @@ namespace KippixHelper
             return Regex.IsMatch(n, @"(^|[\s._-])(sample|trailer|teaser|featurette|behind the scenes|deleted scene|extras?)($|[\s._-])");
         }
 
-        private static string[] Videos(string dir)
+        /// <summary>A folder, listed once on first use: its videos, pictures and subfolders.</summary>
+        private sealed class LocalDir
         {
-            try { return Directory.GetFiles(dir).Where(IsVideo).Where(f => !IsHidden(f)).ToArray(); }
-            catch (Exception) { return new string[0]; }
-        }
+            public readonly string Folder;
+            private string[] videos;
+            private LocalDir[] subs;
+            private HashSet<string> pics;
 
-        private static string[] SubDirs(string dir)
-        {
-            try
+            public LocalDir(string folder) { Folder = folder; }
+
+            public string Name { get { return Path.GetFileName(Folder); } }
+            public string[] Videos { get { Read(); return videos; } }
+            public LocalDir[] Subs { get { Read(); return subs; } }
+            public bool HasPics { get { Read(); return pics.Count > 0; } }
+            public bool HasPic(string name) { Read(); return pics.Contains(name); }
+
+            private void Read()
             {
-                return Directory.GetDirectories(dir).Where(d =>
+                if (videos != null) return;
+                var v = new List<string>();
+                var d = new List<LocalDir>();
+                pics = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                try
                 {
-                    string n = Path.GetFileName(d);
-                    if (n.StartsWith(".") || n.StartsWith("$") || IsHidden(d)) return false;
-                    string l = n.ToLowerInvariant();
-                    return l != "system volume information" && l != "@eadir" && l != ".actors" && l != "extrafanart";
-                }).ToArray();
+                    foreach (var e in new DirectoryInfo(Folder).EnumerateFileSystemInfos())
+                    {
+                        string n = e.Name;
+                        // listed, but Windows may not open it (too long a path, "Name." or "Name "): ask
+                        if ((e.FullName.Length >= 248 || n.EndsWith(".") || n.EndsWith(" ")) && !Opens(Path.Combine(Folder, n))) continue;
+                        bool hidden = (e.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0;
+                        if ((e.Attributes & FileAttributes.Directory) != 0)
+                        {
+                            if (!hidden && !IsSkippedDir(n)) d.Add(new LocalDir(Path.Combine(Folder, n)));
+                            continue;
+                        }
+                        if (PicExts.Contains(e.Extension, StringComparer.OrdinalIgnoreCase)) pics.Add(n);   // (a hidden poster counts)
+                        else if (!hidden && IsVideo(n)) v.Add(Path.Combine(Folder, n));
+                    }
+                }
+                catch (Exception) { v.Clear(); d.Clear(); pics.Clear(); }
+                subs = d.ToArray();
+                videos = v.ToArray();
             }
-            catch (Exception) { return new string[0]; }
-        }
 
-        private static bool IsHidden(string path)
-        {
-            try { var a = File.GetAttributes(path); return (a & (FileAttributes.Hidden | FileAttributes.System)) != 0; }
-            catch (Exception) { return true; }
+            private static bool Opens(string path) { return File.Exists(path) || Directory.Exists(path); }
+
+            private static bool IsSkippedDir(string n)
+            {
+                if (n.StartsWith(".") || n.StartsWith("$")) return true;
+                string l = n.ToLowerInvariant();
+                return l == "system volume information" || l == "@eadir" || l == "extrafanart";
+            }
         }
 
         /// <summary>One folder: its own videos, and what each folder in it is (a movie, a show or a group).</summary>
-        private void ScanLocalDir(string dir, string hint, int depth, List<LocalItem> items, Stopwatch watch)
+        private void ScanLocalDir(LocalDir dir, string hint, int depth, List<LocalItem> items, Stopwatch watch)
         {
             if (watch.ElapsedMilliseconds > 60000 || items.Count > 20000) return;   // (a whole drive with everything on it: enough)
-            var files = Videos(dir);
+            var files = dir.Videos;
             if (hint == "shows" && depth == 0 && files.Length > 0)
             {
                 // episodes straight in a folder of shows: the folder is the show
@@ -305,16 +332,19 @@ namespace KippixHelper
             }
             else
             {
-                foreach (var f in files) if (!IsExtra(f)) items.Add(MakeMovie(f, null));
+                foreach (var f in files) if (!IsExtra(f)) items.Add(MakeMovie(f, dir, false));
             }
-            foreach (var sub in SubDirs(dir))
+            var subs = dir.Subs;
+            for (int i = 0; i < subs.Length; i++)
             {
+                var sub = subs[i];
+                subs[i] = null;   // (done with after this: a whole drive isn't kept in memory)
                 string kind = SubKind(sub, hint);
                 if (kind == "movie")
                 {
-                    var vids = Videos(sub);
-                    var main = vids.Where(v => !IsExtra(v)).OrderByDescending(v => SafeLength(v)).FirstOrDefault() ?? vids.OrderByDescending(v => SafeLength(v)).FirstOrDefault();
-                    if (main != null) items.Add(MakeMovie(main, sub));
+                    var vids = sub.Videos;
+                    var main = vids.Length == 1 ? vids[0] : vids.Where(v => !IsExtra(v)).OrderByDescending(v => SafeLength(v)).FirstOrDefault() ?? vids.OrderByDescending(v => SafeLength(v)).FirstOrDefault();
+                    if (main != null) items.Add(MakeMovie(main, sub, true));
                 }
                 else if (kind == "show")
                 {
@@ -325,18 +355,18 @@ namespace KippixHelper
                 }
                 else if (kind == "group" && depth < 3)
                 {
-                    string h = hint != "auto" ? hint : GroupHint(Path.GetFileName(sub));
+                    string h = hint != "auto" ? hint : GroupHint(sub.Name);
                     ScanLocalDir(sub, h, depth + 1, items, watch);
                 }
             }
         }
 
         /// <summary>"movie", "show", "group" or "" (nothing in it).</summary>
-        private static string SubKind(string sub, string hint)
+        private static string SubKind(LocalDir sub, string hint)
         {
-            var vids = Videos(sub);
-            var subs = SubDirs(sub);
-            int seasons = subs.Count(s => SeasonDir.IsMatch(Path.GetFileName(s).Trim()));
+            var vids = sub.Videos;
+            var subs = sub.Subs;
+            int seasons = subs.Count(s => SeasonDir.IsMatch(s.Name.Trim()));
             int named = vids.Count(v => EpisodeName.IsMatch(Path.GetFileNameWithoutExtension(v)) && !Regex.IsMatch(Path.GetFileNameWithoutExtension(v), @"(19|20)\d\d"));
             int main = vids.Count(v => !IsExtra(v));
             if (hint == "movies")
@@ -348,13 +378,13 @@ namespace KippixHelper
             {
                 if (vids.Length > 0 || seasons > 0) return "show";
                 // a show whose seasons have their own names ("Book One"): any video two folders down
-                if (subs.Any(s => Videos(s).Length > 0)) return "show";
+                if (subs.Any(s => s.Videos.Length > 0)) return "show";
                 return subs.Length > 0 ? "group" : "";
             }
-            if (GroupHint(Path.GetFileName(sub)) != "auto") return subs.Length > 0 || vids.Length > 0 ? "group" : "";   // ("Movies", "TV")
+            if (GroupHint(sub.Name) != "auto") return subs.Length > 0 || vids.Length > 0 ? "group" : "";   // ("Movies", "TV")
             if (seasons > 0 && seasons >= subs.Length / 2) return "show";
             // folders in it with videos of their own (not seasons, not a movie's extras): a group of movies / shows
-            if (seasons == 0 && subs.Any(s => !IsExtrasDir(s) && (Videos(s).Length > 0 || SubDirs(s).Any(s2 => Videos(s2).Length > 0)))) return "group";
+            if (seasons == 0 && subs.Any(s => !IsExtrasDir(s.Name) && (s.Videos.Length > 0 || s.Subs.Any(s2 => s2.Videos.Length > 0)))) return "group";
             if (named > 0 && (named >= 2 || (main == 1 && SxxEyy(vids)))) return "show";
             if (main >= 3) return "show";
             if (main >= 1) return "movie";
@@ -362,9 +392,9 @@ namespace KippixHelper
             return subs.Length > 0 ? "group" : "";
         }
 
-        private static bool IsExtrasDir(string d)
+        private static bool IsExtrasDir(string name)
         {
-            return Regex.IsMatch(Path.GetFileName(d) ?? "", @"^(extras?|featurettes?|behind the scenes|deleted scenes|trailers?|samples?|subs|subtitles|interviews|shorts|other|bonus)$", RegexOptions.IgnoreCase);
+            return Regex.IsMatch(name, @"^(extras?|featurettes?|behind the scenes|deleted scenes|trailers?|samples?|subs|subtitles|interviews|shorts|other|bonus)$", RegexOptions.IgnoreCase);
         }
 
         private static bool SxxEyy(string[] vids)
@@ -372,35 +402,36 @@ namespace KippixHelper
             return vids.Any(v => Regex.IsMatch(Path.GetFileNameWithoutExtension(v), @"(?<![a-z0-9])s\d{1,3}[\s._-]*e\d{1,4}", RegexOptions.IgnoreCase));
         }
 
-        private static void CollectVideos(string dir, int depth, List<string> into)
+        private static void CollectVideos(LocalDir dir, int depth, List<string> into)
         {
-            foreach (var v in Videos(dir)) if (!IsExtra(v)) into.Add(v);
+            foreach (var v in dir.Videos) if (!IsExtra(v)) into.Add(v);
             if (depth <= 0) return;
-            foreach (var s in SubDirs(dir)) CollectVideos(s, depth - 1, into);
+            foreach (var s in dir.Subs) CollectVideos(s, depth - 1, into);
         }
 
         private static long SafeLength(string f) { try { return new FileInfo(f).Length; } catch (Exception) { return 0; } }
         private static DateTime SafeWritten(string f) { try { return File.GetLastWriteTime(f); } catch (Exception) { return DateTime.MinValue; } }
 
-        private LocalItem MakeMovie(string file, string ownFolder)
+        private LocalItem MakeMovie(string file, LocalDir dir, bool own)
         {
             string year;
-            string name = CleanTitle(ownFolder != null ? Path.GetFileName(ownFolder) : Path.GetFileNameWithoutExtension(file), out year);
+            string name = CleanTitle(own ? dir.Name : Path.GetFileNameWithoutExtension(file), out year);
             if (string.IsNullOrEmpty(name)) name = Path.GetFileNameWithoutExtension(file);
             string poster = null;
-            string stem = Path.Combine(Path.GetDirectoryName(file), Path.GetFileNameWithoutExtension(file));
+            string stem = Path.GetFileNameWithoutExtension(file);
             foreach (var e in PicExts)
             {
-                if (poster != null) break;
+                if (poster != null || !dir.HasPics) break;
                 foreach (var cand in new[] { stem + "-poster" + e, stem + ".poster" + e, stem + e })
-                    if (File.Exists(cand)) { poster = cand; break; }
+                    if (dir.HasPic(cand)) { poster = Path.Combine(Path.GetDirectoryName(file), cand); break; }
             }
-            if (poster == null && ownFolder != null) poster = FolderPoster(ownFolder);
+            if (poster == null && own) poster = FolderPoster(dir);
             return new LocalItem { IsShow = false, Name = name, Year = year, Path = file, Poster = poster, Added = SafeWritten(file) };
         }
 
-        private LocalItem MakeShow(string folder, List<string> files)
+        private LocalItem MakeShow(LocalDir dir, List<string> files)
         {
+            string folder = dir.Folder;
             if (files == null || files.Count == 0) return null;
             string year;
             string showName = CleanTitle(Path.GetFileName(folder.TrimEnd('\\', '/')), out year);
@@ -438,19 +469,17 @@ namespace KippixHelper
                      .ThenBy(e => e.File, NaturalComparer.Instance).ToList();
             return new LocalItem
             {
-                IsShow = true, Name = showName, Year = year, Path = folder, Poster = FolderPoster(folder), Episodes = eps,
+                IsShow = true, Name = showName, Year = year, Path = folder, Poster = FolderPoster(dir), Episodes = eps,
                 Added = eps.Count > 0 ? eps.Max(e => SafeWritten(e.File)) : SafeWritten(folder)
             };
         }
 
-        private static string FolderPoster(string folder)
+        private static string FolderPoster(LocalDir dir)
         {
+            if (!dir.HasPics) return null;
             foreach (var n in PosterNames)
                 foreach (var e in PicExts)
-                {
-                    string p = Path.Combine(folder, n + e);
-                    if (File.Exists(p)) return p;
-                }
+                    if (dir.HasPic(n + e)) return Path.Combine(dir.Folder, n + e);
             return null;
         }
 
