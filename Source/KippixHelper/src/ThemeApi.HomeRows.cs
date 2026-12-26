@@ -641,7 +641,7 @@ namespace KippixHelper
                     string wasKey = wasAt > 0 && wasAt <= ExtraRowsList.Count ? ExtraRowsList[wasAt - 1].Key : null;
                     Guid wasGame = extraFocused != null ? extraFocused.GameId : Guid.Empty;
                     rowOffsets.Clear();
-                    rowCoverGen++;   // (covers still being read for the old tiles)
+                    rowCoverGen++;
                     ExtraRowsList.Clear();
                     foreach (var b in built)
                     {
@@ -707,12 +707,8 @@ namespace KippixHelper
         private int RowCoverPixels { get { return (int)Math.Max(200, Math.Min(600, rowTileW * 1.4)); } }
         private bool RowTilesWide { get { return settings.CardShape == 2 || CardShapes.IsTriangle(settings.CardShape); } }
 
-        private volatile int rowCoverGen;   // the newest refresh (or rebuild): an older one still reading stops
+        private volatile int rowCoverGen;
 
-        /// <summary>
-        /// Shuffle covers has new picks: only the pictures change, on the tiles that are there, so the rows, their places and the
-        /// highlight stay as they are. The files are read on a worker and all go up together.
-        /// </summary>
         private void RefreshExtraRowCovers()
         {
             if (!ExtraRowsWanted || ExtraRowsList.Count == 0) { RebuildExtraRows(); return; }
@@ -731,9 +727,9 @@ namespace KippixHelper
                     if (g == null) continue;
                     string own = RowOwnCover(g), file = ShuffledCover(g, own);
                     if (file == was) continue;
-                    if (wide && WideArtPath(g) != null) { changes.Add(() => { if (tile.CoverFile == was) tile.CoverFile = file; }); continue; }   // (it shows the game's wide picture)
+                    if (wide && WideArtPath(g) != null) { changes.Add(() => { if (tile.CoverFile == was) tile.CoverFile = file; }); continue; }
                     ImageSource img = string.IsNullOrEmpty(file) ? null : Images.Load(file, px) ?? Images.Load(own, px);
-                    if (img == null && !string.IsNullOrEmpty(file)) continue;   // (neither can be read: what's there stays)
+                    if (img == null && !string.IsNullOrEmpty(file)) continue;
                     changes.Add(() => { if (tile.CoverFile == was) { tile.CoverFile = file; tile.Cover = img; } });
                 }
                 if (changes.Count > 0) OnUi(() => { if (gen == rowCoverGen) foreach (var change in changes) change(); });
@@ -757,7 +753,6 @@ namespace KippixHelper
                     }
                     if (string.IsNullOrEmpty(f)) continue;
                     int px = RowCoverPixels;
-                    // (a cover: not when the tile has been given another since)
                     KippixShared.SafeWork.Queue(_ => { var img = Images.Load(f, px); if (img != null) OnUi(() => { if (asked == null || tile.CoverFile == asked) tile.Cover = img; }); });
                 }
         }

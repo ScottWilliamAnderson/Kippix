@@ -7,14 +7,9 @@ using Playnite.SDK;
 
 namespace KippixHelper
 {
-    /// <summary>
-    /// The cover names in BackgroundChanger's records (ThemeApi.ShuffleCovers.cs), kept between starts in shuffle-covers.json
-    /// in the add-on's data folder: { "(game id)": [ "(date):(length)", "(folder)\(name)", .. ] }. A record is read again
-    /// only when its date or length changed. Which pictures are on disk is never kept: that is looked up at each scan.
-    /// </summary>
     internal sealed class ShuffleCoverCache
     {
-        private const string FormatKey = "format", Format = "1";   // (another number: every record is read again)
+        private const string FormatKey = "format", Format = "1";
         private static readonly string[] ImageTypes = { ".jpg", ".jpeg", ".png", ".bmp" };
         private static readonly ILogger logger = LogManager.GetLogger();
 
@@ -22,12 +17,10 @@ namespace KippixHelper
         private Dictionary<string, string[]> kept = new Dictionary<string, string[]>();
         private bool dirty;
 
-        /// <summary>How many records the last scan had to open.</summary>
         public int RecordsRead { get; private set; }
 
         public ShuffleCoverCache(string file) { path = file; }
 
-        /// <summary>Every record's covers that are on disk (null: none), by game. On a worker.</summary>
         public Dictionary<Guid, string[]> Scan(string recordsDir, string imagesDir)
         {
             var sets = new Dictionary<Guid, string[]>();
@@ -41,13 +34,13 @@ namespace KippixHelper
             {
                 Guid id;
                 if (!Guid.TryParse(Path.GetFileNameWithoutExtension(file.Name), out id)) continue;
-                string stamp = file.LastWriteTimeUtc.Ticks + ":" + file.Length;   // (both came with the listing)
+                string stamp = file.LastWriteTimeUtc.Ticks + ":" + file.Length;
                 string[] entry;
                 if (!old.TryGetValue(id.ToString(), out entry) || entry[0] != stamp)
                 {
                     RecordsRead++;
                     var names = ReadNames(file.FullName);
-                    if (names == null) { sets[id] = null; continue; }   // (in use or broken: not kept, so the next start tries again)
+                    if (names == null) { sets[id] = null; continue; }   // locked or corrupt: not kept, so the next start retries
                     names.Insert(0, stamp);
                     entry = names.ToArray();
                     news = true;
@@ -55,11 +48,10 @@ namespace KippixHelper
                 kept[id.ToString()] = entry;
                 sets[id] = OnDisk(entry.Skip(1), imagesDir, onDisk);
             }
-            dirty = news || kept.Count != old.Count;   // (fewer: records that are gone)
+            dirty = news || kept.Count != old.Count;
             return sets;
         }
 
-        /// <summary>One record's covers that are on disk, straight from the record; null when there are none.</summary>
         public static string[] ReadSet(string recordFile, string imagesDir)
         {
             if (!File.Exists(recordFile)) return null;
@@ -67,7 +59,6 @@ namespace KippixHelper
             return names != null ? OnDisk(names, imagesDir, null) : null;
         }
 
-        /// <summary>A record's cover pictures as folder\name (videos and animated ones left out); null when it can't be read.</summary>
         private static List<string> ReadNames(string recordFile)
         {
             try
@@ -99,17 +90,14 @@ namespace KippixHelper
             catch (Exception) { return null; }
         }
 
-        /// <summary>The names that are files, as full paths in name order; null when there are none.</summary>
         private static string[] OnDisk(IEnumerable<string> names, string imagesDir, HashSet<string> listed)
         {
-            // (not in the listing: asked once more, for one added since)
             var files = names.Select(n => Path.Combine(imagesDir, n)).Where(p => (listed != null && listed.Contains(p)) || File.Exists(p)).ToList();
             if (files.Count == 0) return null;
             files.Sort(StringComparer.OrdinalIgnoreCase);
             return files.ToArray();
         }
 
-        /// <summary>Everything under Images, listed once; null when it can't be (each picture is then asked for by itself).</summary>
         private static HashSet<string> ListPictures(string imagesDir)
         {
             try { return new HashSet<string>(Directory.EnumerateFiles(imagesDir, "*", SearchOption.AllDirectories), StringComparer.OrdinalIgnoreCase); }
@@ -133,7 +121,6 @@ namespace KippixHelper
             return good;
         }
 
-        /// <summary>Written when the scan found something new: beside it first, then put in its place.</summary>
         public void Save()
         {
             if (!dirty || path == null) return;

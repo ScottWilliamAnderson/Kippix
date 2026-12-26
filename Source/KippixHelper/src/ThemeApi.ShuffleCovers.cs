@@ -19,8 +19,7 @@ namespace KippixHelper
     /// BackgroundChanger keeps one record per game, ExtensionsData\(its id)\BackgroundChanger\(game id).json:
     /// { "Items": [ { "Name": "x.jpg", "FolderName": "(game id)", "IsCover": true, "IsDefault": .., "IsIcon": .. } ], "Id": .. },
     /// the pictures in ExtensionsData\(its id)\Images\(FolderName)\(Name). A game's record is read the first time one of its
-    /// tiles asks; all of them are also gone through once on a worker (which fills the same table and writes the log line), where
-    /// ShuffleCoverCache keeps what they say between starts.
+    /// tiles asks; all of them are also read once on a worker (which fills the same table and writes the log line).
     ///
     /// The pick needs no memory of its own: the periods are numbered (the day, or Playnite's starts) and each game goes through
     /// its covers (its own one first in the count) in a shuffled order, a new order each time round, so every tile of a game agrees and no cover comes twice running.
@@ -87,7 +86,7 @@ namespace KippixHelper
             }
         }
 
-        /// <summary>Once a session, the first time it's used: this start is counted (when "each start" is what picks), and every record is read on a worker.</summary>
+        /// <summary>Once a session, the first time it's used: this start is counted, and every record is read on a worker.</summary>
         private void ShuffleStart()
         {
             bool counts = settings.ShuffleCoversEvery == 0;
@@ -106,7 +105,7 @@ namespace KippixHelper
             var found = new Dictionary<Guid, string[]>();
             var watch = System.Diagnostics.Stopwatch.StartNew();
             string dataDir = null;
-            try { dataDir = plugin.GetPluginUserDataPath(); } catch (Exception) { }   // (no folder: nothing is kept)
+            try { dataDir = plugin.GetPluginUserDataPath(); } catch (Exception) { }
             var cache = new ShuffleCoverCache(string.IsNullOrEmpty(dataDir) ? null : Path.Combine(dataDir, "shuffle-covers.json"));
             try { found = cache.Scan(Path.Combine(BcDataDir, "BackgroundChanger"), Path.Combine(BcDataDir, "Images")); }
             catch (Exception ex) { logger.Warn("Kippix: shuffle covers: reading BackgroundChanger's records: " + ex.Message); }
@@ -329,15 +328,13 @@ namespace KippixHelper
 
         private bool shuffleTickSeen, shuffleTickOn;
         private long shuffleTickPeriod = -1;
-        private bool shufflePending;   // a tick was passed over while the home screen couldn't be seen
+        private bool shufflePending;
 
-        /// <summary>Under the screensaver, not drawn behind a game, or another window in front.</summary>
         private bool ShuffleUnseen { get { return ambientOn || playSleeping || !PlayniteActiveNow(); } }
 
         /// <summary>From the tick: switched on or off, a new day, hour or ten minutes, or another "how often": what's on screen picks again.</summary>
         private void ShuffleTick()
         {
-            // unseen: nothing now, and one new pick when it's seen again, however long that was (Playnite's list is still looked for at start-up)
             if (shuffleTickSeen && shuffleList != null && ShuffleUnseen) { shufflePending = true; return; }
             shufflePending = false;
             bool on = ShuffleOn;
@@ -358,7 +355,6 @@ namespace KippixHelper
             if (changed != null) changed();
         }
 
-        /// <summary>The screensaver has gone: the covers that were due, now rather than up to a tick later.</summary>
         private void ShuffleCatchUp()
         {
             if (!shufflePending || ui == null) return;
