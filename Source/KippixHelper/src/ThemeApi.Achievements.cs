@@ -590,7 +590,8 @@ namespace KippixHelper
 
         private void FocusAchCard(AchItemRow row)
         {
-            if (achCards.Through(row)) UiTools.LayoutNow("KX_AchItemList");
+            achCards.Through(row);
+            UiTools.LayoutNow("KX_AchItemList");
             UiTools.FocusItem("KX_AchItemList", row);
         }
 

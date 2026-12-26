@@ -6,24 +6,24 @@ using System.Windows.Threading;
 namespace KippixHelper
 {
     /// <summary>
-    /// Fills a long card list a few cards at a time, so opening it doesn't freeze the screen. What's on screen is always the
-    /// start of All, in order: count, search and step through All, never the bound collection.
+    /// Fills a long card list a few cards at a time, so opening it doesn't freeze the screen. On screen: the start of All, then
+    /// any cards kept from the list before it. Count, search and step through All, never the bound collection.
     /// </summary>
     internal sealed class CardFill<T> where T : class
     {
-        internal const int First = 16, Slice = 8;
+        internal const int First = 16, Slice = 8;   // (8: also the longest row, so Through always has the row below)
         private readonly ObservableCollection<T> shown;
         private readonly Func<bool?> showing;   // true: its page is up, false: another page is over it (wait), null: gone (stop)
-        // ContextIdle, like the calls that place the highlight: from Background the fill held those up until the last card
+        // ApplicationIdle: after the calls that place the highlight and Playnite's covers (both ContextIdle), never before them
         private readonly DispatcherTimer timer;
         private List<T> all = new List<T>();
-        private int next;   // All[0..next) is on screen
+        private int next;   // All[0..next) is on screen; after it only kept cards, in All's order
 
         internal CardFill(ObservableCollection<T> list, Dispatcher ui, Func<bool?> isShowing)
         {
             shown = list;
             showing = isShowing;
-            timer = new DispatcherTimer(DispatcherPriority.ContextIdle, ui);
+            timer = new DispatcherTimer(DispatcherPriority.ApplicationIdle, ui);
             timer.Tick += (s, e) =>
             {
                 bool? up = showing();
@@ -48,6 +48,14 @@ namespace KippixHelper
             var keep = new HashSet<T>(target);
             for (int i = shown.Count - 1; i >= 0; i--)
                 if (!keep.Contains(shown[i])) shown.RemoveAt(i);
+            var kept = new HashSet<T>(shown);
+            int at = 0;
+            foreach (T card in target)
+            {
+                if (!kept.Remove(card)) continue;
+                if (!ReferenceEquals(shown[at], card)) shown.Move(shown.IndexOf(card), at);
+                at++;
+            }
             all = target;
             next = 0;
             Fill(first, 0);
@@ -62,18 +70,18 @@ namespace KippixHelper
 
         internal void RemoveAt(int index)
         {
+            shown.Remove(all[index]);   // (also a kept card the fill hasn't reached)
             all.RemoveAt(index);
-            if (index >= next) return;
-            next--;
-            shown.RemoveAt(index);
+            if (index < next) next--;
         }
 
-        /// <summary>Puts everything up to this card (and the rows after it) on screen now. True when cards were added.</summary>
+        /// <summary>Puts everything up to this card and the row below it on screen now. True when it had to.</summary>
         internal bool Through(T item)
         {
             int index = all.IndexOf(item);
-            if (index < next) return false;
-            Fill(0, index + 1 + Slice);
+            int through = Math.Min(all.Count, index + 1 + Slice);
+            if (index < 0 || through <= next) return false;
+            Fill(0, through);
             return true;
         }
 
@@ -83,12 +91,9 @@ namespace KippixHelper
             for (; next < all.Count; next++)
             {
                 if (next < shown.Count && ReferenceEquals(shown[next], all[next])) continue;
-                int at = shown.IndexOf(all[next]);
-                if (at >= 0) { shown.Move(at, next); continue; }
                 if (budget-- <= 0 && next >= through) break;
                 shown.Insert(next, all[next]);
             }
-            while (shown.Count > next) shown.RemoveAt(shown.Count - 1);
             if (next >= all.Count) { timer.Stop(); return; }
             timer.Interval = TimeSpan.FromMilliseconds(10);
             timer.Start();

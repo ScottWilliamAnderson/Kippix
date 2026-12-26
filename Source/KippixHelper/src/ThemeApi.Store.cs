@@ -589,8 +589,17 @@ namespace KippixHelper
         /// <summary>Highlights a card of the list, also one that isn't on screen yet.</summary>
         private void FocusStoreCard(StoreItem item)
         {
-            if (storeCards.Through(item)) UiTools.LayoutNow("KX_StoreList");
+            storeCards.Through(item);
+            UiTools.LayoutNow("KX_StoreList");   // (nothing to do when it's laid out already)
             UiTools.FocusItem("KX_StoreList", item);
+        }
+
+        /// <summary>Before the highlight moves: the row below its card is there, also while the list is still filling.</summary>
+        private void FillBelow(FrameworkElement card)
+        {
+            if (card == null) return;
+            if (openPanel == "store" && storePage == "list" && storeCards.Through(card.DataContext as StoreItem)) UiTools.LayoutNow("KX_StoreList");
+            if (openPanel == "achievements" && achPage == "game" && achCards.Through(card.DataContext as AchItemRow)) UiTools.LayoutNow("KX_AchItemList");
         }
 
         /// <summary>The next page, when you reach the last rows of the list.</summary>
