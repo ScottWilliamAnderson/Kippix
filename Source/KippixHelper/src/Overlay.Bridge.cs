@@ -97,6 +97,8 @@ namespace KippixOverlay
         public static void LeaveCall() { if (Plugin != null) Plugin.LeaveCall(); }
         public static void StartDiscord() { if (Plugin != null) Plugin.StartDiscord(); }
 
+        public static void LookForDiscord() { if (Plugin != null) Plugin.LookForDiscord(); }
+
         /// <summary>First-time Discord login (shows Discord so you can press Authorize).</summary>
         public static void ConnectDiscord() { if (Plugin != null) Plugin.ConnectDiscord(); }
 

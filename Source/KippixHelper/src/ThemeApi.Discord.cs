@@ -97,7 +97,7 @@ namespace KippixHelper
                 RefreshDiscord();
                 KeepDiscordInTray();
             });
-            DiscordOpenCommand = new RelayCommand(_ => { ClosePanels(); DiscordApp.Open(); });
+            DiscordOpenCommand = new RelayCommand(_ => { ClosePanels(); DiscordApp.Open(); overlay.Call("LookForDiscord"); });
             DiscordConnectCommand = new RelayCommand(_ => { ClosePanels(); overlay.Call("ConnectDiscord"); });
             DiscordMuteCommand = new RelayCommand(_ => { overlay.Call("ToggleMute"); RefreshDiscordSoon(); });
             DiscordDeafenCommand = new RelayCommand(_ => { overlay.Call("ToggleDeafen"); RefreshDiscordSoon(); });
