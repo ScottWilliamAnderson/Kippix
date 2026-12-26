@@ -611,7 +611,6 @@ namespace KippixHelper
             });
         }
 
-        /// <summary>IsThereAnyDeal's ids for imported games, for prices: Steam games in one ask, then a few of the rest on their own.</summary>
         private void MatchImportedOnItad(List<WishItem> added)
         {
             if (added.Count == 0) return;
@@ -625,7 +624,7 @@ namespace KippixHelper
             catch (Exception ex)
             {
                 logger.Info("Kippix: wishlist ids: " + ex.Message);
-                if (NoAnswer(ex) || HttpCode(ex) == 429) return;   // (RefreshWishPrices matches Steam games later)
+                if (NoAnswer(ex) || HttpCode(ex) == 429) return;
             }
             var left = added.Where(w => string.IsNullOrEmpty(w.ItadId)).Take(25).ToList();
             AskMany(left.Count, 4, i => left[i].ItadId = ItadLookup(left[i].SteamAppId, left[i].Name));
@@ -674,11 +673,11 @@ namespace KippixHelper
 
         private static DateTime UnixDate(long secs) { return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(secs).ToLocalTime(); }
 
-        /// <summary>Name, wide picture and release for Steam apps: the store's batch call, then one at a time what it left out (a few).</summary>
+        /// <summary>Name, wide picture and release for Steam apps: the store's batch call, else one at a time (a few).</summary>
         private Dictionary<string, SteamAppInfo> SteamAppsInfo(List<string> ids, string key)
         {
             var result = new Dictionary<string, SteamAppInfo>();
-            var missed = new List<string>();   // left out of an answer (not: no answer)
+            var missed = new List<string>();
             for (int i = 0; i < ids.Count; i += 50)
             {
                 var batch = ids.Skip(i).Take(50).ToList();
@@ -734,11 +733,11 @@ namespace KippixHelper
                 catch (Exception ex)
                 {
                     logger.Info("Kippix: Steam store items: " + ex.Message);
-                    if (!answered && (NoAnswer(ex) || HttpCode(ex) == 429)) return result;   // offline: the rest wouldn't answer either
+                    if (!answered && (NoAnswer(ex) || HttpCode(ex) == 429)) return result;
                 }
                 if (answered) missed.AddRange(batch.Where(x => !result.ContainsKey(x)));
             }
-            // anything the batch call left out: Steam's app details, a few at a time
+            // anything the batch call didn't give: Steam's app details, a few at a time
             int asked = 0, silent = 0;
             foreach (string id in missed)
             {
@@ -771,9 +770,6 @@ namespace KippixHelper
             return result;
         }
 
-        // ---------------- asking for many things at once ----------------
-
-        /// <summary>Offline, timed out or cut off (an HTTP error is an answer).</summary>
         private static bool NoAnswer(Exception ex) { return ex is WebException && HttpCode(ex) == 0; }
 
         private static int HttpCode(Exception ex)
@@ -783,10 +779,6 @@ namespace KippixHelper
             return resp != null ? (int)resp.StatusCode : 0;
         }
 
-        /// <summary>
-        /// Runs ask(0 .. count - 1), a few at once, and waits for them. Two in a row without an answer, or a 429 (too many
-        /// requests), and no more are started: false then.
-        /// </summary>
         private static bool AskMany(int count, int atOnce, Action<int> ask)
         {
             int next = -1, silent = 0, stop = 0;
@@ -809,10 +801,10 @@ namespace KippixHelper
             for (int n = 1; n < Math.Min(atOnce, count); n++)
             {
                 var t = new Thread(work) { IsBackground = true };
-                try { t.Start(); } catch (Exception) { break; }   // no room for more threads: fewer at once
+                try { t.Start(); } catch (Exception) { break; }
                 threads.Add(t);
             }
-            work();   // this thread is one of them
+            work();
             foreach (var t in threads) t.Join();
             return stop == 0;
         }

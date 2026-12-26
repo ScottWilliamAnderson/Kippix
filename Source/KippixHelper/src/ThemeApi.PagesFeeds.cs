@@ -182,7 +182,7 @@ namespace KippixHelper
             int gen = pageGen;
             KippixShared.SafeWork.Queue(_ =>
             {
-                var found = new List<NewsPost>[list.Count];   // per game, so the order doesn't depend on who answers first
+                var found = new List<NewsPost>[list.Count];
                 bool complete = AskMany(list.Count, 6, n =>
                 {
                     var g = list[n];
@@ -204,7 +204,7 @@ namespace KippixHelper
                 OnUi(() =>
                 {
                     newsCache = found.Where(p => p != null).SelectMany(p => p).ToList();
-                    newsAt = complete ? DateTime.Now : DateTime.Now.AddMinutes(-28);   // cut short: asked again in 2 minutes
+                    newsAt = complete ? DateTime.Now : DateTime.Now.AddMinutes(-28);
                     if (gen == pageGen && pageKey == "news") FillNews();
                 });
             });
