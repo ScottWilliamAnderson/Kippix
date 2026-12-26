@@ -1413,6 +1413,7 @@ namespace KippixHelper
                     if (IsPadRelease(e) || NavIsEcho(lr)) { e.Handled = true; return; }
                     if (TourColStep(fe, e.Key) || TourNextBack(fe, e.Key)) { e.Handled = true; NavMoved(lr); return; }
                 }
+                if (fe != null) FillPageThrough(fe.DataContext as PageTile);
                 var panel = UiTools.FindByName(Application.Current.MainWindow, PanelElement(openPanel));
                 if (panel == null || !panel.IsAncestorOf(focused)) return;
 

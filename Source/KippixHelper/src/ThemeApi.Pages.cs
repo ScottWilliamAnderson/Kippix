@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -85,6 +86,7 @@ namespace KippixHelper
 
         public ObservableCollection<PageRow> PageRows { get; private set; }
         public ObservableCollection<PageTile> PageTiles { get; private set; }
+        private PageTileFill pageTiles;
         public ObservableCollection<PickRow> PageChips { get; private set; }
         public List<PageStat> PageStats { get; private set; }
         public string PageTitle { get; private set; }
@@ -93,7 +95,7 @@ namespace KippixHelper
         public string PageHint { get; private set; }
         public string PageTilesTitle { get; private set; }
         public bool HasPageRows { get { return PageRows != null && PageRows.Count > 0; } }
-        public bool HasPageTiles { get { return PageTiles != null && PageTiles.Count > 0; } }
+        public bool HasPageTiles { get { return pageTiles != null && pageTiles.All.Count > 0; } }
         public bool HasPageChips { get { return PageChips != null && PageChips.Count > 0; } }
         public bool HasPageStats { get { return PageStats != null && PageStats.Count > 0; } }
         public bool HasPageStatus { get { return !string.IsNullOrEmpty(PageStatus); } }
@@ -113,6 +115,7 @@ namespace KippixHelper
         {
             PageRows = new ObservableCollection<PageRow>();
             PageTiles = new ObservableCollection<PageTile>();
+            pageTiles = new PageTileFill(PageTiles, LoadTileCovers);
             PageChips = new ObservableCollection<PickRow>();
             PageStats = new List<PageStat>();
             PageHeroCommand = new RelayCommand(_ => { if (pageHeroGame != Guid.Empty) OpenGameFromPage(pageHeroGame); });
@@ -239,7 +242,7 @@ namespace KippixHelper
             communityShots = new List<string>();
             pageGen++;
             PageRows.Clear();
-            PageTiles.Clear();
+            pageTiles.Clear();
             PageChips.Clear();
             PageStats = new List<PageStat>();
             PageStatus = "";
@@ -314,12 +317,19 @@ namespace KippixHelper
             {
                 if (gen != pageGen || openPanel != "page") return;
                 if (item is PageRow && PageRows.Contains((PageRow)item)) { UiTools.FocusItem("KX_PageRowList", item); return; }
-                if (item is PageTile && PageTiles.Contains((PageTile)item)) { UiTools.FocusItem("KX_PageTileList", item); return; }
+                if (item is PageTile && pageTiles.All.Contains((PageTile)item)) { FillPageThrough((PageTile)item); UiTools.FocusItem("KX_PageTileList", item); return; }
                 if (item is PickRow && PageChips.Contains((PickRow)item)) { UiTools.FocusItem("KX_PageChipList", item); return; }
                 if (HasPageHero && UiTools.FocusByNameIfVisible("KX_PageHeroButton")) return;
                 if (HubFocusDefault()) return;   // the profile: the highlight stays where it is, or goes on the tab
                 UiTools.FocusInside("KX_PagesView");
             }), DispatcherPriority.ContextIdle);
+        }
+
+        private void FillPageThrough(PageTile tile)
+        {
+            if (openPanel != "page" || !pageTiles.Through(tile)) return;
+            var list = UiTools.FindByName(Application.Current.MainWindow, "KX_PageTileList");
+            if (list != null) list.UpdateLayout();
         }
 
         private void NotifyPage()
@@ -345,6 +355,7 @@ namespace KippixHelper
         private void LeavePages()
         {
             LeavePage();
+            pageTiles.Stop();
             pageStack.Clear();
             pageKey = "";
             pageGen++;   // anything still loading for a page is dropped
@@ -367,7 +378,7 @@ namespace KippixHelper
                 var row = again as PageRow;
                 var tile = again as PageTile;
                 if (row != null) again = PageRows.FirstOrDefault(r => r.Key == row.Key && r.Text == row.Text);
-                else if (tile != null) again = PageTiles.FirstOrDefault(t => t.GameId == tile.GameId && t.Name == tile.Name);
+                else if (tile != null) again = pageTiles.All.FirstOrDefault(t => t.GameId == tile.GameId && t.Name == tile.Name);
                 else if (again is PickRow) { var chip = (PickRow)again; again = PageChips.FirstOrDefault(c => c.Key == chip.Key && c.Icon == chip.Icon); }
                 if (again != null) FocusPageSoon(again);
                 return true;
@@ -442,15 +453,10 @@ namespace KippixHelper
             int gen = pageGen;
             var rows = PageRows.Where(r => !string.IsNullOrEmpty(r.ImagePath) && r.Thumb == null).ToList();
             var tiles = PageTiles.Where(t => !string.IsNullOrEmpty(t.CoverPath) && t.Cover == null).ToList();
-            if (rows.Count == 0 && tiles.Count == 0) return;
+            if (tiles.Count > 0) LoadTileCovers(tiles);
+            if (rows.Count == 0) return;
             KippixShared.SafeWork.Queue(_ =>
             {
-                foreach (var t in tiles)
-                {
-                    if (gen != pageGen) return;
-                    var img = Images.Load(t.CoverPath, 240);
-                    if (img != null) { var tt = t; OnUi(() => tt.Cover = img); }
-                }
                 foreach (var r in rows)
                 {
                     if (gen != pageGen) return;
@@ -458,6 +464,27 @@ namespace KippixHelper
                     if (img != null) { var rr = r; OnUi(() => rr.Thumb = img); }
                 }
             });
+        }
+
+        private Task tileCovers;
+        private int tileCoversFor = -1;
+
+        private void LoadTileCovers(List<PageTile> tiles)
+        {
+            int list = pageTiles.Version;
+            Action<Task> load = _ =>
+            {
+                foreach (var t in tiles)
+                {
+                    if (list != pageTiles.Version) return;
+                    if (t.Cover != null || string.IsNullOrEmpty(t.CoverPath)) continue;
+                    var img = Images.Load(t.CoverPath, 240);
+                    if (img != null) { var tt = t; OnUi(() => tt.Cover = img); }
+                }
+            };
+            if (tileCoversFor != list) tileCovers = Task.FromResult(true);
+            tileCoversFor = list;
+            tileCovers = tileCovers.ContinueWith(load, TaskScheduler.Default);
         }
 
         private void SetPageStatus(string text)

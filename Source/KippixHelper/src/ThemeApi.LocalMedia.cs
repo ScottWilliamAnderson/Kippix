@@ -534,7 +534,7 @@ namespace KippixHelper
             LoadLocalState();
             var was = FocusedPageItem() as PageTile;   // (filled again after a fresh look: the highlight stays on the same poster)
             string wasTag = was != null ? was.Tag : null;
-            PageTiles.Clear();
+            pageTiles.Clear();
             PageRows.Clear();
             var items = LocalVisible().Where(i => localFilter == "all" || (localFilter == "shows") == i.IsShow).ToList();
             items = settings.LocalMediaSort == "added"
@@ -543,6 +543,7 @@ namespace KippixHelper
             int movies = LocalVisible().Count(i => !i.IsShow), shows = LocalVisible().Count(i => i.IsShow);
             PageSub = string.Format(Loc("LOC_KX_LocalCount", "{0} movies · {1} shows"), movies, shows);
             Notify("PageSub");
+            var tiles = new List<PageTile>();
             foreach (var it in items)
             {
                 var item = it;
@@ -560,8 +561,9 @@ namespace KippixHelper
                     tile.Sub = (IsWatched(it.Path) ? "✓  " : "") + (it.Year ?? "");
                     tile.Command = new RelayCommand(_ => PlayLocal(item.Path, null));
                 }
-                PageTiles.Add(tile);
+                tiles.Add(tile);
             }
+            pageTiles.Show(tiles, null);
             string status = "";
             if (items.Count == 0)
                 status = localScanning ? Loc("LOC_KX_LocalLooking", "Looking through your folders…")
@@ -574,11 +576,11 @@ namespace KippixHelper
             NotifyPageLists();
             LoadPageImages();
             // the highlight: still on a chip, or on the first poster
-            var again = wasTag != null ? PageTiles.FirstOrDefault(t => string.Equals(t.Tag, wasTag, StringComparison.OrdinalIgnoreCase)) : null;
+            var again = wasTag != null ? pageTiles.All.FirstOrDefault(t => string.Equals(t.Tag, wasTag, StringComparison.OrdinalIgnoreCase)) : null;
             if (again != null) { FocusPageSoon(again); return; }
             var fe = Keyboard.FocusedElement as FrameworkElement;
             bool onChip = fe != null && fe.DataContext is PickRow && PageChips.Contains((PickRow)fe.DataContext);
-            if (!onChip && PageTiles.Count > 0 && (fe == null || !fe.IsVisible || was != null)) FocusPageSoon(PageTiles.FirstOrDefault());
+            if (!onChip && pageTiles.All.Count > 0 && (fe == null || !fe.IsVisible || was != null)) FocusPageSoon(pageTiles.All.FirstOrDefault());
         }
 
         private static string LocalSortName(string n)
@@ -724,7 +726,7 @@ namespace KippixHelper
         private void RefreshLocalTileSubs()
         {
             if (localItems == null) return;
-            foreach (var t in PageTiles)
+            foreach (var t in pageTiles.All)
             {
                 var it = localItems.FirstOrDefault(i => string.Equals(i.Path, t.Tag, StringComparison.OrdinalIgnoreCase));
                 if (it == null) continue;

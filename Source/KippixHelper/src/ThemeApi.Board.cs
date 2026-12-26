@@ -1532,16 +1532,18 @@ namespace KippixHelper
             }
             catch (Exception ex) { logger.Warn("Kippix: library page: " + ex.Message); }
             PageSub = games.Count == 1 ? Loc("LOC_KX_OneGame", "1 game") : string.Format(Loc("LOC_KX_NGames", "{0} games"), games.Count);
+            var tiles = new List<PageTile>();
             foreach (var g in games)
             {
                 var gid = g.Id;
-                PageTiles.Add(new PageTile
+                tiles.Add(new PageTile
                 {
                     Name = g.Name, GameId = gid, CoverPath = CoverOf(gid),
                     Sub = g.Playtime > 0 ? HoursShort(g.Playtime / 3600.0) : Loc("LOC_KX_NotPlayed", "Not played"),
                     Command = new RelayCommand(_ => OpenGameFromPage(gid))
                 });
             }
+            pageTiles.Show(tiles, null);
             SetPageStatus(games.Count == 0 ? Loc("LOC_KX_LibraryEmpty", "No games in these lists") : "");
             LoadPageImages();
         }

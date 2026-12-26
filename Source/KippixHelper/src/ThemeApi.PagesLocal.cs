@@ -128,16 +128,18 @@ namespace KippixHelper
                             if (pageStack.Count > 0) pageStack.Pop();
                             OpenPage("collections", "", false);
                         }));
+            var tiles = new List<PageTile>();
             foreach (var g in games)
             {
                 var gid = g.Id;
-                PageTiles.Add(new PageTile
+                tiles.Add(new PageTile
                 {
                     Name = g.Name, GameId = gid, CoverPath = CoverOf(gid),
                     Sub = g.Playtime > 0 ? HoursShort(g.Playtime / 3600.0) : Loc("LOC_KX_NotPlayed", "Not played"),
                     Command = new RelayCommand(_ => OpenGameFromPage(gid))
                 });
             }
+            pageTiles.Show(tiles, null);
             SetPageStatus(games.Count == 0 ? Loc("LOC_KX_ShelfEmpty", "Nothing here yet. On a game's page: ⋯ More › Add to a collection.") : "");
             LoadPageImages();
         }
@@ -179,10 +181,10 @@ namespace KippixHelper
             SaveSettings();
             RebuildExtraRowsSoon();
             PlaySound("back");
-            int at = PageTiles.IndexOf(t);
-            PageTiles.Remove(t);
+            int at = pageTiles.All.IndexOf(t);
+            if (at >= 0) pageTiles.RemoveAt(at);
             NotifyPageLists();
-            if (PageTiles.Count > 0) FocusPageSoon(PageTiles[Math.Min(Math.Max(at, 0), PageTiles.Count - 1)]);
+            if (pageTiles.All.Count > 0) FocusPageSoon(pageTiles.All[Math.Min(Math.Max(at, 0), pageTiles.All.Count - 1)]);
             else { SetPageStatus(Loc("LOC_KX_ShelfEmpty", "Nothing here yet. On a game's page: ⋯ More › Add to a collection.")); FocusPageSoon(null); }
         }
 
@@ -688,7 +690,7 @@ namespace KippixHelper
                 Guid id;
                 Guid.TryParse(g.Key ?? "", out id);
                 var gid = id;
-                PageTiles.Add(new PageTile
+                pageTiles.Add(new PageTile
                 {
                     Name = g.Name, GameId = id, CoverPath = id != Guid.Empty ? CoverOf(id) : null,
                     Sub = HoursShort(g.Seconds / 3600.0) + "   ·   " + string.Format(Loc("LOC_KX_NSessions", "{0} sessions"), g.Count),

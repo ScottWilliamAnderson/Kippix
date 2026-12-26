@@ -201,12 +201,12 @@ namespace KippixHelper
                 new PageStat { Value = captures.ToString("N0", CultureInfo.CurrentCulture), Label = Loc("LOC_KX_StatCaptures", "captures") }
             };
             // the covers: what you played last (A opens the game)
-            PageTiles.Clear();
+            pageTiles.Clear();
             PageTilesTitle = jump.Count > 0 ? Loc("LOC_KX_HubJumpBackIn", "JUMP BACK IN") : "";
             foreach (var j in jump)
             {
                 var gid = j.Item1.Id;
-                PageTiles.Add(new PageTile
+                pageTiles.Add(new PageTile
                 {
                     Name = j.Item1.Name, GameId = gid, CoverPath = CoverOf(gid),
                     Sub = j.Item1.IsRunning ? Loc("LOC_KX_HubRunning", "Playing now") : AgoText(j.Item2),
