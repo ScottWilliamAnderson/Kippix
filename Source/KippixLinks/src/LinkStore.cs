@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace KippixLinks
@@ -65,8 +66,9 @@ namespace KippixLinks
     }
 
     /// <summary>
-    /// The saved links, in links.bin, encrypted for this Windows user (DPAPI). Every change is saved at once.
-    /// All calls on the UI thread.
+    /// The saved links, in links.bin, encrypted for this Windows user (DPAPI). Every change is saved at once:
+    /// the user's own edits before the call returns, "opened" and page titles just after it, on a pool thread.
+    /// All calls on the UI thread (Flush: any thread).
     /// </summary>
     public class LinkStore
     {
@@ -79,6 +81,14 @@ namespace KippixLinks
         private byte[] key;
         private bool unavailable;
         private DateTime lastStamp = DateTime.MinValue;
+
+        private const int FirstRetryMs = 50, LastRetryMs = 3200;   // (doubling: about 6 s of tries for a busy file)
+        private readonly object disk = new object();   // held for each write; taken before gate, never inside it
+        private readonly object gate = new object();   // guards the three below
+        private Dictionary<string, object> pending;    // the newest state that isn't on disk yet
+        private bool writing;                          // the background writer is running
+        private int retryMs;
+        private volatile bool saveFailed;
 
         public LinkStore(string dataFolder)
         {
@@ -133,10 +143,13 @@ namespace KippixLinks
             items.Clear();
             key = NewKey();
             unavailable = false;   // (the user asked for the old list to go: writing over it is what's wanted now)
-            Save();
-            if (SaveFailed) DeleteQuietly(file, "store: couldn't delete the old links file");
-            DeleteQuietly(file + ".unreadable", "store: couldn't delete the unreadable file");
-            DeleteQuietly(file + ".tmp", "store: couldn't delete the temp file");
+            lock (disk)   // (no background write in between)
+            {
+                Save();
+                if (SaveFailed) DeleteQuietly(file, "store: couldn't delete the old links file");
+                DeleteQuietly(file + ".unreadable", "store: couldn't delete the unreadable file");
+                DeleteQuietly(file + ".tmp", "store: couldn't delete the temp file");
+            }
         }
 
         private static void DeleteQuietly(string path, string literal)
@@ -146,7 +159,7 @@ namespace KippixLinks
         }
 
         /// <summary>The last save didn't reach the disk (the panel says so; the links are still in memory).</summary>
-        public bool SaveFailed { get; private set; }
+        public bool SaveFailed { get { return saveFailed; } }
 
         /// <summary>links.bin was there but couldn't be read just now (busy, no access): it is left as it is and not saved over.</summary>
         public bool Unavailable { get { return unavailable; } }
@@ -157,14 +170,14 @@ namespace KippixLinks
             item.OpenedUtc = Now();
             item.Count++;
             Sort();
-            Save();
+            SaveSoon();
         }
 
         public void SetTitle(LinkItem item, string title)
         {
             if (!Contains(item)) return;
             item.Title = Clip(title, 80);
-            Save();
+            SaveSoon();
         }
 
         public void SetName(LinkItem item, string name)
@@ -242,7 +255,7 @@ namespace KippixLinks
                         SafeLog.Warn("store: links file couldn't be read now, left as it is", ex);
                         return;
                     }
-                    System.Threading.Thread.Sleep(150);
+                    Thread.Sleep(150);
                 }
             }
             try
@@ -318,34 +331,100 @@ namespace KippixLinks
             return new DateTime(t, DateTimeKind.Utc);
         }
 
+        /// <summary>On disk when this returns; if the file is busy, the background writer goes on trying.</summary>
         private void Save()
+        {
+            if (Stage() && !WritePending()) StartWriter();
+        }
+
+        private void SaveSoon()
+        {
+            if (Stage()) StartWriter();
+        }
+
+        /// <summary>Playnite is closing: writes what isn't on disk yet (a busy file is tried for 1.5 s).</summary>
+        public void Flush()
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (!WritePending() && clock.ElapsedMilliseconds < 1500) Thread.Sleep(FirstRetryMs);
+        }
+
+        /// <summary>Copies the list as it is now into pending, over any older copy.</summary>
+        private bool Stage()
         {
             if (unavailable)
             {
-                SaveFailed = true;
+                saveFailed = true;
                 SafeLog.Info("store: not saved (the links file couldn't be read at start)");
-                return;
+                return false;
             }
+            var list = new List<object>(items.Count);
+            foreach (var i in items)
+            {
+                list.Add(new Dictionary<string, object>
+                {
+                    { "u", i.Url }, { "t", i.Title }, { "n", i.Name },
+                    { "a", i.AddedUtc.Ticks }, { "o", i.OpenedUtc.Ticks }, { "c", i.Count }
+                });
+            }
+            var root = new Dictionary<string, object> { { "v", 1 }, { "key", Convert.ToBase64String(key) }, { "items", list } };
+            lock (gate) pending = root;
+            return true;
+        }
+
+        private void StartWriter()
+        {
+            lock (gate)
+            {
+                retryMs = FirstRetryMs;
+                if (writing) return;
+                writing = true;
+            }
+            ThreadPool.QueueUserWorkItem(o => WriteUntilDone());
+        }
+
+        private void WriteUntilDone()
+        {
+            while (true)
+            {
+                bool ok = WritePending();
+                int wait = 0;
+                lock (gate)
+                {
+                    // (given up: pending stays, for the next save or Flush)
+                    if (pending == null || retryMs > LastRetryMs) { writing = false; return; }
+                    if (!ok) { wait = retryMs; retryMs *= 2; }
+                }
+                if (wait > 0) Thread.Sleep(wait);
+            }
+        }
+
+        /// <summary>Writes the newest state, if there is one. False: it didn't reach the disk and is still pending.</summary>
+        private bool WritePending()
+        {
+            lock (disk)
+            {
+                Dictionary<string, object> root;
+                lock (gate) root = pending;
+                if (root == null) return true;
+                if (!Write(root)) return false;
+                lock (gate) { if (ReferenceEquals(pending, root)) pending = null; }
+                return true;
+            }
+        }
+
+        private bool Write(Dictionary<string, object> root)
+        {
             byte[] plain = null;
-            SaveFailed = true;
             try
             {
-                var list = new List<object>();
-                foreach (var i in items)
-                {
-                    list.Add(new Dictionary<string, object>
-                    {
-                        { "u", i.Url }, { "t", i.Title }, { "n", i.Name },
-                        { "a", i.AddedUtc.Ticks }, { "o", i.OpenedUtc.Ticks }, { "c", i.Count }
-                    });
-                }
-                var root = new Dictionary<string, object> { { "v", 1 }, { "key", Convert.ToBase64String(key) }, { "items", list } };
                 plain = Encoding.UTF8.GetBytes(new JavaScriptSerializer { MaxJsonLength = 8 * 1024 * 1024 }.Serialize(root));
                 byte[] sealedBytes = ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser);
                 AtomicFile.Write(file, sealedBytes);
-                SaveFailed = false;
+                saveFailed = false;
+                return true;
             }
-            catch (Exception ex) { SafeLog.Warn("store: save failed", ex); }
+            catch (Exception ex) { saveFailed = true; SafeLog.Warn("store: save failed", ex); return false; }
             finally { if (plain != null) Array.Clear(plain, 0, plain.Length); }
         }
     }
