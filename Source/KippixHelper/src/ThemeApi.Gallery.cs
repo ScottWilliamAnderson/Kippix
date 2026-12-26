@@ -559,7 +559,6 @@ namespace KippixHelper
                 string n = NormName(g.Name);
                 if (n.Length >= 2 && !byName.ContainsKey(n)) byName[n] = g;
             }
-            var namesLongestFirst = byName.Keys.OrderByDescending(k => k.Length).ToList();
             var byId = games.GroupBy(g => g.Id).ToDictionary(x => x.Key, x => x.First());
             var steamById = games.Where(g => g.PluginId == SteamPluginId && !string.IsNullOrEmpty(g.GameId)).GroupBy(g => g.GameId).ToDictionary(x => x.Key, x => x.First());
             var index = CaptureIndex();
@@ -568,15 +567,20 @@ namespace KippixHelper
             string src;
             List<PlaySession> sessions = new List<PlaySession>();
             try { sessions = LoadSessions(out src).Where(x => x.Seconds > 0).ToList(); } catch (Exception) { }
+            var played = new SessionTimes(sessions);
 
-            Action<string, Guid, bool> addFile = (path, forced, nameFromFolder) =>
+            Action<string, FileInfo, Guid, bool> addFile = (path, fi, forced, nameFromFolder) =>
             {
                 if (files.ContainsKey(path)) return;
                 string ext = Path.GetExtension(path).ToLowerInvariant();
                 bool video = VideoExts.Contains(ext);
                 if (!video && !PhotoExts.Contains(ext)) return;
-                FileInfo fi;
-                try { fi = new FileInfo(path); if ((fi.Attributes & FileAttributes.Hidden) != 0 || fi.Length == 0) return; } catch (Exception) { return; }
+                try
+                {
+                    fi = ListedOrAsked(path, fi);
+                    if ((fi.Attributes & FileAttributes.Hidden) != 0 || fi.Length == 0) return;
+                }
+                catch (Exception) { return; }
                 var gf = new GalleryFile { Path = path, IsVideo = video, Date = fi.LastWriteTime, Size = fi.Length };
                 Game game = null;
                 string sid;
@@ -586,7 +590,7 @@ namespace KippixHelper
                 if (game == null)
                 {
                     // taken while a game was running
-                    var s = sessions.FirstOrDefault(x => gf.Date >= x.Start.AddSeconds(-30) && gf.Date <= x.Start.AddSeconds(x.Seconds + 120));
+                    var s = played.At(gf.Date);
                     if (s != null && Guid.TryParse(s.GameId, out gid)) byId.TryGetValue(gid, out game);
                 }
                 if (game == null)
@@ -594,8 +598,8 @@ namespace KippixHelper
                     // the name: NVIDIA puts clips in a folder named after the game; the overlay and Game Bar start the file name with it
                     string folder = Path.GetFileName(Path.GetDirectoryName(path) ?? "");
                     string fromFile = StripCaptureDate(Path.GetFileNameWithoutExtension(path));
-                    game = MatchGame(NormName(fromFile), byName, namesLongestFirst);
-                    if (game == null && nameFromFolder) game = MatchGame(NormName(folder), byName, namesLongestFirst);
+                    game = MatchGame(NormName(fromFile), byName);
+                    if (game == null && nameFromFolder) game = MatchGame(NormName(folder), byName);
                 }
                 if (game != null) { gf.GameId = game.Id; gf.GameName = game.Name; }
                 files[path] = gf;
@@ -604,7 +608,7 @@ namespace KippixHelper
             string shots, clipsText;
             List<string> clips;
             OverlayFolders(out shots, out clips, out clipsText);
-            ScanFolder(shots, 2, p => addFile(p, Guid.Empty, false));
+            ScanFolder(shots, 2, (p, fi) => addFile(p, fi, Guid.Empty, false));
             string videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
             Dictionary<string, Game> byFolder = null;
             foreach (string c in clips)
@@ -622,7 +626,7 @@ namespace KippixHelper
                         foreach (string d in gameDirs)
                         {
                             string leaf = Path.GetFileName(d);
-                            var g = MatchGame(NormName(leaf), byName, namesLongestFirst);
+                            var g = MatchGame(NormName(leaf), byName);
                             if (g == null)
                             {
                                 // (0.99.53) NVIDIA names the folder after the game's program or install folder ("P5R" for
@@ -633,22 +637,63 @@ namespace KippixHelper
                             if (g != null)
                             {
                                 Guid id = g.Id;
-                                ScanFolder(d, 1, p => addFile(p, id, true));
+                                ScanFolder(d, 1, (p, fi) => addFile(p, fi, id, true));
                                 continue;
                             }
                             // a folder with a clip the overlay saved in it (it knows which game that was)
                             string pre = d.TrimEnd('\\') + "\\";
                             if (idxCopy.Keys.Any(k => k.StartsWith(pre, StringComparison.OrdinalIgnoreCase)))
-                                ScanFolder(d, 1, p => addFile(p, Guid.Empty, false));
+                                ScanFolder(d, 1, (p, fi) => addFile(p, fi, Guid.Empty, false));
                         }
                     }
                     catch (Exception) { }
                 }
-                else ScanFolder(c, 1, p => addFile(p, Guid.Empty, false));
+                else ScanFolder(c, 1, (p, fi) => addFile(p, fi, Guid.Empty, false));
             }
             if (settings.GallerySteam) ScanSteamScreenshots(steamById, addFile);
-            foreach (string f in settings.GalleryFolders.ToList()) ScanFolder(f, 2, p => addFile(p, Guid.Empty, true));
+            foreach (string f in settings.GalleryFolders.ToList()) ScanFolder(f, 2, (p, fi) => addFile(p, fi, Guid.Empty, true));
             return files.Values.ToList();
+        }
+
+        /// <summary>Finds the first listed session a capture was taken in, without going through them all.</summary>
+        private class SessionTimes
+        {
+            private readonly List<PlaySession> all;
+            private readonly int[] order;       // by start → place in the list
+            private readonly long[] from, to, latest;   // latest: the last end among this start and the earlier ones
+
+            public SessionTimes(List<PlaySession> sessions)
+            {
+                all = sessions;
+                int n = all.Count;
+                from = new long[n];
+                to = new long[n];
+                latest = new long[n];
+                var places = new int[n];
+                try
+                {
+                    for (int i = 0; i < n; i++) { places[i] = i; from[i] = From(all[i]).Ticks; to[i] = To(all[i]).Ticks; }
+                }
+                catch (ArgumentOutOfRangeException) { return; }   // a length no date can hold: At goes one by one
+                Array.Sort(from, places);
+                for (int i = 0; i < n; i++) latest[i] = i == 0 ? to[places[0]] : Math.Max(latest[i - 1], to[places[i]]);
+                order = places;
+            }
+
+            private static DateTime From(PlaySession s) { return s.Start.AddSeconds(-30); }
+            private static DateTime To(PlaySession s) { return s.Start.AddSeconds(s.Seconds + 120); }
+
+            public PlaySession At(DateTime date)
+            {
+                if (order == null) return all.FirstOrDefault(s => date >= From(s) && date <= To(s));
+                long t = date.Ticks;
+                int lo = 0, hi = from.Length;
+                while (lo < hi) { int mid = (lo + hi) / 2; if (from[mid] <= t) lo = mid + 1; else hi = mid; }
+                int first = int.MaxValue;
+                for (int i = lo - 1; i >= 0 && latest[i] >= t; i--)
+                    if (order[i] < first && to[order[i]] >= t) first = order[i];
+                return first == int.MaxValue ? null : all[first];
+            }
         }
 
         /// <summary>(0.99.53) Installed games by their install folder's name and their programs' names ("p5r" → Persona 5 Royal).</summary>
@@ -677,12 +722,18 @@ namespace KippixHelper
             return map;
         }
 
-        private static void ScanFolder(string dir, int depth, Action<string> add)
+        /// <summary>The folder listing's date and size; the file is asked when it lists 0 bytes (a clip being saved) or the path may not open.</summary>
+        private static FileInfo ListedOrAsked(string path, FileInfo listed)
+        {
+            return listed.Length == 0 || path.Length >= 260 || path.Contains(" \\") ? new FileInfo(path) : listed;
+        }
+
+        private static void ScanFolder(string dir, int depth, Action<string, FileInfo> add)
         {
             try
             {
                 if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
-                foreach (string f in Directory.EnumerateFiles(dir)) add(f);
+                foreach (var fi in new DirectoryInfo(dir).EnumerateFiles()) add(Path.Combine(dir, fi.Name), fi);
                 if (depth <= 0) return;
                 foreach (string d in Directory.EnumerateDirectories(dir))
                 {
@@ -694,7 +745,7 @@ namespace KippixHelper
         }
 
         /// <summary>Steam's screenshots: userdata › you › 760 › remote › app id › screenshots.</summary>
-        private static void ScanSteamScreenshots(Dictionary<string, Game> steamById, Action<string, Guid, bool> add)
+        private static void ScanSteamScreenshots(Dictionary<string, Game> steamById, Action<string, FileInfo, Guid, bool> add)
         {
             try
             {
@@ -714,7 +765,7 @@ namespace KippixHelper
                         if (!Directory.Exists(shots)) continue;
                         Game g;
                         Guid id = steamById.TryGetValue(Path.GetFileName(app), out g) ? g.Id : Guid.Empty;
-                        try { foreach (string f in Directory.EnumerateFiles(shots, "*.jpg")) add(f, id, false); } catch (Exception) { }
+                        try { foreach (var fi in new DirectoryInfo(shots).EnumerateFiles("*.jpg")) add(Path.Combine(shots, fi.Name), fi, id, false); } catch (Exception) { }
                     }
                 }
             }
@@ -738,14 +789,14 @@ namespace KippixHelper
             return sb.ToString();
         }
 
-        private static Game MatchGame(string norm, Dictionary<string, Game> byName, List<string> longestFirst)
+        private static Game MatchGame(string norm, Dictionary<string, Game> byName)
         {
             if (string.IsNullOrEmpty(norm) || norm.Length < 2) return null;
             Game g;
             if (byName.TryGetValue(norm, out g)) return g;
-            // the file name starts with the game's name ("Hades II 2026-...")
-            foreach (string n in longestFirst)
-                if (n.Length >= 4 && norm.StartsWith(n, StringComparison.Ordinal)) return byName[n];
+            // the file name starts with the game's name ("Hades II 2026-..."): the longest one wins
+            for (int len = norm.Length - 1; len >= 4; len--)
+                if (byName.TryGetValue(norm.Substring(0, len), out g)) return g;
             return null;
         }
 
