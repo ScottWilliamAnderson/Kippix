@@ -510,10 +510,10 @@ namespace KippixHelper
                     string name = path;
                     try { name = new Uri(path).AbsolutePath; } catch (Exception) { }
                     temp = MetadataTempFile(name);
-                    using (var wc = new WebClient())
+                    using (var wc = new KippixShared.QuickWebClient())
                     {
                         wc.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0";
-                        wc.DownloadFile(path, temp);
+                        wc.DownloadWhole(path, temp);
                     }
                     return new FileInfo(temp).Length > 0 ? api.Database.AddFile(temp, gameId) : null;
                 }
