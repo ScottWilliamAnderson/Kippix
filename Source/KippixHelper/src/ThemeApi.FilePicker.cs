@@ -102,7 +102,7 @@ namespace KippixHelper
         private readonly Stack<string> pickerCameFrom = new Stack<string>();   // to put the highlight back on the folder you left
 
         private const int PickerFirst = 20, PickerSlice = 4, PickerAhead = 6;
-        private List<PickRow> pickerFull = new List<PickRow>();   // every row of the folder; PickerRows is the start of it while it fills
+        private List<PickRow> pickerFull = new List<PickRow>();
         private DispatcherTimer pickerFill;   // made on first use: ui is null in the constructor
 
         private bool PickerFilling { get { return openPanel == "options" && optionsPage == "picker" && PickerRows.Count < pickerFull.Count; } }
@@ -112,13 +112,12 @@ namespace KippixHelper
             for (int i = PickerRows.Count; i < count && i < pickerFull.Count; i++) PickerRows.Add(pickerFull[i]);
         }
 
-        /// <summary>The rest of a long folder, a few rows at a time, only while the picker is showing (asked whenever the panel or its page changes).</summary>
         private void PickerFillFollow()
         {
             if (!PickerFilling || ui == null) { if (pickerFill != null) pickerFill.Stop(); return; }
             if (pickerFill == null)
             {
-                // ApplicationIdle: after the calls that place the highlight (ContextIdle)
+                // ApplicationIdle: after highlight placement (ContextIdle)
                 pickerFill = new DispatcherTimer(DispatcherPriority.ApplicationIdle, ui) { Interval = TimeSpan.FromMilliseconds(10) };
                 pickerFill.Tick += (s, e) =>
                 {
@@ -129,16 +128,13 @@ namespace KippixHelper
             pickerFill.Start();
         }
 
-        /// <summary>
-        /// Up / Down: straight to the next row, with the rows after it there first while the folder is still filling. (WPF's own
-        /// search measures every row again for each row it looks at: most of a second a press with 300 of them.)
-        /// </summary>
+        // Direct step avoids WPF MoveFocus re-measuring every row on each press
         private bool PickerStep(FrameworkElement from, int dir)
         {
             int i = openPanel == "options" && optionsPage == "picker" && from != null ? pickerFull.IndexOf(from.DataContext as PickRow) : -1;
             if (i < 0) return false;
             do i += dir; while (i >= 0 && i < pickerFull.Count && !pickerFull[i].IsRow);
-            if (i < 0 || i >= pickerFull.Count) return true;   // the first / last row: stay on it
+            if (i < 0 || i >= pickerFull.Count) return true;
             if (PickerFilling) { FillPickerTo(i + 1 + PickerAhead); from.UpdateLayout(); }
             var list = UiTools.FindByName(Application.Current.MainWindow, "KX_PickerList") as ItemsControl;
             var row = list != null ? UiTools.FindChild<ButtonBase>(list.ItemContainerGenerator.ContainerFromIndex(i)) : null;
@@ -192,7 +188,6 @@ namespace KippixHelper
             {
                 pickerFull.Add(new PickRow { Text = Loc("LOC_KX_PickerCantOpen", "This folder can't be opened."), Sub = ex.Message, Icon = "info", IsInfo = true });
             }
-            // up to the folder you came back from, so the highlight can land on it
             int at = focusPath != null ? pickerFull.FindIndex(r => string.Equals(r.Key, focusPath, StringComparison.OrdinalIgnoreCase)) : -1;
             var target = at >= 0 ? pickerFull[at] : null;
             FillPickerTo(Math.Max(PickerFirst, at + 1 + PickerAhead));
@@ -258,7 +253,7 @@ namespace KippixHelper
                                          Command = new RelayCommand(_ => PickerUp()) });
 
             var folder = new DirectoryInfo(pickerPath);
-            var entries = (pickerFolders ? folder.EnumerateDirectories() : folder.EnumerateFileSystemInfos())   // (one read of the folder for both)
+            var entries = (pickerFolders ? folder.EnumerateDirectories() : folder.EnumerateFileSystemInfos())
                 .Where(x => (x.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0).ToList();
             var dirs = entries.OfType<DirectoryInfo>()
                 .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).Take(500).ToList();
