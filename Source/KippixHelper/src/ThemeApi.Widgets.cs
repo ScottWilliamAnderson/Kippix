@@ -1235,7 +1235,14 @@ namespace KippixHelper
 
         private List<PlaySession> LoadSessions(out string source, int days)
         {
-            source = "";
+            var list = GameActivitySessions(days, false);
+            source = list.Count > 0 ? "GameActivity" : "";
+            return list.Count > 0 ? list : OwnSessions();
+        }
+
+        /// <summary>GameActivity's sessions; with anyOnly, stops at the first file that has one (newest file first).</summary>
+        private List<PlaySession> GameActivitySessions(int days, bool anyOnly)
+        {
             var list = new List<PlaySession>();
             try
             {
@@ -1244,8 +1251,11 @@ namespace KippixHelper
                 {
                     var since = DateTime.Now.AddDays(-days);
                     var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-                    foreach (var f in new DirectoryInfo(dir).GetFiles("*.json").Where(f => f.LastWriteTime >= since))
+                    var files = new DirectoryInfo(dir).GetFiles("*.json").Where(f => f.LastWriteTime >= since);
+                    if (anyOnly) files = files.OrderByDescending(f => f.LastWriteTime);
+                    foreach (var f in files)
                     {
+                        if (anyOnly && list.Count > 0) break;
                         try
                         {
                             var root = js.DeserializeObject(File.ReadAllText(f.FullName)) as Dictionary<string, object>;
@@ -1269,10 +1279,16 @@ namespace KippixHelper
                         }
                         catch (Exception) { }
                     }
-                    if (list.Count > 0) { source = "GameActivity"; return list; }
                 }
             }
             catch (Exception ex) { logger.Warn("Kippix: GameActivity: " + ex.Message); }
+            return list;
+        }
+
+        /// <summary>The sessions this add-on recorded (sessions.json).</summary>
+        private List<PlaySession> OwnSessions()
+        {
+            var list = new List<PlaySession>();
             try
             {
                 lock (sessionLock)
@@ -1309,8 +1325,17 @@ namespace KippixHelper
                 }
             }
             catch (Exception) { }
-            string src;
-            return LoadSessions(out src).Where(s => string.Equals(s.GameId, gameId.ToString(), StringComparison.OrdinalIgnoreCase)).ToList();
+            // no file: GameActivity has nothing for this game, and ours only count while it has no sessions at all
+            string id = gameId.ToString();
+            if (!OwnSessionsMention(id) || GameActivitySessions(400, true).Count > 0) return new List<PlaySession>();
+            return OwnSessions().Where(s => string.Equals(s.GameId, id, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        /// <summary>Is this game in sessions.json at all? (a text search: far cheaper than parsing it)</summary>
+        private bool OwnSessionsMention(string id)
+        {
+            try { lock (sessionLock) return File.Exists(SessionsFile) && File.ReadAllText(SessionsFile).IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0; }
+            catch (Exception) { return false; }
         }
 
         /// <summary>A game stopped: remember the session (unless GameActivity does that already, or you turned it off).</summary>
