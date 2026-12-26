@@ -1416,6 +1416,7 @@ namespace KippixHelper
                 if (fe != null) FillPageThrough(fe.DataContext as PageTile);
                 var panel = UiTools.FindByName(Application.Current.MainWindow, PanelElement(openPanel));
                 if (panel == null || !panel.IsAncestorOf(focused)) return;
+                if (fe != null) FillRowsThrough(fe.DataContext as PageRow);
 
                 FocusNavigationDirection dir = e.Key == Key.Up ? FocusNavigationDirection.Up
                                              : e.Key == Key.Down ? FocusNavigationDirection.Down
