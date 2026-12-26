@@ -44,6 +44,7 @@ namespace KippixHelper
             req.Accept = accept ?? "application/vnd.github+json";
             req.Timeout = 30000;
             req.ReadWriteTimeout = 60000;
+            req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             req.Headers["X-GitHub-Api-Version"] = "2022-11-28";
             if (!string.IsNullOrEmpty(token)) req.Headers["Authorization"] = "Bearer " + token;
             if (body != null)

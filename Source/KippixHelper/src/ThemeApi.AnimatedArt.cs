@@ -337,7 +337,7 @@ namespace KippixHelper
 
         private object SgdbGet(string key, string path)
         {
-            using (var web = new WebClient())
+            using (var web = new KippixWebClient())
             {
                 web.Headers[HttpRequestHeader.UserAgent] = "Kippix";
                 web.Headers[HttpRequestHeader.Authorization] = "Bearer " + key;

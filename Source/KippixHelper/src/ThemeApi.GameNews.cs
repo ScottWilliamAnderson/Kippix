@@ -299,7 +299,7 @@ namespace KippixHelper
         // Players online now
         // =====================================================================
 
-        private class PlayersCacheEntry { public DateTime At; public long Count; }
+        private class PlayersCacheEntry { public DateTime Until; public long Count; }
         private static readonly Dictionary<string, PlayersCacheEntry> playersCache = new Dictionary<string, PlayersCacheEntry>();
         private string detPlayersText = "";
         private int playersGen;
@@ -320,23 +320,9 @@ namespace KippixHelper
             if (appId == null) { SetPlayers(0); return; }
             PlayersCacheEntry hit;
             lock (playersCache) playersCache.TryGetValue(appId, out hit);
-            if (hit != null && (DateTime.UtcNow - hit.At).TotalMinutes < 5) { SetPlayers(hit.Count); return; }
             SetPlayers(hit != null ? hit.Count : 0);   // (the last count while the new one comes)
             var id = g.Id;
-            KippixShared.SafeWork.Queue(_ =>
-            {
-                long count = -1;
-                try
-                {
-                    var root = StoreJson("https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=" + Uri.EscapeDataString(appId)) as Dictionary<string, object>;
-                    var resp = Dig(root, "response") as Dictionary<string, object>;
-                    if (resp != null) count = FNum(resp, "result") == 1 ? FNum(resp, "player_count") : 0;
-                }
-                catch (Exception ex) { logger.Info("Kippix: players online for " + appId + " couldn't be read: " + ex.Message); }
-                if (count < 0) return;
-                lock (playersCache) playersCache[appId] = new PlayersCacheEntry { At = DateTime.UtcNow, Count = count };
-                OnUi(() => { if (my == playersGen && StillShowing(id)) SetPlayers(count); });
-            });
+            PlayersCountAsync(appId, count => { if (count >= 0 && my == playersGen && StillShowing(id)) SetPlayers(count); });
         }
     }
 }

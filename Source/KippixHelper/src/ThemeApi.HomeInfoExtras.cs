@@ -177,7 +177,7 @@ namespace KippixHelper
                     if (count >= 0) { playersTries = 0; SetHomeExtras(PlayersText(count), null); return; }
                     // (0.99.4) Steam didn't answer (at start-up the network can still be waking): the dash goes, and it's asked again
                     SetHomeExtras("", null);
-                    if (++playersTries <= 4) HomeExtrasRetry(my, 5000 * playersTries);
+                    if (count == PlayersNotAsked || ++playersTries <= 4) HomeExtrasRetry(my, Math.Max(5000 * playersTries, PlayersQuietMs()));
                 });
             }
             if (settings.InfoFriends)
@@ -276,6 +276,7 @@ namespace KippixHelper
             if (playersBootChecks >= 15 || !IsFullscreen || !settings.InfoPlayers) return;
             if ((DateTime.Now - playersBootLast).TotalSeconds < 2) return;
             playersBootLast = DateTime.Now;
+            if (PlayersQuietMs() > 0) return;
             var g = SelectedGameNow();
             if (g == null) return;
             string dash = Loc("LOC_KX_PlayersWait", "– playing now");
@@ -310,24 +311,54 @@ namespace KippixHelper
             t.Start();
         }
 
-        /// <summary>The number playing now (from the cache when it's under 5 minutes old); -1 when Steam couldn't be asked.</summary>
+        // offline: Steam is left alone for 10 s, then 20, 40 and 60 (or until the network changes), whichever game it's for
+        private const long PlayersNotAsked = -2;
+        private static DateTime playersQuietUntil = DateTime.MinValue;   // these three: under playersCache's lock
+        private static int playersMisses, playersQuietNet;
+
+        private static int PlayersQuietMs()
+        {
+            lock (playersCache) return playersQuietNet != WebHosts.Changes ? 0 : (int)Math.Max(0, (playersQuietUntil - DateTime.UtcNow).TotalMilliseconds);
+        }
+
+        private static void PlayersAsked(bool answered)
+        {
+            lock (playersCache)
+            {
+                if (answered) { playersMisses = 0; playersQuietUntil = DateTime.MinValue; return; }
+                if (DateTime.UtcNow < playersQuietUntil && playersQuietNet == WebHosts.Changes) return;   // (asked at the same time as the last miss)
+                playersQuietNet = WebHosts.Changes;
+                playersQuietUntil = DateTime.UtcNow.AddSeconds(Math.Min(60, 10 << Math.Min(playersMisses++, 3)));
+            }
+        }
+
+        /// <summary>The number playing now (from the cache when it's under 5 minutes old; 0 for a day when Steam has no such
+        /// game); -1 when Steam couldn't be asked, PlayersNotAsked while offline.</summary>
         private void PlayersCountAsync(string appId, Action<long> done)
         {
             PlayersCacheEntry hit;
             lock (playersCache) playersCache.TryGetValue(appId, out hit);
-            if (hit != null && (DateTime.UtcNow - hit.At).TotalMinutes < 5) { done(hit.Count); return; }
+            if (hit != null && DateTime.UtcNow < hit.Until) { done(hit.Count); return; }
+            if (PlayersQuietMs() > 0) { done(PlayersNotAsked); return; }
             KippixShared.SafeWork.Queue(_ =>
             {
                 long count = -1;
+                double minutes = 5;
                 try
                 {
                     var root = StoreJson("https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=" + Uri.EscapeDataString(appId)) as Dictionary<string, object>;
                     var resp = Dig(root, "response") as Dictionary<string, object>;
                     if (resp != null) count = FNum(resp, "result") == 1 ? FNum(resp, "player_count") : 0;
                 }
-                catch (Exception ex) { logger.Info("Kippix: players online for " + appId + " couldn't be read: " + ex.Message); }
+                catch (Exception ex)
+                {
+                    logger.Info("Kippix: players online for " + appId + " couldn't be read: " + ex.Message);
+                    if (KippixWebClient.NotThere(ex)) { count = 0; minutes = 24 * 60; }
+                    else if (KippixWebClient.NoAnswer(ex)) PlayersAsked(false);
+                }
                 if (count < 0) { OnUi(() => done(-1)); return; }
-                lock (playersCache) playersCache[appId] = new PlayersCacheEntry { At = DateTime.UtcNow, Count = count };
+                PlayersAsked(true);
+                lock (playersCache) playersCache[appId] = new PlayersCacheEntry { Until = DateTime.UtcNow.AddMinutes(minutes), Count = count };
                 OnUi(() => done(count));
             });
         }

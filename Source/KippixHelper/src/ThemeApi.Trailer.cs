@@ -368,9 +368,14 @@ namespace KippixHelper
             KippixShared.SafeWork.Queue(_ =>
             {
                 TrailerFiles files = null;
+                bool dropped = false;
                 try { files = GetSteamTrailer(appId, cacheDir); }
-                catch (Exception ex) { logger.Warn("Kippix: Steam trailer for " + appId + " failed: " + ex.Message); }
-                lock (steamTrailers) steamTrailers[appId] = files;
+                catch (Exception ex)
+                {
+                    dropped = ex is WebException && !KippixWebClient.NotThere(ex);
+                    logger.Warn("Kippix: Steam trailer for " + appId + " failed: " + ex.Message);
+                }
+                if (!dropped) lock (steamTrailers) steamTrailers[appId] = files;   // a dropped connection isn't "no trailer": tried again next time
                 List<Action<TrailerFiles>> callbacks;
                 lock (trailerWaiters)
                 {
@@ -820,19 +825,12 @@ namespace KippixHelper
             {
                 var t = new Thread(() =>
                 {
-                    using (var web = new WebClient())
+                    while (true)
                     {
-                        while (true)
-                        {
-                            int i = Interlocked.Increment(ref next);
-                            if (i >= urls.Count || failed != null) return;
-                            try
-                            {
-                                web.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 Kippix";
-                                parts[i] = web.DownloadData(urls[i]);
-                            }
-                            catch (Exception ex) { failed = ex; return; }
-                        }
+                        int i = Interlocked.Increment(ref next);
+                        if (i >= urls.Count || failed != null) return;
+                        try { parts[i] = TrailerWeb(web => web.DownloadData(urls[i])); }
+                        catch (Exception ex) { failed = ex; return; }
                     }
                 }) { IsBackground = true };
                 t.Start();
@@ -885,23 +883,32 @@ namespace KippixHelper
             return null;
         }
 
+        // as many as the connections to one host: queued inside .NET instead, the wait would count against the timeout
+        private static readonly SemaphoreSlim trailerSlots = new SemaphoreSlim(12);
+
+        private static T TrailerWeb<T>(Func<WebClient, T> get)
+        {
+            trailerSlots.Wait();
+            try
+            {
+                using (var web = new KippixWebClient(15000, 20000))
+                {
+                    web.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 Kippix";
+                    web.Encoding = System.Text.Encoding.UTF8;
+                    return get(web);
+                }
+            }
+            finally { trailerSlots.Release(); }
+        }
+
         private static string Download(string url)
         {
-            using (var web = new WebClient())
-            {
-                web.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 Kippix";
-                web.Encoding = System.Text.Encoding.UTF8;
-                return web.DownloadString(url);
-            }
+            return TrailerWeb(web => web.DownloadString(url));
         }
 
         private static void DownloadTo(string url, string file)
         {
-            using (var web = new WebClient())
-            {
-                web.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 Kippix";
-                web.DownloadFile(url.Replace("http://", "https://"), file + ".part");
-            }
+            TrailerWeb(web => { web.DownloadFile(url.Replace("http://", "https://"), file + ".part"); return true; });
             if (File.Exists(file)) File.Delete(file);
             File.Move(file + ".part", file);
         }
