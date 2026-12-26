@@ -430,6 +430,8 @@ namespace KippixHelper
         {
             lastSelectAt = DateTime.Now;   // (the start-up black screen waits for the background to settle)
             PreviewSelectionChanged();
+            BgDriveTick();
+            try { LogoShowNow(); } catch (Exception) { }
             try { LogoBalanceApply(); } catch (Exception) { }   // the logo's box for this game (ThemeApi.LogoBalance.cs)
             if (Running.Any) Notify("DetPlaySwitches");   // (issue #11) the game page's Play button reads "Switch to" for a game that's running
             try { LiveSelectionChanged(); } catch (Exception) { }   // live backgrounds / animated art (ThemeApi.LiveBackground.cs)

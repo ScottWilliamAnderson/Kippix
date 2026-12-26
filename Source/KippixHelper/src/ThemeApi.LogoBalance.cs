@@ -193,15 +193,18 @@ namespace KippixHelper
         // Playnite's whole window on every move along the row
         private List<ContentControl> logoFound;
         private string logoFoundFor;
+        private DateTime logoFoundAt;
 
         private List<ContentControl> LogoControlsNow(Window win)
         {
             string key = detailsOpen + "|" + (openPanel ?? "") + "|" + LayoutNow;
-            if (logoFound != null && logoFoundFor == key && logoFound.Count > 0 && logoFound.TrueForAll(c => c.IsLoaded && PresentationSource.FromVisual(c) != null)) return logoFound;
+            if (logoFound != null && logoFoundFor == key && (logoFound.Count > 0 ? logoFound.TrueForAll(c => c.IsLoaded && PresentationSource.FromVisual(c) != null)
+                : (DateTime.Now - logoFoundAt).TotalSeconds < 1.5)) return logoFound;
             var found = new List<ContentControl>();
             LogoControls(win, found);
             logoFound = found;
             logoFoundFor = key;
+            logoFoundAt = DateTime.Now;
             return found;
         }
 
@@ -222,6 +225,22 @@ namespace KippixHelper
 
         /// <summary>Home settings › Logo, game info & button hints › "Same size logos" (off by default): the switch for LogoBalance.</summary>
         public bool LogoBalance { get { return settings.LogoBalance; } set { if (SetSetting(ref settings.LogoBalance, value)) { Notify("LogoBalance"); try { LogoBalanceApply(); } catch (Exception) { } } } }
+
+        // Extra Metadata Loader restarts a 950 ms fade on every move, so logos were barely visible while scrolling
+        private void LogoShowNow()
+        {
+            if (!IsFullscreen) return;
+            var win = Application.Current != null ? Application.Current.MainWindow : null;
+            if (win == null) return;
+            foreach (var cc in LogoControlsNow(win))
+            {
+                var loader = cc.Content as FrameworkElement;
+                var img = loader != null ? loader.FindName("LogoImage") as Image : null;
+                if (img == null) continue;
+                img.BeginAnimation(UIElement.OpacityProperty, null);
+                img.Opacity = 1;
+            }
+        }
 
         /// <summary>From the tick, and at once when another game is selected: the logo controls on screen get this game's box.</summary>
         private void LogoBalanceApply()
