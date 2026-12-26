@@ -15,6 +15,7 @@
 | `perf/skip-idle-switch-stalls` | Skips unneeded extra-row rebuilds, closed game-page blank scans, and hidden home video behind Mosaic | not reported yet |
 | `feat/cast-screen` | Quick settings: Cast screen row opens the Windows wireless display flyout in Xbox FSE | not reported yet |
 | `feat/links-addon` | KippixLinks, a separate add-on that puts my own links in the top bar | stays here |
+| `perf/10wh-*` | 37 performance branches covering UI stalls, startup/scan caches, idle CPU, HTTP timeouts/gzip, memory caps, and async KippixLinks saves (PRs #23–#59) | not reported yet |
 
 Upstream v1.2.0 took `perf/tile-corners-cached` ([issue 86](https://github.com/Kipping0/Kippix/issues/86)), `fix/picture-cache-by-size` ([issue 87](https://github.com/Kipping0/Kippix/issues/87)) and `fix/play-sleep-other-game-running`, so those three are dropped from `sax`. Upstream's `v1.2.0` commit (`5b40411`) accidentally nested the files under `Source/Source/`, so `v1.2.0-unpacked` restores them to the repo root until upstream fixes the tree.
 
