@@ -252,6 +252,24 @@ namespace KippixHelper
                     catch (Exception ex) { logger.Warn("Kippix: menu theme reset: " + ex.Message); }
                 }), DispatcherPriority.ApplicationIdle);
 
+            if (IsFullscreen && !settings.GlowAccentMigrated)
+                ui.BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        settings.GlowAccentMigrated = true;
+                        if (settings.LookPack == "builtin:kippix" && settings.Look != null
+                            && string.Equals(settings.Look.GlowColor, "#FFFFFF", StringComparison.OrdinalIgnoreCase)
+                            && string.IsNullOrEmpty(settings.Look.CardBorderColor))
+                        {
+                            settings.Look.GlowColor = "";
+                            LookSettingsSwapped();
+                        }
+                        SaveSettings();
+                    }
+                    catch (Exception ex) { logger.Warn("Kippix: glow migration: " + ex.Message); }
+                }), DispatcherPriority.ApplicationIdle);
+
             // (0.94) once: the game page back to how Kippix comes, and its presets cleared (Design 1 and 2 start from it); Undo reset brings the old one back
             if (IsFullscreen && !settings.GameReset094)
                 ui.BeginInvoke(new Action(() =>
