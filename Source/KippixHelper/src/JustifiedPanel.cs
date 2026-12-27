@@ -29,8 +29,7 @@ namespace KippixHelper
         private static readonly ILogger logger = LogManager.GetLogger();
         private const double MinAspect = 0.5, MaxAspect = 1.6, DefaultAspect = 2.0 / 3.0;   // (a banner is cropped to 1.6 : 1, never wider)
         private const double MaxStretch = 1.3, MinSqueeze = 0.8;   // how far a row's tiles go from their pictures' shapes to fill the width
-        private const int BufferRows = 2;           // rows kept made above and below the ones in view
-        private const int AheadPerPass = 4;         // tiles made ahead in one idle pass
+        private const double AheadMs = 10, AheadMsSliding = 4;
 
         /// <summary>Called for every new panel (the list makes one from its template whenever it's rebuilt): the helper sets it up here.</summary>
         public static Action<JustifiedPanel> Setup;
@@ -94,6 +93,7 @@ namespace KippixHelper
         public int VisibleRows { get { return Math.Max(1, (int)Math.Floor((viewport.Height - bottomRoom + 1) / RowH)); } }
         /// <summary>The first row in view.</summary>
         public int TopRow { get { return (int)Math.Round(offset / RowH); } }
+        private int BufferRows { get { return Math.Max(2, VisibleRows); } }
 
         private double RowH { get { return Math.Max(marginY + 20, Math.Round(rowHeight)); } }
 
@@ -289,7 +289,7 @@ namespace KippixHelper
             if (gen == null) return;
             if (size != viewport) { viewport = size; keepAnchorInView = true; InvalidateScroll(); }
             var icg = owner.ItemContainerGenerator;
-            if (resetPending) DropPooled(children);             // (a new set of games: the generator has forgotten the tiles it had been given back)
+            if (resetPending) { DropPooled(children); unseen.Clear(); fresh.Clear(); }             // (a new set of games: the generator has forgotten the tiles it had been given back)
             DropDeadChildren(children, icg);
             SeedMargins();
             ReadTileMargins(children);
@@ -324,17 +324,18 @@ namespace KippixHelper
                 if (highlight >= 0 && highlight < n && icg.ContainerFromIndex(highlight) == null) made |= Generate(gen, children, highlight, highlight);
                 // two rows either side: kept, and made a few tiles at a time when there's nothing else to do (the nearest first),
                 // so a row is already there when it scrolls in
-                int b0 = Math.Max(0, r0 - BufferRows), b1 = Math.Min(rows.Count - 1, r1 + BufferRows);
+                int b0 = Math.Max(0, r0 - BufferRows), b1 = Math.Min(rows.Count - 1, r1 + BufferRows), forward = lastMove < 0 ? -1 : 1;
                 keepFirst = rows[b0].First;
                 keepLast = rows[b1].First + rows[b1].Count - 1;
                 if (aheadNow)
                 {
-                    int budget = (Stopwatch.GetTimestamp() - lastScrollAt) * 1000.0 / Stopwatch.Frequency < 200 ? 1 : AheadPerPass;
-                    for (int d = 1; d <= BufferRows && budget > 0; d++)
-                    {
-                        if (r1 + d <= b1) made |= MakeMissing(gen, icg, children, rows[r1 + d], ref budget);
-                        if (r0 - d >= b0 && budget > 0) made |= MakeMissing(gen, icg, children, rows[r0 - d], ref budget);
-                    }
+                    long until = Stopwatch.GetTimestamp() + (long)((Stopwatch.GetTimestamp() < slideEnds ? AheadMsSliding : AheadMs) * Stopwatch.Frequency / 1000);
+                    foreach (int way in new[] { forward, -forward })
+                        for (int d = 1; d <= BufferRows; d++)
+                        {
+                            int r = way > 0 ? r1 + d : r0 - d;
+                            if (r >= b0 && r <= b1) made |= MakeMissing(gen, icg, children, rows[r], until);
+                        }
                 }
                 aheadNow = false;
                 bool missing = false;
@@ -387,21 +388,12 @@ namespace KippixHelper
             }), DispatcherPriority.ApplicationIdle);
         }
 
-        /// <summary>Makes the tiles of a row that aren't there yet, <paramref name="budget"/> of them at most.</summary>
-        private bool MakeMissing(IItemContainerGenerator gen, ItemContainerGenerator icg, UIElementCollection children, Row row, ref int budget)
+        /// <summary>Makes the tiles of a row that aren't there yet, while there's time.</summary>
+        private bool MakeMissing(IItemContainerGenerator gen, ItemContainerGenerator icg, UIElementCollection children, Row row, long until)
         {
             bool made = false;
-            int to = row.First + row.Count - 1;
-            int i = row.First;
-            while (i <= to && budget > 0)
-            {
-                if (icg.ContainerFromIndex(i) != null) { i++; continue; }
-                int j = i;
-                while (j < to && j - i + 1 < budget && icg.ContainerFromIndex(j + 1) == null) j++;
-                made |= Generate(gen, children, i, j);
-                budget -= j - i + 1;
-                i = j + 1;
-            }
+            for (int i = row.First; i < row.First + row.Count && Stopwatch.GetTimestamp() < until; i++)
+                if (icg.ContainerFromIndex(i) == null) made |= Generate(gen, children, i, i);
             return made;
         }
 
@@ -612,7 +604,8 @@ namespace KippixHelper
 
         private Size viewport = new Size(0, 0), extent = new Size(0, 0);
         private double offset;
-        private long lastScrollAt;
+        private long lastScrollAt, slideEnds;
+        private double lastMove;
         private readonly TranslateTransform trans = new TranslateTransform();
 
         public bool CanVerticallyScroll { get; set; }
@@ -667,10 +660,10 @@ namespace KippixHelper
         }
 
         /// <summary>Scrolls just far enough for the item's row to be in view.</summary>
-        public void ScrollToIndex(int index)
+        public void ScrollToIndex(int index, int pages = 0)
         {
             if (!modelValid) { keepAnchorInView = true; InvalidateMeasure(); return; }
-            SetVerticalOffset(OffsetShowing(index, offset));
+            SetVerticalOffset(OffsetShowing(index, Snapped(offset + pages * VisibleRows * RowH)));
         }
 
         public void SetHorizontalOffset(double newOffset) { }
@@ -682,6 +675,7 @@ namespace KippixHelper
             double moved = v - offset;
             if (Math.Abs(moved) < 0.01) return;
             offset = v;
+            lastMove = moved;
             InvalidateScroll();
             InvalidateMeasure();
             long now = Stopwatch.GetTimestamp();
@@ -692,8 +686,10 @@ namespace KippixHelper
             // (A jump further than the rows kept made has nothing to slide past: it's just there.)
             if (SmoothScroll && Math.Abs(moved) <= RowH * BufferRows + 1)
             {
-                bool run = since < 260;
-                var slide = new DoubleAnimation(trans.Y + moved, 0, new Duration(TimeSpan.FromMilliseconds(run ? Math.Max(90, Math.Min(180, since)) : 180)));
+                double full = 180 + 60 * (Math.Round(Math.Abs(moved) / RowH) - 1), length = since < 260 ? Math.Max(90, Math.Min(full, since)) : full;
+                bool run = length < full;
+                slideEnds = now + (long)(length * Stopwatch.Frequency / 1000);
+                var slide = new DoubleAnimation(trans.Y + moved, 0, new Duration(TimeSpan.FromMilliseconds(length)));
                 if (!run) slide.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
                 trans.BeginAnimation(TranslateTransform.YProperty, slide);
                 fadeRows = true;
