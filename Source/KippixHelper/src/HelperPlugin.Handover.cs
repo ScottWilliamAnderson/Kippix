@@ -61,6 +61,7 @@ namespace KippixHelper
             try { if (!string.IsNullOrWhiteSpace(g.InstallDirectory) && System.IO.Directory.Exists(g.InstallDirectory)) dir = System.IO.Path.GetFullPath(g.InstallDirectory).TrimEnd('\\') + "\\"; } catch (Exception) { }
             string appId = g.PluginId == SteamLibraryId && !string.IsNullOrEmpty(g.GameId) ? g.GameId : null;
             if (dir == null && appId == null) return false;
+            if (appId == null && OnlyEmulated(g)) return false;   // (its folder holds the ROM: the emulator would never be seen there)
             if (dir != null && dir.Length <= 4) dir = null;   // (a whole drive: no)
             HandoverFinishFor(g.Id);   // (this game held back already: that one ends first)
             var h = new Handover { Game = g, Elapsed = a.ElapsedSeconds, StoppedAt = DateTime.Now, LastAlive = DateTime.Now, StartedAt = DateTime.Now.AddSeconds(-(double)a.ElapsedSeconds - 5), Dir = dir, AppId = appId };
@@ -79,6 +80,20 @@ namespace KippixHelper
             }
             hoTimer.Start();
             logger.Info("Kippix: " + g.Name + " stopped after " + a.ElapsedSeconds + " s: watching whether a launcher hands over to the game (Steam app " + (appId ?? "-") + ", folder " + (dir ?? "-") + ")");
+            return true;
+        }
+
+        private static bool OnlyEmulated(Game g)
+        {
+            var play = g.GameActions != null ? g.GameActions.Where(x => x != null && x.IsPlayAction).ToList() : new List<GameAction>();
+            return play.Count > 0 && play.All(x => x.Type == GameActionType.Emulator);
+        }
+
+        internal bool HandoverEndIfGone(Guid id)
+        {
+            Handover h;
+            if (!hoSlots.TryGetValue(id, out h) || HandoverAlive(h)) return false;
+            HandoverFinish(h);
             return true;
         }
 
