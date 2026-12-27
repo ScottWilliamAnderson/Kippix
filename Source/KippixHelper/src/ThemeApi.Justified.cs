@@ -105,10 +105,19 @@ namespace KippixHelper
             if (libraryMoving) { p.HoldAhead = true; p.HighlightIndex = libraryLandsOn; }
             if (justRowHeight > 0) p.RowHeight = justRowHeight;
             p.EdgePadding = justEdge;
-            p.BottomRoom = JustBottomRoom;
+            p.BottomRoom = justBottomRoom;
         }
 
-        private const double JustBottomRoom = 12;      // under the last row in view, inside the list: the highlight's edge and glow
+        /// <summary>How far the highlighted card's light can be seen.</summary>
+        private double GlowRoom
+        {
+            get
+            {
+                var L = LookNow;
+                return Math.Max(34, Math.Round((L.GlowStyle == 0 ? 0 : L.GlowStyle == 2 ? L.GlowSize * 1.4 : L.GlowSize) * 1.65));
+            }
+        }
+        private double justBottomRoom = 12;            // under the last row in view, inside the list: the highlight's edge and glow
         private double justRowHeight, justEdge = 16;
         private double justLeft = 48, justTop, justBottom = 16;   // the list's own margins (CardsMargin)
 
@@ -175,18 +184,19 @@ namespace KippixHelper
             double rowH = Math.Floor((Math.Max(300, picsBottom - picsTop) + my) / rowsNow);
             double grow = settings.Look != null && settings.Look.FocusScale > 100 ? settings.Look.FocusScale / 100.0 - 1 : 0.06;
             justRowHeight = rowH;
-            justEdge = Math.Round(rowH * grow * 0.6 + 8);   // (the highlighted tile grows sideways too: room at the edges)
+            justEdge = Math.Min(Math.Round(rowH * grow * 0.6 + GlowRoom), screenW - picsRight - mx / 2);   // (the highlighted tile grows sideways too: room at the edges)
+            justBottomRoom = Math.Max(12, Math.Min(GlowRoom, Math.Floor(screenH - (picsTop - my / 2 + rowH * rowsNow))));
             if (panel != null)
             {
                 panel.RowHeight = rowH;
                 panel.EdgePadding = justEdge;
-                panel.BottomRoom = JustBottomRoom;
+                panel.BottomRoom = justBottomRoom;
                 panel.SmoothScroll = !ReduceMotionNow;
             }
             double w = Math.Round(picsRight - picsLeft + mx + justEdge * 2);
-            double h = Math.Round(rowH * rowsNow + TopRoomFor(rowH) + JustBottomRoom);
+            double h = Math.Round(rowH * rowsNow + TopRoomFor(rowH, GlowRoom) + justBottomRoom);
             justLeft = Math.Round(picsLeft - mx / 2 - justEdge);
-            justBottom = Math.Round(screenH - (picsTop - my / 2 + rowH * rowsNow) - JustBottomRoom);
+            justBottom = Math.Round(screenH - (picsTop - my / 2 + rowH * rowsNow) - justBottomRoom);
             // (the list is in the screen's part under the top bar's row, 104 high: where it starts above that, a top margin of
             // less than nothing, or WPF cuts the list off there: the highlighted tile's top edge, in the first row)
             justTop = Math.Min(0, Math.Floor(screenH - justBottom - h - 104));

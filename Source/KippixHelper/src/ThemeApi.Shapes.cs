@@ -388,7 +388,7 @@ namespace KippixHelper
             t.Shape = s;
             bool cut = CardShapes.IsCut(s);
             t.IsCut = cut;
-            t.Clip = cut ? CardShapes.Sized(s, t.Width, t.Height) : CardShapes.Rounded(t.Width, t.Height, 10);
+            t.Clip = cut ? CardShapes.Sized(s, t.Width, t.Height) : null;
             t.Outline = cut ? CardShapes.Unit(s) : null;
             Thickness tm, bm;
             HorizontalAlignment ha;

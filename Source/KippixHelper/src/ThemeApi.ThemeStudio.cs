@@ -43,8 +43,7 @@ namespace KippixHelper
         private double studioH, studioS, studioV;    // that colour as hue / saturation / brightness (kept, so the hue isn't lost at grey)
         private DispatcherTimer studioSaveTimer;
         private static Type buttonExType;
-        private Border studioCard;                   // the sample card (CARDS)
-        private ScaleTransform studioCardScale;
+        private ScaleTransform studioCardScale;      // the sample card (CARDS)
 
         // ---------------- building the rows ----------------
 
@@ -304,7 +303,6 @@ namespace KippixHelper
             studioRoot.Children.Clear();
             studioRows.Clear();
             studioSections.Clear();
-            studioCard = null;
             studioNewSection = false;
             try
             {
@@ -417,16 +415,19 @@ namespace KippixHelper
             card.RenderTransform = studioCardScale;
             var art = new Border { Background = new LinearGradientBrush(Color.FromRgb(0x3A, 0x41, 0x52), Color.FromRgb(0x16, 0x19, 0x20), 60) };
             art.SetResourceReference(Border.CornerRadiusProperty, "KX_CardCorner");
+            var bloom = new Control();
+            bloom.SetResourceReference(FrameworkElement.StyleProperty, "KX_CardBloomStyle");
+            bloom.SetResourceReference(Control.BackgroundProperty, "KX_CardGlowBrush");
+            card.Children.Add(bloom);
             card.Children.Add(art);
-            var ring = new Border { Margin = new Thickness(-3), IsHitTestVisible = false };
-            ring.SetResourceReference(Border.CornerRadiusProperty, "KX_CardRingCorner");
+            var ring = new Border { IsHitTestVisible = false };
+            ring.SetResourceReference(FrameworkElement.MarginProperty, "KX_CardEdgeMargin");
+            ring.SetResourceReference(Border.CornerRadiusProperty, "KX_CardEdgeCorner");
             ring.SetResourceReference(Border.BorderThicknessProperty, "KX_CardRingThickness");
             ring.SetResourceReference(Border.BorderBrushProperty, "KX_CardRingBrush");
             card.Children.Add(ring);
             host.Children.Add(card);
             studioRoot.Children.Add(host);
-            studioCard = ring;
-            StudioCardRefresh();
             // the highlighted game's cover on it (decoded off the UI thread, at the card's size)
             string path = lastAccentPath;
             if (!string.IsNullOrEmpty(path))
@@ -436,16 +437,6 @@ namespace KippixHelper
                     try { img = Images.Load(path, 300); } catch (Exception) { }
                     OnUi(() => { if (img != null) art.Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill }; });
                 });
-        }
-
-        private void StudioCardRefresh()
-        {
-            if (studioCard == null) return;
-            var L = LookNow;
-            Color glow = L.GlowStyle == 3 ? Colors.Black : string.IsNullOrEmpty(L.GlowColor) ? accentNow : HexOr(L.GlowColor, Colors.White);
-            double size = L.GlowStyle == 2 ? L.GlowSize * 1.4 : L.GlowSize;
-            double opacity = L.GlowStyle == 0 ? 0 : L.GlowStyle == 2 ? 0.95 : L.GlowStyle == 3 ? 0.75 : 0.5;
-            studioCard.Effect = opacity > 0 && size > 0 ? new DropShadowEffect { Color = glow, BlurRadius = size, ShadowDepth = 0, Opacity = opacity } : null;
         }
 
         private void StudioCardZoom()
@@ -637,7 +628,7 @@ namespace KippixHelper
                 LookResources(false);
                 LookAccentFollow(true);
                 if (part == "all") ApplyContrast();
-                StudioCardRefresh();
+                if (JustifiedMode && (part == "cards" || part == "all")) ApplyCardLayoutSoon();
                 if (part == "focus") StudioCardZoom();
             }
             catch (Exception ex) { logger.Warn("Kippix: Theme Studio: " + ex.Message); }

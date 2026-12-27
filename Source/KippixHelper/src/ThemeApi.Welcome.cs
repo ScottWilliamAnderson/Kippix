@@ -167,13 +167,18 @@ namespace KippixHelper
                 try
                 {
                     var win = Application.Current != null ? Application.Current.MainWindow : null;
-                    var ring = win != null ? UiTools.FindByName(win, "KX_TourCardRing") as System.Windows.Controls.Border : null;
-                    if (ring == null) return;
+                    var bloom = win != null ? UiTools.FindByName(win, "KX_TourCardBloom") as System.Windows.Controls.Control : null;
+                    if (bloom == null) return;
                     var L = LookNow;
                     Color glow = g == 3 ? Colors.Black : string.IsNullOrEmpty(L.GlowColor) ? accentNow : HexOr(L.GlowColor, Colors.White);
                     double size = (g == 2 ? L.GlowSize * 1.4 : L.GlowSize) * 1.6;   // (the card here is bigger than on the home screen)
                     double opacity = g == 0 ? 0 : g == 2 ? 0.95 : g == 3 ? 0.75 : 0.5;
-                    ring.Effect = opacity > 0 && size > 0 ? new System.Windows.Media.Effects.DropShadowEffect { Color = glow, BlurRadius = size, ShadowDepth = 0, Opacity = opacity } : null;
+                    double light = Math.Round(size * 0.35);
+                    bloom.Background = FrozenBrush(glow);
+                    bloom.Resources["KX_CardGlowOpacity"] = opacity;
+                    bloom.Resources["KX_CardBloomMargin"] = new Thickness(-light);
+                    bloom.Resources["KX_CardBloomCorner"] = new CornerRadius(L.CardCorner + light);
+                    bloom.Resources["KX_CardBloomBlur"] = size * 1.85;
                     TourCardArtPut();
                 }
                 catch (Exception) { }

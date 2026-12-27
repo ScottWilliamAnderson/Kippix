@@ -86,6 +86,28 @@
     <SolidColorBrush x:Key="KX_CardRingBrush" Color="#FFFFFFFF" />
     <sys:Double x:Key="KX_CardGlowSize">14</sys:Double>
     <sys:Double x:Key="KX_CardGlowOpacity">0.5</sys:Double>
+    <!-- the highlighted card: its edge lies 1 over the cover, its light comes from a blurred card behind it (the helper sets these from the look) -->
+    <Thickness x:Key="KX_CardEdgeMargin">-1.3</Thickness>
+    <CornerRadius x:Key="KX_CardEdgeCorner">10.15</CornerRadius>
+    <Thickness x:Key="KX_CardBloomMargin">-5</Thickness>
+    <CornerRadius x:Key="KX_CardBloomCorner">15</CornerRadius>
+    <sys:Double x:Key="KX_CardBloomBlur">26</sys:Double>
+    <ControlTemplate x:Key="KX_CardBloom" TargetType="Control">
+        <Grid>
+            <Grid.CacheMode><BitmapCache RenderAtScale="0.5" /></Grid.CacheMode>
+            <Border Margin="{DynamicResource KX_CardBloomMargin}" CornerRadius="{DynamicResource KX_CardBloomCorner}" Background="{TemplateBinding Background}" Opacity="{DynamicResource KX_CardGlowOpacity}">
+                <Border.Effect><BlurEffect Radius="{DynamicResource KX_CardBloomBlur}" RenderingBias="Performance" /></Border.Effect>
+            </Border>
+        </Grid>
+    </ControlTemplate>
+    <Style x:Key="KX_CardBloomStyle" TargetType="Control">
+        <Setter Property="Template" Value="{StaticResource KX_CardBloom}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Style.Triggers>
+            <Trigger Property="Opacity" Value="0"><Setter Property="Template" Value="{x:Null}" /></Trigger>
+        </Style.Triggers>
+    </Style>
     <SolidColorBrush x:Key="KX_BgTintBrush" Color="#00000000" />
     <SolidColorBrush x:Key="KX_PillFocusBrush" Color="#FFFFFFFF" />
 

@@ -8,6 +8,7 @@ using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -338,11 +339,17 @@ namespace KippixHelper
             LookPut("KX_CardRingCorner", L.CardCorner == D.CardCorner ? (object)null : new CornerRadius(L.CardCorner + 1), L.CardCorner.ToString(CultureInfo.InvariantCulture));
             double edge = L.CardBorder / 10.0;
             LookPut("KX_CardRingThickness", L.CardBorder == D.CardBorder ? (object)null : new Thickness(edge), L.CardBorder.ToString(CultureInfo.InvariantCulture));
+            LookPut("KX_CardEdgeMargin", new Thickness(1 - edge), L.CardBorder.ToString(CultureInfo.InvariantCulture));
+            LookPut("KX_CardEdgeCorner", new CornerRadius(Math.Max(0, L.CardCorner + edge / 2 - 1)), L.CardCorner + "|" + L.CardBorder);
             LookPut("KX_CardRingWidth", L.CardBorder == D.CardBorder ? (object)null : (object)(edge + 0.3), L.CardBorder.ToString(CultureInfo.InvariantCulture));
             double glowSize = L.GlowStyle == 2 ? L.GlowSize * 1.4 : L.GlowSize;
             double glowOpacity = L.GlowStyle == 0 ? 0 : L.GlowStyle == 2 ? 0.95 : L.GlowStyle == 3 ? 0.75 : 0.5;
             bool glowOwn = L.GlowStyle == D.GlowStyle && L.GlowSize == D.GlowSize;
             LookPut("KX_CardGlowSize", glowOwn ? (object)null : (object)glowSize, glowOwn ? "" : glowSize.ToString(CultureInfo.InvariantCulture));
+            double light = Math.Round(glowSize * 0.35);
+            LookPut("KX_CardBloomMargin", new Thickness(-light), light.ToString(CultureInfo.InvariantCulture));
+            LookPut("KX_CardBloomCorner", new CornerRadius(L.CardCorner + light), L.CardCorner + "|" + light);
+            LookPut("KX_CardBloomBlur", glowSize * 1.85, glowSize.ToString(CultureInfo.InvariantCulture));
             LookPut("KX_CardGlowOpacity", glowOwn ? (object)null : (object)glowOpacity, glowOwn ? "" : glowOpacity.ToString(CultureInfo.InvariantCulture));
 
             // rows and pills: their corners
@@ -586,21 +593,18 @@ namespace KippixHelper
             {
                 if (ReferenceEquals(s, e.OldFocus)) LookCardZoom(s as ListBoxItem, false);
             }), true);
-            EventManager.RegisterClassHandler(typeof(ListBoxItem), UIElement.GotFocusEvent, new RoutedEventHandler((s, e) =>
+            foreach (var type in new[] { typeof(ListBoxItem), typeof(ButtonBase) })
             {
-                if (ReferenceEquals(s, e.OriginalSource)) RingKeepColour(s as ListBoxItem, false);
-            }), true);
-            EventManager.RegisterClassHandler(typeof(ListBoxItem), UIElement.LostFocusEvent, new RoutedEventHandler((s, e) =>
-            {
-                if (ReferenceEquals(s, e.OriginalSource)) RingKeepColour(s as ListBoxItem, true);
-            }), true);
+                EventManager.RegisterClassHandler(type, UIElement.GotFocusEvent, new RoutedEventHandler((s, e) => { if (ReferenceEquals(s, e.OriginalSource)) RingKeepColour((Control)s, false); }), true);
+                EventManager.RegisterClassHandler(type, UIElement.LostFocusEvent, new RoutedEventHandler((s, e) => { if (ReferenceEquals(s, e.OriginalSource)) RingKeepColour((Control)s, true); }), true);
+            }
             // (0.93) the mouse (or a Steam Controller's trackpad) over a game card: it grows as the highlighted one does
             EventManager.RegisterClassHandler(typeof(ListBoxItem), UIElement.MouseEnterEvent, new MouseEventHandler((s, e) => CardHoverZoom(s as ListBoxItem, true)), true);
             EventManager.RegisterClassHandler(typeof(ListBoxItem), UIElement.MouseLeaveEvent, new MouseEventHandler((s, e) => CardHoverZoom(s as ListBoxItem, false)), true);
         }
 
         // the ring's brushes are shared by every card, so the card left behind keeps copies while its ring fades out
-        private static void RingKeepColour(ListBoxItem item, bool keep)
+        private static void RingKeepColour(Control item, bool keep)
         {
             try
             {
