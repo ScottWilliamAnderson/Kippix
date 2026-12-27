@@ -344,7 +344,7 @@ namespace KippixHelper
             }
             justMovedAt = DateTime.Now;
             justMovedTo = next;
-            JustGoTo(list, next);
+            JustGoTo(list, next, !page ? 0 : e.Key == Key.PageDown ? 1 : -1);
             return true;
         }
 
@@ -360,7 +360,7 @@ namespace KippixHelper
         private KeyboardFocusChangedEventHandler justFocusGuard;
 
         /// <summary>Scrolls a game's row in and puts the highlight on its tile; the game is selected once the highlight rests.</summary>
-        private void JustGoTo(ListBox list, int index)
+        private void JustGoTo(ListBox list, int index, int pages = 0)
         {
             if (index < 0 || index >= list.Items.Count) return;
             bool perf = JustifiedPanel.Perf;
@@ -368,7 +368,7 @@ namespace KippixHelper
             if (perf) JustPerfFrames(true);
             JustHook(list);
             justPending = list.Items[index];
-            if (justPanel != null) { justPanel.HighlightIndex = index; justPanel.ScrollToIndex(index); }
+            if (justPanel != null) { justPanel.HighlightIndex = index; justPanel.ScrollToIndex(index, pages); }
             if (perf) t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             var c = list.ItemContainerGenerator.ContainerFromIndex(index) as UIElement;
             if (c == null)
@@ -856,6 +856,7 @@ namespace KippixHelper
             {
                 var panel = justPanel;
                 if (panel == null) return;
+                justNoShadow.RemoveWhere(s => !s.IsDescendantOf(panel));
                 int n = VisualTreeHelper.GetChildrenCount(panel);
                 for (int i = 0; i < n; i++)
                 {
