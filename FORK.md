@@ -17,6 +17,10 @@
 | `feat/cast-screen` | Quick settings: Cast screen row opens the Windows wireless display flyout in Xbox FSE | not reported yet |
 | `feat/links-addon` | KippixLinks, a separate add-on that puts my own links in the top bar | stays here |
 | `perf/10wh-*`, `perf/snappy-*` | 40 performance and responsiveness branches covering UI stalls, startup/scan caches, idle CPU, HTTP timeouts/gzip, memory caps, async KippixLinks saves, and home-screen cover/background/logo/glow responsiveness (PRs #23–#62) | not reported yet |
+| `fix/sound-logo-snap-and-glow` | One sound per filter switch, game-page logo sized on first frame, and Kippix outer glow follows game accent (PR #63) | not reported yet |
+| `perf/bg-stage-tile-sync` | Unified home background stage (`KX_BgStage`) synced to tile expansion with 0% dark dip and neighbor pre-decode (PR #64) | not reported yet |
+| `perf/whole-library-cover-store` | Whole-library 300 px cover store with LRU cap and occluded `PART_ImageCover` removed when helper is active (PR #65) | not reported yet |
+| `feat/game-details-tall-layout` | Full-height Game Details layout (`DetTall`) with fixed logo/Play baseline and Steam promo-blurb skip on preview (PR #66) | not reported yet |
 
 Upstream v1.2.0 took `perf/tile-corners-cached` ([issue 86](https://github.com/Kipping0/Kippix/issues/86)), `fix/picture-cache-by-size` ([issue 87](https://github.com/Kipping0/Kippix/issues/87)) and `fix/play-sleep-other-game-running`, so those three are dropped from `sax`. Upstream's `v1.2.0` commit (`5b40411`) accidentally nested the files under `Source/Source/`, so `v1.2.0-unpacked` restores them to the repo root until upstream fixes the tree.
 
