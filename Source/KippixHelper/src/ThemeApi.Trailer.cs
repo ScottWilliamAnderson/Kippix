@@ -155,11 +155,23 @@ namespace KippixHelper
             ui.BeginInvoke(new Action(() =>
             {
                 if (gen != detOpenGen || !detailsOpen) return;
+                LogoBalanceFresh();
                 try { BgDetachFadeGcUnder("BgHost", details); } catch (Exception) { }
                 try { ApplyMasterOffsets(); } catch (Exception) { }   // (0.99.65: places only; the parts aren't moved between the pages again, which made them flash)
                 try { HookDetFades(details); } catch (Exception) { }   // (0.99.64) what comes in later fades in
                 try { DescTextNoFocus(details); } catch (Exception) { }   // the description's text never takes the highlight
             }), DispatcherPriority.Loaded);
+            if (settings.ReduceMotion || DetAnimStyle == 0)
+            {
+                // (no entrance to hide it: sized after the first layout, before the first paint)
+                EventHandler laidOut = null;
+                laidOut = (s, e) =>
+                {
+                    details.LayoutUpdated -= laidOut;
+                    if (gen == detOpenGen && detailsOpen) LogoBalanceFresh();
+                };
+                details.LayoutUpdated += laidOut;
+            }
             EventHandler once = null;
             once = (s, e) =>
             {
@@ -180,6 +192,12 @@ namespace KippixHelper
             CompositionTarget.Rendering += once;
         }
         private int detOpenGen;
+
+        private void LogoBalanceFresh()
+        {
+            logoFound = null;
+            try { LogoBalanceApply(); } catch (Exception) { }
+        }
 
         /// <summary>The fade's over (or the page closed meanwhile): fully shown, nothing left on its opacity.</summary>
         private static void DetailsFadeDone(FrameworkElement details)

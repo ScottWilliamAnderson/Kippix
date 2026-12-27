@@ -42,7 +42,7 @@ namespace KippixHelper
         public string CardBorderColor = "";        // "" = the accent
         public int GlowStyle = 1;                  // 0 none, 1 soft, 2 neon, 3 shadow
         public int GlowSize = 14;
-        public string GlowColor = "#FFFFFF";       // "" = the accent
+        public string GlowColor = "";              // "" = the accent
         public int FocusScale = 106;               // % the highlighted card grows to
         public int FocusSpeed = 1;                 // 0 slow, 1 normal, 2 fast, 3 instant
         // the top bar
@@ -95,7 +95,7 @@ namespace KippixHelper
                 case "oled":
                     l.Name = "OLED black"; l.Accent = "#FFFFFF"; l.Text = "#FFFFFF"; l.SubText = "#B8B8B8"; l.Panel = "#000000"; l.PanelOpacity = 100; l.PanelCorner = 16;
                     l.BgTint = "#000000"; l.BgTintAmount = 45;
-                    l.CardCorner = 8; l.CardBorder = 20; l.GlowStyle = 0; l.FocusSpeed = 2;
+                    l.CardCorner = 8; l.CardBorder = 20; l.GlowStyle = 0; l.GlowColor = "#FFFFFF"; l.FocusSpeed = 2;
                     l.TopBarPlate = 85; l.TopBarShade = 90; l.Highlight = 2;
                     break;
                 case "crt":
