@@ -227,7 +227,7 @@ namespace KippixHelper
             FrameworkElement selTile = null;
             ListBox list = PreviewList(win);
             if (carActive) selTile = CarouselPreviewTile();
-            else if (list != null && list.SelectedItem != null) selTile = list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) as FrameworkElement;
+            else if (extraRowAt == 0 && list != null && list.SelectedItem != null) selTile = list.ItemContainerGenerator.ContainerFromItem(list.SelectedItem) as FrameworkElement;
             bool rested = (DateTime.Now - liveSince).TotalSeconds >= LivingRestSeconds;
             LivingCardTick(selTile, game, rested);
         }

@@ -564,9 +564,8 @@ namespace KippixHelper
                             // hidden games, the profile's limits and the folder's Installed choice are already left out of them). Playnite's
                             // own filter isn't touched: it applies again as it was once Folder is no longer chosen.
                             if (inFolder != null) return inFolder.Contains(id);
-                            // the Apps row (ThemeApi.AppsRow.cs): its apps aren't in the games row; while the highlight is in that row they
-                            // all are in the list, whatever Playnite's filter says, so they can be selected
-                            if (appsCatId != Guid.Empty && !appsInGames) { var app = FolderEntryGame(o); if (IsAppsRowGame(app)) return appsRowOpen && !app.Hidden; }
+                            // the Apps row (ThemeApi.AppsRow.cs): its apps aren't in the games row
+                            if (appsCatId != Guid.Empty && !appsInGames && IsAppsRowGame(FolderEntryGame(o))) return false;
                             // Installed only (Sort and show): on top of Playnite's filter, whichever saved filter is on
                             if (settings.InstalledOnly) { var game = FolderEntryGame(o); if (game != null && !game.IsInstalled) return false; }
                             var pin = pins && id != Guid.Empty ? pinsById.Find(settings.SlotPins, id) : null;
