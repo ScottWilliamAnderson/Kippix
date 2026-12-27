@@ -285,7 +285,9 @@ namespace KippixHelper
                 int w, h;
                 if (cols <= 0 || !ReadAspect(panel.GetValue(aspectProp), out w, out h) || w <= 0 || h <= 0) return;
                 var scroll = panel as IScrollInfo;
-                double vw = scroll != null && scroll.ViewportWidth > 0 ? scroll.ViewportWidth : (list.ActualWidth > 0 ? list.ActualWidth : 1920);
+                var root = System.Windows.Media.VisualTreeHelper.GetParent(list) as FrameworkElement;
+                double wide = double.IsNaN(cardsWidth) && root != null && root.ActualWidth > 0 ? root.ActualWidth - cardsLeft : list.ActualWidth;   // (back from the mosaic, the list still has its width)
+                double vw = scroll != null && scroll.ViewportWidth > 0 ? scroll.ViewportWidth : (wide > 0 ? wide : 1920);
                 double cover = vw / (cols + 0.5) * h / w;
                 double rowHeight = Math.Round(Math.Min(cover + 156, cover * 2 - 2));
                 SetRowTileSize(Math.Round(vw / (cols + 0.5)) - 16, Math.Round(cover) - 16);   // the extra rows match the cards

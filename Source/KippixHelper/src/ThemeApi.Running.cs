@@ -348,7 +348,7 @@ namespace KippixHelper
             var f = Keyboard.FocusedElement as FrameworkElement;
             var tile = f != null ? f.DataContext as RowTile : null;
             if (tile == null || !tile.RunRow) return false;
-            if (pressed) RunningClose(tile.GameId);
+            if (pressed && !LibraryOpen) RunningClose(tile.GameId);
             return true;
         }
 

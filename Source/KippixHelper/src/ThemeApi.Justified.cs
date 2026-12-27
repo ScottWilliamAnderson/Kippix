@@ -102,6 +102,7 @@ namespace KippixHelper
                 return Covers.Get(g);
             };
             p.SmoothScroll = !ReduceMotionNow;
+            if (libraryMoving) { p.HoldAhead = true; p.HighlightIndex = libraryLandsOn; }
             if (justRowHeight > 0) p.RowHeight = justRowHeight;
             p.EdgePadding = justEdge;
             p.BottomRoom = JustBottomRoom;
@@ -311,7 +312,7 @@ namespace KippixHelper
             bool page = e.Key == Key.PageUp || e.Key == Key.PageDown;
             if (e.Key != Key.Up && e.Key != Key.Down && e.Key != Key.Left && e.Key != Key.Right && !page) return false;
             var list = justList;
-            if (!list.IsVisible || !list.IsKeyboardFocusWithin || list.Items.Count == 0) return false;
+            if (!list.IsVisible || !list.IsKeyboardFocusWithin || list.Items.Count == 0) return libraryMoving;
             if (IsPadRelease(e)) return true;   // a let-go: nothing (and not through to the list either)
             // from the highlighted game (the selected one, unless the highlight was put elsewhere)
             int cur = -1;
@@ -392,7 +393,7 @@ namespace KippixHelper
             if (justRestTimer == null)
             {
                 justRestTimer = new DispatcherTimer(DispatcherPriority.Input, ui) { Interval = TimeSpan.FromMilliseconds(JustRestMs) };
-                justRestTimer.Tick += (s, e) => JustCommit();
+                justRestTimer.Tick += (s, e) => { if (libraryMoving) justRestTimer.Stop(); else JustCommit(); };
             }
             justRestTimer.Stop();
             justRestTimer.Start();
@@ -417,7 +418,8 @@ namespace KippixHelper
             {
                 if (list == null) return;
                 int i = list.Items.IndexOf(item);
-                if (i < 0 || list.SelectedIndex == i) return;
+                if (i < 0) return;
+                if (list.SelectedIndex == i) { api.MainView.SelectGame(EntryId(item)); return; }   // (coming from an app, the list was on this game all along)
                 long t0 = JustifiedPanel.Perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 justCommitting = true;
                 list.SelectedIndex = i;
@@ -470,6 +472,8 @@ namespace KippixHelper
 
         private bool libraryOpen;
         private int libraryFromMode;                 // the layout it was opened over (a layout change since: it's closed)
+        private bool libraryMoving;                  // opened from a row under the games: until everything has moved up
+        private int libraryLandsOn;
         private bool libraryDownIsDown, libraryDownHeld;
         private DateTime libraryDownAt;
 
@@ -620,9 +624,15 @@ namespace KippixHelper
             if (!IsFullscreen || LibraryOpen || settings.HomeLayoutMode < 0 || settings.HomeLayoutMode > 2) return false;
             if (detailsOpen || confirmOpen || kbOpen || freeMove || IsMasterMoving || boardEditing) return false;
             if (openPanel != null) ClosePanels();
-            var from = extraRowAt > 0 ? GamesListNow() : null;
-            if (from != null && from.Items.Count > 0 && EntryId(from.SelectedItem) != SelectedGameId()) from.SelectedIndex = 0;   // (an app isn't in the library: its first game)
-            LeaveExtraRows(false);
+            var list = GamesListNow();
+            bool fromRow = extraRowAt > 0 && list != null && list.Items.Count > 0;
+            if (fromRow) libraryLandsOn = EntryId(list.SelectedItem) == SelectedGameId() ? list.SelectedIndex : 0;   // (an app isn't in the library: its first game)
+            if (!fromRow || carActive)
+            {
+                if (fromRow) list.SelectedIndex = libraryLandsOn;
+                LeaveExtraRows(false);
+            }
+            else libraryMoving = true;
             libraryFromMode = settings.HomeLayoutMode;
             libraryOpen = true;
             carWhy = "the library view was opened";
@@ -630,18 +640,115 @@ namespace KippixHelper
             logger.Info("Kippix: mosaic: library view opened (over layout " + libraryFromMode + ")");
             JustPerfFrames(true);
             try { var games = UiTools.FindByName(Application.Current.MainWindow, "PART_ListGameItems") as ListBox; if (games != null) LibraryHeaderFor(games.SelectedItem); } catch (Exception) { }
-            HomeModeChanged();
+            HomeModeChanged(false);
+            if (!libraryMoving) LibraryShown();
+            else
+            {
+                ApplyCardLayout();
+                // in its place but all but unseen: every card is drawn once before anything moves
+                SlideMainRow(list, 0, false);
+                list.BeginAnimation(UIElement.OpacityProperty, null);
+                list.Opacity = 0.01;
+            }
+            LibraryFocusSoon(0);
+            return true;
+        }
+
+        private void LibraryShown()
+        {
             LibraryHeaderPlace();
             Notify("IsLibraryOpen");
             LibraryLandingChanged(false);
-            LibraryFocusSoon(0);
-            return true;
+        }
+
+        private const int LibrarySlideMs = 400;
+        private static readonly string[] LibraryLeaving = { "KX_ExtraRowsCanvas", "KX_GameInfo", "KX_FilterAbove", "KX_HomeVideoPip", "KX_Widgets" };
+        private readonly Dictionary<FrameworkElement, object> libraryLeft = new Dictionary<FrameworkElement, object>();   // what's leaving, with its own transform
+        private DispatcherTimer librarySlideEnd;
+
+        private void LibrarySlideSoon()
+        {
+            var drawn = TimeSpan.MinValue;
+            int frames = 0;
+            EventHandler next = null;
+            next = (s, e) =>
+            {
+                var at = ((RenderingEventArgs)e).RenderingTime;
+                if (at == drawn) return;
+                drawn = at;
+                if (++frames < 2) return;
+                CompositionTarget.Rendering -= next;
+                try { if (libraryMoving) LibrarySlide(); }
+                catch (Exception ex) { logger.Warn("Kippix: mosaic: library view, sliding in: " + ex.Message); LibraryMoved(); }
+            };
+            CompositionTarget.Rendering += next;
+        }
+
+        private void LibrarySlide()
+        {
+            var win = Application.Current.MainWindow;
+            var root = VisualTreeHelper.GetParent(justList) as FrameworkElement;
+            double far = root != null && root.ActualHeight > 200 ? root.ActualHeight - 100 : 980;
+            var length = new Duration(TimeSpan.FromMilliseconds(LibrarySlideMs));
+            var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+            var away = new TranslateTransform();
+            foreach (string name in LibraryLeaving)
+            {
+                var el = UiTools.FindByName(win, name);
+                if (el == null || !el.IsVisible) continue;
+                libraryLeft[el] = el.ReadLocalValue(UIElement.RenderTransformProperty);
+                var both = new TransformGroup();
+                if (el.RenderTransform != null) both.Children.Add(el.RenderTransform);
+                both.Children.Add(away);
+                el.RenderTransform = both;
+                if (name != "KX_HomeVideoPip") el.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, new Duration(TimeSpan.FromMilliseconds(LibrarySlideMs / 2))));
+            }
+            Notify("HomeLabelOwn");
+            Notify("HomeLabelText");
+            LibraryHeaderPlace();
+            Notify("IsLibraryOpen");
+            BgDriveTick();
+            SlideMainRow(justList, far, false);
+            justList.ClearValue(UIElement.OpacityProperty);
+            mainRowShift.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(far, 0, length) { EasingFunction = ease });
+            away.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(0, -far, length) { EasingFunction = ease });
+            if (librarySlideEnd == null)
+            {
+                librarySlideEnd = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(LibrarySlideMs + 30) };
+                librarySlideEnd.Tick += (s, e) => LibraryMoved();
+            }
+            librarySlideEnd.Stop();
+            librarySlideEnd.Start();
+        }
+
+        /// <summary>Everything is in place, or something else came up first: what left is put away, back where it was.</summary>
+        private void LibraryMoved()
+        {
+            if (!libraryMoving) return;
+            libraryMoving = false;
+            if (librarySlideEnd != null) librarySlideEnd.Stop();
+            Notify("ShowExtraRows");
+            BoardApplyMode();
+            LibraryShown();
+            foreach (var left in libraryLeft)
+            {
+                if (left.Key.Name != "KX_FilterAbove" && left.Key.Name != "KX_HomeVideoPip") left.Key.BeginAnimation(UIElement.OpacityProperty, null);
+                if (left.Value == DependencyProperty.UnsetValue) left.Key.ClearValue(UIElement.RenderTransformProperty);
+                else left.Key.SetValue(UIElement.RenderTransformProperty, left.Value);
+            }
+            libraryLeft.Clear();
+            var list = GamesListNow();
+            if (list != null) list.ClearValue(UIElement.OpacityProperty);
+            JustCommit();
+            LeaveExtraRows(false);
+            if (justPanel != null) justPanel.HoldAhead = false;
         }
 
         /// <summary>Back to the home screen under it, the highlight on the same game. False when it wasn't open.</summary>
         private bool CloseLibraryView(bool sound)
         {
             bool was = LibraryOpen;
+            LibraryMoved();
             if (was) JustCommit();   // (back on the game the highlight was on)
             libraryOpen = false;
             if (!was) return false;
@@ -650,7 +757,9 @@ namespace KippixHelper
             logger.Info("Kippix: mosaic: library view closed");
             JustPerfSummary("library view closed");
             JustPerfFrames(false);
-            HomeModeChanged();
+            HomeModeChanged(false);
+            if (rowsStale) { rowsStale = false; RebuildExtraRowsSoon(); }
+            ApplyCardLayout();
             Notify("IsLibraryOpen");
             LibraryLandingChanged(true);
             LibraryFocusSoon(0);
@@ -665,9 +774,18 @@ namespace KippixHelper
             {
                 try
                 {
-                    if (openPanel != null || detailsOpen || confirmOpen || kbOpen) return;
+                    if (openPanel != null || detailsOpen || confirmOpen || kbOpen) { LibraryMoved(); return; }
                     bool ready = LibraryOpen ? justList != null && justPanel != null : justList == null;
                     if (!ready && tries < 6) { LibraryFocusSoon(tries + 1); return; }
+                    if (libraryMoving && justPanel != null)
+                    {
+                        // (worked out again: a filter may have been switched since the press)
+                        JustGoTo(justList, EntryId(justList.SelectedItem) == SelectedGameId() ? Math.Max(0, justList.SelectedIndex) : 0);
+                        if (!justList.IsKeyboardFocusWithin) FocusSelectedCard();
+                        if (ReduceMotionNow) LibraryMoved(); else LibrarySlideSoon();
+                        return;
+                    }
+                    LibraryMoved();
                     FocusSelectedCard();
                     // closed with the highlight on a game the row hadn't made a card for yet (far along it): the list itself got the
                     // focus and no card showed as chosen. Asked again once the row has laid itself out.
@@ -680,7 +798,7 @@ namespace KippixHelper
                         else if (tries < 12) LibraryFocusSoon(tries + 1);
                     }
                 }
-                catch (Exception ex) { logger.Warn("Kippix: mosaic: library view, highlight: " + ex.Message); }
+                catch (Exception ex) { logger.Warn("Kippix: mosaic: library view, highlight: " + ex.Message); LibraryMoved(); }
             }), tries == 0 ? DispatcherPriority.ContextIdle : DispatcherPriority.ApplicationIdle);
         }
 

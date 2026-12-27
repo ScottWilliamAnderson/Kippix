@@ -77,6 +77,8 @@ namespace KippixHelper
         public double BottomRoom { get { return bottomRoom; } set { if (Math.Abs(bottomRoom - value) < 0.5) return; bottomRoom = value; InvalidateModel(); } }
         /// <summary>Scrolling slides (off: it jumps).</summary>
         public bool SmoothScroll { get; set; }
+        private bool holdAhead;
+        public bool HoldAhead { get { return holdAhead; } set { bool was = holdAhead; holdAhead = value; if (was && !value) InvalidateMeasure(); } }
         /// <summary>The item the highlight is on, when that isn't the selected one yet (-1: the selected one). Its row is the one kept in view.</summary>
         public int HighlightIndex { get { return highlight; } set { highlight = value; } }
         /// <summary>After a layout pass that made new tiles.</summary>
@@ -327,7 +329,7 @@ namespace KippixHelper
                 keepLast = rows[b1].First + rows[b1].Count - 1;
                 if (aheadNow)
                 {
-                    int budget = AheadPerPass;
+                    int budget = (Stopwatch.GetTimestamp() - lastScrollAt) * 1000.0 / Stopwatch.Frequency < 200 ? 1 : AheadPerPass;
                     for (int d = 1; d <= BufferRows && budget > 0; d++)
                     {
                         if (r1 + d <= b1) made |= MakeMissing(gen, icg, children, rows[r1 + d], ref budget);
@@ -374,7 +376,7 @@ namespace KippixHelper
 
         private void QueueAhead()
         {
-            if (aheadQueued) return;
+            if (aheadQueued || holdAhead) return;
             aheadQueued = true;
             // below ContextIdle (3), so async cover bindings land before off-screen buffer rows
             Dispatcher.BeginInvoke(new Action(() =>
