@@ -149,6 +149,7 @@ namespace KippixHelper
                 earlyInit = true;
             }
             catch (Exception ex) { logger.Error(ex, "Kippix: early start failed"); }
+            InitCoverStore();
         }
 
         private bool earlyInit;
@@ -208,6 +209,7 @@ namespace KippixHelper
                 BuildInfoItems();
             }
             if (IsFullscreen) ApplyAccessibility();
+            FillCoverStore(true);
             try { StartProfiles(); } catch (Exception ex) { logger.Error(ex, "Kippix: profiles"); }
             StartLibraryWatch();
             ScheduleWishlistCheck();

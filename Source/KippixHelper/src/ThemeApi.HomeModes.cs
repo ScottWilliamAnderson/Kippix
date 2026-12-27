@@ -339,7 +339,11 @@ namespace KippixHelper
             var art = UiTools.FindByName(c, "KX_WideArt");
             if (art == null) return;
             var v = on ? Visibility.Visible : Visibility.Collapsed;
-            if (art.Visibility != v) art.Visibility = v;
+            if (art.Visibility != v)
+            {
+                art.Visibility = v;
+                ShuffleCard(c);
+            }
             if (!on) return;
             Guid id = EntryId(entry);
             Game g = null;

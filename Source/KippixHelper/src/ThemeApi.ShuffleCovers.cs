@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -10,8 +9,8 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Playnite.SDK;
 using Playnite.SDK.Models;
@@ -30,10 +29,6 @@ namespace KippixHelper
     ///
     /// The pick needs no memory of its own: the periods are numbered (the day, or Playnite's starts) and each game goes through
     /// its covers (its own one first in the count) in a shuffled order, a new order each time round, so every tile of a game agrees and no cover comes twice running.
-    ///
-    /// Playnite's own cards (PART_ListGameItems) get the pick in KX_ShuffleCover, an Image over PART_ImageCover in
-    /// ListGameItemTemplate.xaml (empty: Playnite's cover shows through); the tiles the helper makes get its file from
-    /// ShuffledCover; the game page binds ShuffleCoverPage.
     /// </summary>
     public partial class ThemeApi
     {
@@ -214,11 +209,15 @@ namespace KippixHelper
             if (shuffleCardsRegistered) return;
             shuffleCardsRegistered = true;
             JustifiedPanel.CardPrepared = (item, width) => ShuffleHookCard(item, false, width);
-            EventManager.RegisterClassHandler(typeof(ListBoxItem), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) =>
+            RoutedEventHandler shown = (s, e) =>
             {
                 var item = s as ListBoxItem;
                 if (item != null) ShuffleHookCard(item, true);
-            }));
+            };
+            EventManager.RegisterClassHandler(typeof(ListBoxItem), FrameworkElement.LoadedEvent, shown);
+            EventManager.RegisterClassHandler(typeof(ListBoxItem), FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler((s, e) => shown(s, e)));
+            api.Database.Games.ItemUpdated += OnCoversEdited;
+            Notify("CoverStoreActive");
         }
 
         private void ShuffleHookCard(ListBoxItem item, bool again = false, double slotWidth = 0)
@@ -233,6 +232,7 @@ namespace KippixHelper
                     return;
                 }
                 if (owner == null || owner.Name != "PART_ListGameItems") return;
+                ShuffleWatch(owner as ListBox);
                 ShuffleCard(item, slotWidth);
                 if ((bool)item.GetValue(ShuffleHookedProperty)) return;
                 item.SetValue(ShuffleHookedProperty, true);
@@ -242,37 +242,55 @@ namespace KippixHelper
             catch (Exception ex) { logger.Warn("Kippix: shuffle covers (card): " + ex.Message); }
         }
 
-        private sealed class CardCover : DependencyObject
+        private sealed class CardCover
         {
-            public static readonly DependencyProperty NativeSourceProperty = DependencyProperty.Register("NativeSource", typeof(ImageSource), typeof(CardCover), new PropertyMetadata((d, e) => ((CardCover)d).NativeChanged()));
-            public Action NativeChanged;
-            public Image Shown, Native;
-            public object Entry;
+            public Image Shown;
             public Guid Game;
-            public string File;
-            public bool Own;
+            public BitmapSource From;
             public int Pixels, Ask;
         }
 
-        private readonly ConditionalWeakTable<Image, CardCover> cardCovers = new ConditionalWeakTable<Image, CardCover>();
-        private readonly HashSet<CardCover> coversWaiting = new HashSet<CardCover>();
-        private readonly Dictionary<Guid, KeyValuePair<string, WeakReference>> ownCoversSeen = new Dictionary<Guid, KeyValuePair<string, WeakReference>>();
-        private readonly ConcurrentDictionary<string, Lazy<ImageSource>> ownCoversEarly = new ConcurrentDictionary<string, Lazy<ImageSource>>();
+        public bool CoverStoreActive { get { return shuffleCardsRegistered && IsFullscreen; } }
+
+        private readonly ConditionalWeakTable<FrameworkElement, CardCover> cardCovers = new ConditionalWeakTable<FrameworkElement, CardCover>();
+        private CoverStore coverStore;
         private double shuffleCardWidth = 280;
-        private int coversAheadGen;
-        private bool coversFillArmed;
+        private int coversTold, coversFrom;
+        private bool coverFillStarted, coversFillArmed;
+
+        private void InitCoverStore()
+        {
+            coverStore = new CoverStore(id => ShuffleCoverFile(id) ?? CoverOf(id), CoverOf, CoversIn);
+            if (!IsFullscreen) return;
+            KippixShared.SafeWork.Queue(_ =>
+            {
+                for (int i = 0; i < 1200 && !api.Database.IsOpen; i++) Thread.Sleep(50);
+                if (!coverFillStarted) FillCoverStore(false);
+            });
+        }
+
+        private void FillCoverStore(bool shownFirst)
+        {
+            try
+            {
+                if (!IsFullscreen || TileArtOn || IsBoardMode || !api.Database.IsOpen) return;
+                var ids = api.Database.Games.Select(g => g.Id);
+                if (shownFirst) ids = api.MainView.FilteredGames.Select(g => g.Id).Concat(ids);
+                coverStore.Fill(ids.Distinct().ToList());
+                coverFillStarted = true;
+            }
+            catch (Exception ex) { logger.Warn("Kippix: covers: " + ex.Message); }
+        }
 
         private CardCover CardCoverOf(FrameworkElement card)
         {
+            CardCover c;
+            if (cardCovers.TryGetValue(card, out c) && c.Shown.IsDescendantOf(card)) return c;
             var img = UiTools.FindByName(card, "KX_ShuffleCover") as Image;
             if (img == null) return null;
-            CardCover c;
-            if (cardCovers.TryGetValue(img, out c)) return c;
-            c = new CardCover { Shown = img, Native = UiTools.FindByName(card, "PART_ImageCover") as Image };
-            cardCovers.Add(img, c);
-            var made = c;
-            c.NativeChanged = () => { try { NativeCoverIn(made); } catch (Exception) { } };
-            if (c.Native != null) BindingOperations.SetBinding(c, CardCover.NativeSourceProperty, new Binding("Source") { Source = c.Native });
+            cardCovers.Remove(card);
+            c = new CardCover { Shown = img };
+            cardCovers.Add(card, c);
             return c;
         }
 
@@ -280,78 +298,61 @@ namespace KippixHelper
         {
             var c = CardCoverOf(card);
             if (c == null) return;
-            object entry = card.DataContext;
-            Guid id = EntryId(entry);
-            string pick = ShuffleCoverFile(id), file = pick ?? OwnCoverFile(id);
-            bool sameGame = c.Game == id;
-            if (sameGame && ReferenceEquals(c.Entry, entry) && c.File == file && c.Own == (pick == null) && (c.Own || c.Pixels >= ShuffleCoverPixels(card, slotWidth))) return;
-            int mine = Interlocked.Increment(ref c.Ask), px = ShuffleCoverPixels(card, slotWidth);
-            c.Entry = entry;
-            c.Game = id;
-            c.File = file;
-            c.Own = pick == null;
+            Guid id = EntryId(card.DataContext);
+            int px = ShuffleCoverPixels(card, slotWidth);
+            if (c.Game != id)
+            {
+                c.Game = id;
+                c.From = null;
+                c.Pixels = 0;
+                c.Shown.Source = null;
+            }
+            ShowCover(c, px);
+        }
+
+        private void ShowCover(CardCover c, int px)
+        {
+            BitmapSource pic;
+            string file;
+            if (!coverStore.TryGet(c.Game, out pic, out file))
+            {
+                if (c.Shown.Source != null || TileArtOn) return;
+                if (!coverFillStarted) FillCoverStore(true);
+                coverStore.Want(c.Game);
+                FillCoversAfterLayout();
+                return;
+            }
+            if (ReferenceEquals(c.From, pic) && c.Pixels >= px) return;
+            bool sharpen = pic != null && px > CoverStore.PixelWidth;
+            ImageSource sharp = sharpen ? Images.Peek(file, px) : null;
+            if (sharp != null || !sharpen || c.Shown.Source == null) c.Shown.Source = sharp ?? pic;
+            c.From = pic;
             c.Pixels = px;
-            coversWaiting.Remove(c);
-            if (NativeCoverIn(c) && c.Own) return;
-            ImageSource pic = file != null ? CoverReady(c) : null;
-            if (pic != null || c.Own || !sameGame) c.Shown.Source = pic;
-            if (pic != null || file == null) return;
-            coversWaiting.Add(c);
-            FillCoversAfterLayout();
-            if (c.Own) return;
+            int mine = ++c.Ask;
+            if (!sharpen || sharp != null) return;
             KippixShared.SafeWork.Queue(_ =>
             {
                 if (Volatile.Read(ref c.Ask) != mine) return;
-                var loaded = Images.Load(pick, px);
-                OnUi(() =>
-                {
-                    if (c.Ask != mine) return;
-                    coversWaiting.Remove(c);
-                    c.Shown.Source = loaded;
-                });
+                var loaded = Images.Load(file, px);
+                OnUi(() => { if (c.Ask == mine) c.Shown.Source = loaded ?? pic; });
             });
         }
 
-        private string OwnCoverFile(Guid id)
+        private void CoversIn()
         {
-            string file = TileArtOn ? null : CoverOf(id);
-            return file == null || file.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? null : file;
+            if (ui == null || Interlocked.Exchange(ref coversTold, 1) == 1) return;
+            OnUi(ShowCoversIn);
         }
 
-        private bool NativeCoverIn(CardCover c)
+        private void ShowCoversIn()
         {
-            if (c.Native == null || c.Native.Source == null || !ReferenceEquals(c.Native.DataContext, c.Entry)) return false;
-            // while the async cover loads, the second binding shows Playnite's default cover
-            var both = BindingOperations.GetPriorityBindingExpression(c.Native, Image.SourceProperty);
-            if (both != null && !ReferenceEquals(both.ActiveBindingExpression, both.BindingExpressions[0])) return false;
-            string file = OwnCoverFile(c.Game);
-            if (file != null) ownCoversSeen[c.Game] = new KeyValuePair<string, WeakReference>(file, new WeakReference(c.Native.Source));
-            if (!c.Own) return true;
-            coversWaiting.Remove(c);
-            c.Shown.Source = null;
-            Lazy<ImageSource> early;
-            if (file != null) ownCoversEarly.TryRemove(file, out early);
-            return true;
-        }
-
-        private ImageSource CoverReady(CardCover c) { return c.Own ? OwnCoverReady(c.Game, c.File) : Images.Peek(c.File, c.Pixels); }
-
-        private ImageSource OwnCoverReady(Guid id, string file)
-        {
-            KeyValuePair<string, WeakReference> seen;
-            var pic = ownCoversSeen.TryGetValue(id, out seen) && seen.Key == file ? seen.Value.Target as ImageSource : null;
-            Lazy<ImageSource> early;
-            return pic ?? (ownCoversEarly.TryGetValue(file, out early) && early.IsValueCreated ? early.Value : null);
-        }
-
-        private void FillCovers()
-        {
-            foreach (var c in coversWaiting.ToList())
+            Interlocked.Exchange(ref coversTold, 0);
+            var got = coverStore.TakeArrived();
+            if (got.Count == 0 || shuffleList == null) return;
+            foreach (var card in CardsOf(shuffleList))
             {
-                var pic = CoverReady(c);
-                if (pic == null) continue;
-                coversWaiting.Remove(c);
-                c.Shown.Source = pic;
+                CardCover c;
+                if (cardCovers.TryGetValue(card, out c) && got.Contains(c.Game)) ShowCover(c, ShuffleCoverPixels(card));
             }
         }
 
@@ -365,32 +366,29 @@ namespace KippixHelper
             {
                 list.LayoutUpdated -= once;
                 coversFillArmed = false;
-                try { FillCovers(); } catch (Exception ex) { logger.Warn("Kippix: covers after layout: " + ex.Message); }
+                try { ShowCoversIn(); } catch (Exception ex) { logger.Warn("Kippix: covers after layout: " + ex.Message); }
             };
             list.LayoutUpdated += once;
         }
 
-        private void LoadCoversAhead(ListBox list)
+        private static IEnumerable<ListBoxItem> CardsOf(ListBox list)
         {
-            int gen = Interlocked.Increment(ref coversAheadGen);
-            coversWaiting.Clear();
-            ownCoversEarly.Clear();
-            if (TileArtOn || !list.IsVisible) return;
-            foreach (var tile in ComingTiles(list))
-            {
-                Guid id = EntryId(tile.Key);
-                string own = OwnCoverFile(id);
-                bool ownReady = own == null || OwnCoverReady(id, own) != null;
-                int px = ShuffleCoverPixels(list, tile.Value);
-                KippixShared.SafeWork.Queue(_ =>
-                {
-                    if (Volatile.Read(ref coversAheadGen) != gen) return;
-                    string pick = ShuffleCoverFile(id);
-                    if (pick != null) { Images.Load(pick, px); return; }
-                    // not Playnite's own getter: racing its binding there makes Playnite's cache count the picture twice for good
-                    if (!ownReady && ownCoversEarly.GetOrAdd(own, f => new Lazy<ImageSource>(() => Images.LoadUncached(f, px))).Value != null) OnUi(FillCovers);
-                });
-            }
+            var panel = VisualTreeHelper.GetChildrenCount(list) > 0 ? UiTools.FindChild<VirtualizingPanel>(list) : null;
+            return panel != null ? panel.Children.OfType<ListBoxItem>() : Enumerable.Empty<ListBoxItem>();
+        }
+
+        private void CoversAhead(ListBox list)
+        {
+            if (coverStore.HasAll || TileArtOn) return;
+            var at = CardsOf(list).Select(c => list.ItemContainerGenerator.IndexFromContainer(c)).Where(i => i >= 0).ToList();
+            if (at.Count == 0) return;
+            int first = at.Min(), last = at.Max(), page = Math.Min(64, last - first + 1);
+            bool back = first < coversFrom;
+            coversFrom = first;
+            var after = Enumerable.Range(last + 1, back ? page : page * 2);
+            var before = Enumerable.Range(1, back ? page * 2 : page).Select(i => first - i);
+            var near = back ? before.Concat(after) : after.Concat(before);
+            coverStore.Ahead(near.Where(i => i >= 0 && i < list.Items.Count).Select(i => EntryId(list.Items[i])).ToList());
         }
 
         private IEnumerable<KeyValuePair<object, double>> ComingTiles(ListBox list)
@@ -411,11 +409,11 @@ namespace KippixHelper
         {
             try
             {
-                var edited = e.UpdatedItems.Where(u => u.OldData != null && u.NewData != null && u.OldData.CoverImage != u.NewData.CoverImage).ToList();
-                if (edited.Count == 0) return;
-                foreach (var u in edited)
+                foreach (var u in e.UpdatedItems.Where(u => u.OldData != null && u.NewData != null && u.OldData.CoverImage != u.NewData.CoverImage))
+                {
                     if (!string.IsNullOrEmpty(u.OldData.CoverImage)) Images.Forget(api.Database.GetFullFilePath(u.OldData.CoverImage));
-                OnUi(ShuffleCardsSoon);
+                    coverStore.Reload(u.NewData.Id);
+                }
             }
             catch (Exception ex) { logger.Warn("Kippix: covers edited: " + ex.Message); }
         }
@@ -435,7 +433,7 @@ namespace KippixHelper
             }
             catch (Exception) { }
             double phys = w * scale * dpi;
-            return (int)Math.Max(300, Math.Min(600, Math.Ceiling(phys / 100.0) * 100));
+            return phys <= 350 ? CoverStore.PixelWidth : (int)Math.Min(600, Math.Ceiling(phys / 100.0) * 100);
         }
 
         private ListBox shuffleList;
@@ -450,9 +448,12 @@ namespace KippixHelper
         private void ShuffleWatchList()
         {
             var win = Application.Current != null ? Application.Current.MainWindow : null;
-            var list = win != null ? MasterFind(win, "PART_ListGameItems") as ListBox : null;
+            ShuffleWatch(win != null ? MasterFind(win, "PART_ListGameItems") as ListBox : null);
+        }
+
+        private void ShuffleWatch(ListBox list)
+        {
             if (list == null || ReferenceEquals(list, shuffleList)) return;
-            if (shuffleList == null) try { api.Database.Games.ItemUpdated += OnCoversEdited; } catch (Exception ex) { logger.Warn("Kippix: covers edited: " + ex.Message); }
             shuffleList = list;
             list.ItemContainerGenerator.StatusChanged += (s, e) =>
             {
@@ -461,11 +462,11 @@ namespace KippixHelper
             };
             ((INotifyCollectionChanged)list.Items).CollectionChanged += (s, e) =>
             {
-                if (e.Action != NotifyCollectionChangedAction.Reset || !ReferenceEquals(list, shuffleList)) return;
-                try { LoadCoversAhead(list); } catch (Exception ex) { logger.Warn("Kippix: covers ahead: " + ex.Message); }
+                if (e.Action != NotifyCollectionChangedAction.Reset || !ReferenceEquals(list, shuffleList) || coverStore.HasAll || TileArtOn || !list.IsVisible) return;
+                try { coverStore.Ahead(ComingTiles(list).Select(t => EntryId(t.Key)).ToList()); } catch (Exception ex) { logger.Warn("Kippix: covers ahead: " + ex.Message); }
             };
             list.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((s, e) => ShuffleCardsSoon()));
-            ShuffleCardsAgain();
+            ShuffleCardsSoon();
         }
 
         private void ShuffleCardsSoon()
@@ -475,15 +476,18 @@ namespace KippixHelper
             ui.BeginInvoke(new Action(() =>
             {
                 shuffleSoon = false;
-                try { ShuffleCardsAgain(); } catch (Exception ex) { logger.Warn("Kippix: shuffle covers (cards): " + ex.Message); }
+                try
+                {
+                    ShuffleCardsAgain();
+                    if (shuffleList != null) CoversAhead(shuffleList);
+                }
+                catch (Exception ex) { logger.Warn("Kippix: shuffle covers (cards): " + ex.Message); }
             }), DispatcherPriority.Render);
         }
 
         private void ShuffleRowCards(ListBox list)
         {
-            var panel = UiTools.FindChild<VirtualizingPanel>(list);
-            if (panel == null || panel is JustifiedPanel) return;
-            foreach (var c in panel.Children.OfType<ListBoxItem>())
+            foreach (var c in CardsOf(list))
                 if (!(bool)c.GetValue(ShuffleHookedProperty)) ShuffleHookCard(c);
         }
 
@@ -554,7 +558,8 @@ namespace KippixHelper
             shuffleTickPeriod = period;
             if (first) return;   // (start-up: the cards and tiles ask as they're made)
             lock (shuffleGate) { shufflePicks.Clear(); shufflePicksPeriod = period; }
-            ShuffleCardsAgain();
+            var onScreen = shuffleList != null ? CardsOf(shuffleList).Select(c => EntryId(c.DataContext)) : Enumerable.Empty<Guid>();
+            coverStore.Changed(onScreen.Concat(api.Database.Games.Select(g => g.Id)).Distinct().ToList());
             ShufflePageCover(SelectedGameNow());
             ui.BeginInvoke(new Action(RefreshExtraRowCovers), DispatcherPriority.Background);
             if (IsBoardMode) BoardRefillSoon();
