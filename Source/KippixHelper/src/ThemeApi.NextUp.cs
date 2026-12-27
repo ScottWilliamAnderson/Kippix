@@ -46,8 +46,7 @@ namespace KippixHelper
         internal static double NextUpScore(AchItemData i)
         {
             if (i == null || i.Unlocked) return -2;
-            if (i.ProgressDenom.HasValue && i.ProgressDenom.Value > 1 && i.ProgressNum.HasValue && i.ProgressNum.Value > 0 && i.ProgressNum.Value < i.ProgressDenom.Value)
-                return 1 + (double)i.ProgressNum.Value / i.ProgressDenom.Value;
+            if (HasProgress(i)) return 1 + (double)i.ProgressNum.Value / i.ProgressDenom.Value;
             if (i.Hidden) return -2;
             if (i.Rarity.HasValue) return Math.Min(1, i.Rarity.Value / 100.0);
             return -1;
@@ -62,7 +61,10 @@ namespace KippixHelper
                           .Take(max).Select(t => t.Item1).ToList();
         }
 
-        private static bool HasProgress(AchItemData i) { return NextUpScore(i) >= 1; }
+        private static bool HasProgress(AchItemData i)
+        {
+            return !i.Unlocked && i.ProgressDenom.HasValue && i.ProgressDenom.Value > 1 && i.ProgressNum.HasValue && i.ProgressNum.Value > 0 && i.ProgressNum.Value < i.ProgressDenom.Value;
+        }
 
         private static double ProgressOf(AchItemData i) { return HasProgress(i) ? (double)i.ProgressNum.Value / i.ProgressDenom.Value : 0; }
 
