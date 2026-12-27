@@ -362,7 +362,12 @@ namespace KippixHelper
                     host.Opacity = 0;
                     if (!video) BgChangerClear(control);
                 }
-                if (video ? bgChangerId == bgShownId : bgChangerId == Guid.Empty) return;
+                if (!video && bgChangerId == Guid.Empty)
+                {
+                    if (control.GameContext != null) BgChangerClear(control);
+                    return;
+                }
+                if (video && bgChangerId == bgShownId) return;
                 bgChangerId = video ? bgShownId : Guid.Empty;
                 if (video)
                 {
