@@ -345,6 +345,8 @@ namespace KippixHelper
                 var up = UiTools.FindByName(details, "KX_UpHost") as Panel;
                 var down = UiTools.FindByName(details, "KX_DownHost") as Panel;
                 if (up == null || down == null) return;
+                var strip = UiTools.FindByName(details, "KX_StripHost") as Panel;
+                var foot = UiTools.FindByName(details, "KX_FootHost") as Panel;
                 var lower = DetLowerList();
                 foreach (string key in DetAllKeys)
                 {
@@ -356,19 +358,22 @@ namespace KippixHelper
                         if (el == null) continue;
                         var parent = VisualTreeHelper.GetParent(el) as Panel ?? LogicalTreeHelper.GetParent(el) as Panel;
                         if (parent == null) continue;
-                        if (!detHome.ContainsKey(el) && !ReferenceEquals(parent, up) && !ReferenceEquals(parent, down))
+                        if (!detHome.ContainsKey(el) && !ReferenceEquals(parent, up) && !ReferenceEquals(parent, down)
+                            && !ReferenceEquals(parent, strip) && !ReferenceEquals(parent, foot))
                         {
                             detHome[el] = parent;
                             if (!detHomeOrder.ContainsKey(parent)) detHomeOrder[parent] = parent.Children.Cast<UIElement>().ToList();
                         }
                         Panel home;
                         if (!detHome.TryGetValue(el, out home)) continue;
-                        Panel target = away ? (section ? up : down) : home;
+                        Panel tall = !DetTallOn ? null : name == "KX_DetStats" ? strip : name == "KX_DetFacts" ? foot : null;
+                        Panel target = away ? (section ? up : down) : tall ?? home;
                         if (ReferenceEquals(parent, target)) continue;
                         parent.Children.Remove(el);
                         InsertInOrder(target, el, home);
                     }
                 }
+                DetTallHook(details);
                 ApplyDetCardLooks();
                 ApplyMasterSizes();
                 ApplyDetInfoOrder();
@@ -378,6 +383,191 @@ namespace KippixHelper
                 if (detMoreDown && !ShowDetMore) DetailsScrollTo(false, false);
             }
             catch (Exception ex) { logger.Warn("Kippix: game page parts: " + ex.Message); }
+        }
+
+        private const double DetTallLogoMax = 200;
+        private FrameworkElement detTallPage, detTallDesc, detTallHtml, detTallMedia, detTallLogo;
+        private Panel detTallLine, detTallExtra;
+        private ScrollViewer detTallScroll;
+        private string detTallCutFor;
+
+        private void DetTallPlaceLate(FrameworkElement details)
+        {
+            var strip = UiTools.FindByName(details, "KX_StripHost") as Panel;
+            if (DetTallOn && strip != null && strip.Children.Count == 0 && !DetIsLower("info")) ApplyDetPlacement();
+        }
+
+        private void DetTallHook(FrameworkElement details)
+        {
+            detTallLine = UiTools.FindByName(details, "KX_DetStatsLine") as Panel;
+            detTallExtra = UiTools.FindByName(details, "KX_DetStatsExtra") as Panel;
+            detTallDesc = UiTools.FindByName(details, "KX_DetDescButton");
+            detTallMedia = UiTools.FindByName(details, "CoverColumn");
+            detTallLogo = UiTools.FindByName(details, "DetLogo");
+            var button = detTallDesc as ContentControl;
+            detTallScroll = button != null ? button.Content as ScrollViewer : null;
+            var texts = detTallScroll != null ? detTallScroll.Content as Panel : null;
+            detTallHtml = texts != null ? texts.Children.OfType<FrameworkElement>().FirstOrDefault(x => x.Name == "KX_DetDesc") : null;
+            detTallCutFor = null;
+            if (!DetTallOn)
+            {
+                foreach (var fe in new FrameworkElement[] { detTallLine, detTallExtra })
+                    if (fe != null) fe.ClearValue(FrameworkElement.MaxWidthProperty);
+                if (detTallLogo != null) detTallLogo.ClearValue(FrameworkElement.LayoutTransformProperty);
+                if (detTallScroll != null)
+                {
+                    detTallScroll.ClearValue(FrameworkElement.MaxWidthProperty);
+                    detTallScroll.ClearValue(FrameworkElement.MaxHeightProperty);
+                    detTallScroll.ClearValue(FrameworkElement.VerticalAlignmentProperty);
+                }
+            }
+            if (ReferenceEquals(detTallPage, details)) return;
+            detTallPage = details;
+            details.LayoutUpdated += (s, e) =>
+            {
+                if (!detailsOpen || !DetTallOn || !ReferenceEquals(detTallPage, details)) return;
+                try
+                {
+                    double beside, above;
+                    DetTallMediaRoom(out beside, out above);
+                    DetTallStripFit(beside, above);
+                    DetTallLogoFit();
+                    DetTallDescFit(beside);
+                }
+                catch (Exception) { }
+            };
+        }
+
+        private double DetTallFullWidth { get { return DesignWidth - 162; } }
+
+        private void DetTallMediaRoom(out double beside, out double above)
+        {
+            beside = DetTallFullWidth;
+            above = double.PositiveInfinity;
+            if (detTallMedia == null || settings.DetArt == 2 || DetIsLower("media")) return;
+            double w = Math.Max(detTallMedia.ActualWidth, DetShowVideo ? DetVideoWidth : DetCoverHeight * 0.75);
+            double h = Math.Max(detTallMedia.ActualHeight, DetShowVideo ? DetVideoHeight : DetCoverHeight);
+            double scale = MasterScale("game.media");
+            var moved = MasterOffset("game.media");
+            beside = Math.Max(300, Math.Min(beside, beside - w / 2 - w * scale / 2 + moved[0] - 40));
+            above = 460 - settings.DetMediaOffset + moved[1] - h * scale / 2 - 6;
+        }
+
+        private void DetTallLogoFit()
+        {
+            if (detTallLogo == null || detTallLine == null || detTallExtra == null) return;
+            double scale = 1;
+            if (detTallLine.IsVisible && detTallLogo.ActualHeight > 0 && !DetIsLower("info") && !DetIsLower("logo") && MasterOffset("game.stats")[1] == 0 && MasterOffset("game.logo")[1] == 0)
+                scale = Math.Max(0.3, Math.Min(1, (324 - detTallLine.ActualHeight - detTallExtra.ActualHeight) / detTallLogo.ActualHeight));
+            var now = detTallLogo.LayoutTransform as ScaleTransform;
+            if (Math.Abs((now != null ? now.ScaleY : 1) - scale) > 0.001) detTallLogo.LayoutTransform = new ScaleTransform(scale, scale);
+        }
+
+        private void DetTallStripFit(double beside, double above)
+        {
+            if (detTallLine == null || detTallExtra == null || !detTallLine.IsVisible) return;
+            double full = DetTallFullWidth, narrow = DetIsLower("info") ? full : beside, free = above;
+            double lineFull = DetWrapHeight(detTallLine, full), extraFull = DetWrapHeight(detTallExtra, full);
+            bool wide = lineFull <= free;
+            double line = wide ? lineFull : DetWrapHeight(detTallLine, narrow);
+            DetTallMaxWidth(detTallLine, wide ? full : narrow);
+            DetTallMaxWidth(detTallExtra, line + extraFull <= free ? full : narrow);
+        }
+
+        private static void DetTallMaxWidth(FrameworkElement fe, double w)
+        {
+            if (fe.MaxWidth != w) fe.MaxWidth = w;
+        }
+
+        private static double DetWrapHeight(Panel p, double width)
+        {
+            double total = 0, x = 0, row = 0;
+            foreach (UIElement c in p.Children)
+            {
+                if (c.Visibility != Visibility.Visible) continue;
+                var own = DetOwnSize(c as FrameworkElement);
+                if (x > 0 && x + own.Width > width) { total += row; x = 0; row = 0; }
+                x += own.Width;
+                row = Math.Max(row, own.Height);
+            }
+            return total + row;
+        }
+
+        // on one row: a part's DesiredSize is already cut or wrapped to the width it was given
+        private static Size DetOwnSize(FrameworkElement fe)
+        {
+            double w = 0, h = 0;
+            DependencyObject d = fe;
+            while (d != null)
+            {
+                var at = d as FrameworkElement;
+                if (at != null) { w += at.Margin.Left + at.Margin.Right; h += at.Margin.Top + at.Margin.Bottom; }
+                var row = d as Panel;
+                if (row != null)
+                {
+                    var parts = row.Children.Cast<UIElement>().ToList();
+                    return new Size(w + parts.Sum(c => c.DesiredSize.Width), h + parts.Select(c => c.DesiredSize.Height).DefaultIfEmpty(0).Max());
+                }
+                if (VisualTreeHelper.GetChildrenCount(d) != 1) break;
+                d = VisualTreeHelper.GetChild(d, 0);
+            }
+            return fe != null ? fe.DesiredSize : new Size();
+        }
+
+        private void DetTallDescFit(double beside)
+        {
+            if (detTallScroll == null || detTallHtml == null || !detTallDesc.IsVisible) return;
+            DetTallMaxWidth(detTallScroll, beside);
+            double room = detTallDesc.ActualHeight;
+            string key = room + "|" + detTallHtml.ActualWidth + "|" + detTallHtml.ActualHeight + "|" + descShown;
+            if (room < 1 || key == detTallCutFor) return;
+            detTallCutFor = key;
+            DescTextNoFocus(detTallPage);
+            detTallScroll.VerticalAlignment = VerticalAlignment.Top;
+            detTallScroll.MaxHeight = HtmlWholeLines(detTallHtml as Panel, room);
+        }
+
+        /// <summary>How much of the text shows in this room with no line of it cut through.</summary>
+        private static double HtmlWholeLines(Panel view, double room)
+        {
+            var lines = new List<KeyValuePair<double, double>>();
+            try
+            {
+                foreach (UIElement c in view.Children)
+                {
+                    object root = HtmlPart(HtmlPart(HtmlPart(c, "_htmlContainer"), "_htmlContainerInt"), "_root");
+                    if (root != null) HtmlLines(root, lines);
+                }
+            }
+            catch (Exception) { return room; }
+            double cut = room;
+            foreach (var l in lines.OrderByDescending(l => l.Key))
+                if (l.Key < cut - 0.5 && l.Value > cut + 0.5) cut = l.Key;
+            return cut > 1 ? cut : room;
+        }
+
+        private static object HtmlPart(object o, string field)
+        {
+            for (var t = o != null ? o.GetType() : null; t != null; t = t.BaseType)
+            {
+                var f = t.GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly);
+                if (f != null) return f.GetValue(o);
+            }
+            return null;
+        }
+
+        private static void HtmlLines(object box, List<KeyValuePair<double, double>> lines)
+        {
+            foreach (object word in (IEnumerable)HtmlPart(box, "_boxWords"))
+            {
+                var t = word.GetType();
+                bool image = (bool)t.GetProperty("IsImage").GetValue(word, null);
+                if (!image && (bool)t.GetProperty("IsSpaces").GetValue(word, null)) continue;
+                double top = (double)t.GetProperty("Top").GetValue(word, null), bottom = (double)t.GetProperty("Bottom").GetValue(word, null);
+                if (image) bottom = Math.Min(bottom, top + 100);
+                lines.Add(new KeyValuePair<double, double>(top, bottom));
+            }
+            foreach (object child in (IEnumerable)HtmlPart(box, "_boxes")) HtmlLines(child, lines);
         }
 
         /// <summary>A part by name: in its own place, or already moved to the other page.</summary>
@@ -1147,6 +1337,7 @@ namespace KippixHelper
                 settings.DetDescPosition = blank.DetDescPosition;
                 settings.DetOffset = blank.DetOffset;
                 settings.DetLayout = blank.DetLayout;
+                settings.DetTall = blank.DetTall;
                 keys = new[] { "game.logo", "game.stats", "game.buttons", "game.facts", "game.friends", "game.desc", "game.info" };
             }
             foreach (var k in keys)
@@ -1258,6 +1449,35 @@ namespace KippixHelper
         private string detDescHtml = "", detDescSource = "";
         private int descGen;
         public string DetDescHtml { get { return detDescHtml; } }
+        private string detDescPreview = "";
+        private int descShown;
+        public string DetDescPreviewHtml { get { return DetTallOn && detDescPreview != "" ? "<style>p,ul{margin-top:0}h1,h2,h3{margin:.4em 0}</style><div style=\"line-height:1.5\">" + detDescPreview + "</div>" : detDescPreview; } }
+
+        private const string HtmlGap = @"(?:\s|&nbsp;)";
+        private const string AboutGame = "About" + HtmlGap + "+(?:the|this)" + HtmlGap + "+Game";
+        private static readonly Regex AboutGameHeading = new Regex(
+            @"<h([1-6])\b[^>]*>(?:" + HtmlGap + "|<[^>]+>)*" + AboutGame + "(?:" + HtmlGap + @"|:|<(?!/h\1)[^>]+>)*</h\1>"
+            + @"|(?:(?<=>)|^|\n)" + HtmlGap + "*" + AboutGame + "(?:" + HtmlGap + @"|:|</(?:strong|b|u|i|em|span)>)*(?=<br|</?p\b|</?div\b|<h[1-6]\b|<[uo]l\b|\n|$)", RegexOptions.IgnoreCase);
+
+        private static int HtmlTextLength(string html)
+        {
+            return Regex.Replace(System.Net.WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]*>", "")), @"\s", "").Length;
+        }
+
+        /// <summary>The store's text from "About the Game" on, without the promotions some games have above it.</summary>
+        internal static string DescWithoutPromo(string html)
+        {
+            if (string.IsNullOrEmpty(html)) return "";
+            var m = AboutGameHeading.Match(html);
+            if (!m.Success) return html;
+            string before = html.Substring(0, m.Index), rest = html.Substring(m.Index + m.Length);
+            if ((HtmlTextLength(before) == 0 && before.IndexOf("<img", StringComparison.OrdinalIgnoreCase) < 0) || HtmlTextLength(rest) < 40) return html;
+            string lead = Regex.Match(rest, "^(?:" + HtmlGap + "|<[^>]+>)*").Value, was;
+            rest = rest.Substring(lead.Length);
+            lead = Regex.Replace(lead, @"<(?:img|br)\b[^>]*>|&nbsp;", "", RegexOptions.IgnoreCase);
+            do { was = lead; lead = Regex.Replace(lead, @"<(\w+)\b[^>]*>\s*</\1>", "", RegexOptions.IgnoreCase); } while (lead != was);
+            return Regex.Replace(lead, "</[^>]+>", "").Trim() + rest;
+        }
         public string DetDescSourceText
         {
             get
@@ -1274,8 +1494,11 @@ namespace KippixHelper
         private void SetDescription(string html, string source)
         {
             detDescHtml = html ?? "";
+            detDescPreview = DescWithoutPromo(detDescHtml);
+            descShown++;
             detDescSource = source ?? "";
             Notify("DetDescHtml");
+            Notify("DetDescPreviewHtml");
             Notify("DetDescSourceText");
         }
 

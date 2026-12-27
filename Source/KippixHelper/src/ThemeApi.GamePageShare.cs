@@ -60,7 +60,7 @@ namespace KippixHelper
         }
 
         /// <summary>A game page file (or a whole saved layout: its game page). Null when it's neither.</summary>
-        private static HelperSettings ReadGamePageText(string text)
+        private HelperSettings ReadGamePageText(string text)
         {
             var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
             var root = js.DeserializeObject((text ?? "").TrimStart('﻿')) as Dictionary<string, object>;
@@ -69,9 +69,9 @@ namespace KippixHelper
             if (root.TryGetValue("Format", out fmt) && Convert.ToString(fmt) == "kippix-gamepage")
             {
                 var f = js.Deserialize<GamePageFile>(text.TrimStart('﻿'));
-                return f != null ? f.Settings : null;
+                return f != null ? KeepDetTall(text, f.Settings) : null;
             }
-            if (root.ContainsKey("DetLayout") || root.ContainsKey("DetShowLogo")) return js.Deserialize<HelperSettings>(text.TrimStart('﻿'));
+            if (root.ContainsKey("DetLayout") || root.ContainsKey("DetShowLogo")) return KeepDetTall(text, js.Deserialize<HelperSettings>(text.TrimStart('﻿')));
             return null;
         }
 

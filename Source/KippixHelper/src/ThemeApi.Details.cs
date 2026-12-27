@@ -92,6 +92,23 @@ namespace KippixHelper
             NotifyDetails();
             try { if (detailsOpen) ApplyDetPlacement(); } catch (Exception) { }
         }
+        public bool DetTall
+        {
+            get { return settings.DetTall; }
+            set
+            {
+                if (!SetDet(ref settings.DetTall, value)) return;
+                try { if (detailsOpen) ApplyDetPlacement(); LogoBalanceApply(); } catch (Exception) { }
+            }
+        }
+        public bool DetTallOn { get { return settings.DetTall && Layout == 0; } }
+
+        private HelperSettings KeepDetTall(string json, HelperSettings loaded)
+        {
+            if (loaded != null && !json.Contains("\"DetTall\"")) loaded.DetTall = settings.DetTall;
+            return loaded;
+        }
+
         public bool DetLogoOverInfo { get { return Layout != 0; } }
 
         // media: right column (left side layout), left column (right side layout), or across the top (centre)
@@ -221,7 +238,7 @@ namespace KippixHelper
                     double top = media + 34 + io;
                     return new Thickness(0, Math.Max(0, top), 0, 0);
                 }
-                return new Thickness(0, DetBase + settings.DetOffset, 0, 0);
+                return new Thickness(0, DetTallOn ? 0 : DetBase + settings.DetOffset, 0, 0);
             }
         }
 
@@ -244,7 +261,7 @@ namespace KippixHelper
                                          "DetDescAlignment", "DetLogoAlignment",
                                          "DetArtText", "DetShowArt", "DetArtVideo", "DetMediaEnabled", "DetInfoMaxWidth", "DetMediaSizeText", "DetCoverHeight",
                                          "DetVideoWidth", "DetVideoHeight", "DetMediaMargin",
-                                         "DetInfoMargin", "DetDateText" })
+                                         "DetInfoMargin", "DetDateText", "DetTall", "DetTallOn", "DetDescPreviewHtml" })
                 Notify(n);
         }
 
