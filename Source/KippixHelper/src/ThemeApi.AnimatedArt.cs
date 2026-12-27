@@ -234,7 +234,7 @@ namespace KippixHelper
 
         /// <summary>
         /// Where something moving goes in a card: just over its picture, under the badges, the name and the highlight.
-        /// Playnite's cards (Row / Grid): over PART_ImageCover; wide and list cards: over KX_WideImage (the art half);
+        /// Playnite's cards (Row / Grid): over KX_ShuffleCover; wide and list cards: over KX_WideImage (the art half);
         /// the theme's carousel: over the picture Border in KX_CarTile (rounded with the same corners).
         /// </summary>
         private static bool CardMediaSpot(FrameworkElement tile, bool allowWide, out Panel parent, out int index, out double corner)
@@ -242,10 +242,7 @@ namespace KippixHelper
             parent = null; index = 0; corner = 0;
             var wide = UiTools.FindByName(tile, "KX_WideArt") as Panel;
             var wideImg = wide != null && wide.IsVisible ? UiTools.FindByName(wide, "KX_WideImage") as FrameworkElement : null;
-            var cover = UiTools.FindByName(tile, "PART_ImageCover") as FrameworkElement;
-            // (Shuffle covers' picture lies just over the cover: what moves goes over that)
-            var shuffled = cover != null ? UiTools.FindByName(tile, "KX_ShuffleCover") as FrameworkElement : null;
-            if (shuffled != null && ReferenceEquals(VisualTreeHelper.GetParent(shuffled), VisualTreeHelper.GetParent(cover))) cover = shuffled;
+            var cover = UiTools.FindByName(tile, "KX_ShuffleCover") ?? UiTools.FindByName(tile, "PART_ImageCover");
             if (allowWide && wideImg != null && ReferenceEquals(VisualTreeHelper.GetParent(wideImg), wide))
             {
                 parent = wide;

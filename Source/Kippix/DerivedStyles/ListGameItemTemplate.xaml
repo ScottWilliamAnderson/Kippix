@@ -25,11 +25,29 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Margin="14" />
                         </Border>
 
-                        <Image x:Name="PART_ImageCover"
-                               RenderOptions.BitmapScalingMode="Fant"
-                               Stretch="UniformToFill"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <!-- Shuffle covers (Background > BackgroundChanger): the cover picked for now, set by the helper; empty, the cover above shows -->
+                        <!-- the cover without the helper; as PART_ImageCover up here, Playnite would decode it under the helper's too -->
+                        <Control Focusable="False">
+                            <Control.Style>
+                                <Style TargetType="Control">
+                                    <Setter Property="Template" Value="{x:Null}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=CoverStoreActive, FallbackValue=False}" Value="False">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="Control">
+                                                        <Image x:Name="PART_ImageCover"
+                                                               Source="{Binding FullscreenListItemCoverObject, IsAsync=True}"
+                                                               RenderOptions.BitmapScalingMode="Fant"
+                                                               Stretch="UniformToFill"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Control.Style>
+                        </Control>
                         <Image x:Name="KX_ShuffleCover"
                                RenderOptions.BitmapScalingMode="Fant"
                                Stretch="UniformToFill"

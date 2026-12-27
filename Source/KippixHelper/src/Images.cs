@@ -21,7 +21,7 @@ namespace KippixHelper
     internal static class Images
     {
         // kept by size, not by count: 3000 covers 400 pixels across are 3 GB, more than a 32-bit Playnite has (issue #87)
-        private static readonly PictureStore cache = new PictureStore(320);
+        private static readonly PictureStore cache = new PictureStore(128);
         private const int MaxDiskFiles = 1500;
 
         /// <summary>Folder for downloaded pictures (set at start-up); null = don't keep them.</summary>
@@ -123,26 +123,30 @@ namespace KippixHelper
             return Decode(path, width > need ? need : 0);
         }
 
-        private static bool IsWeb(string path)
+        internal static bool IsWeb(string path)
         {
-            return path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+            return path != null && (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
         }
 
         private static ImageSource Decode(string path, int width)
         {
             try
             {
-                byte[] bytes = IsWeb(path) ? WebBytes(path) : (File.Exists(path) ? File.ReadAllBytes(path) : null);
-                if (bytes == null || bytes.Length == 0) return null;
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-                bmp.DecodePixelWidth = width;
-                bmp.StreamSource = new MemoryStream(bytes);
-                bmp.EndInit();
-                bmp.Freeze();
-                return bytes.Length > BigFile || bytes.Length > PixelBytes(bmp) / 10 ? PixelsOnly(bmp) : bmp;
+                byte[] bytes = IsWeb(path) ? WebBytes(path) : null;
+                if (bytes == null && !File.Exists(path)) return null;
+                using (var file = bytes != null ? (Stream)new MemoryStream(bytes) : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    if (file.Length == 0) return null;
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+                    bmp.DecodePixelWidth = width;
+                    bmp.StreamSource = file;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    return PixelsOnly(bmp);
+                }
             }
             catch (Exception)
             {
@@ -151,11 +155,6 @@ namespace KippixHelper
                 return null;
             }
         }
-
-        // a BitmapImage holds on to the whole file it came from: a 5 MB background shown 640 pixels across would stay 6 MB
-        private const int BigFile = 512 * 1024;
-
-        private static long PixelBytes(BitmapSource bmp) { return (long)bmp.PixelWidth * bmp.PixelHeight * bmp.Format.BitsPerPixel / 8; }
 
         /// <summary>Just the decoded pixels, without the file behind them.</summary>
         private static BitmapSource PixelsOnly(BitmapSource bmp)
