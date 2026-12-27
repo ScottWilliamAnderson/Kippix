@@ -386,8 +386,11 @@ namespace KippixHelper
         }
 
         private const double DetTallLogoMax = 200;
+        private const double DetFactsLeft = 480, DetFactsGap = 40;
         private FrameworkElement detTallPage, detTallDesc, detTallHtml, detTallMedia, detTallLogo;
-        private Panel detTallLine, detTallExtra;
+        private Panel detTallLine, detTallExtra, detTallFoot;
+        private UniformGrid detTallFacts;
+        private string detTallFactsFor;
         private ScrollViewer detTallScroll;
         private string detTallCutFor;
 
@@ -404,6 +407,9 @@ namespace KippixHelper
             detTallDesc = UiTools.FindByName(details, "KX_DetDescButton");
             detTallMedia = UiTools.FindByName(details, "CoverColumn");
             detTallLogo = UiTools.FindByName(details, "DetLogo");
+            detTallFoot = UiTools.FindByName(details, "KX_FootHost") as Panel;
+            var facts = UiTools.FindByName(details, "KX_DetFactsGrid") as UniformGrid;
+            if (!ReferenceEquals(facts, detTallFacts)) { detTallFacts = facts; detTallFactsFor = null; }
             var button = detTallDesc as ContentControl;
             detTallScroll = button != null ? button.Content as ScrollViewer : null;
             var texts = detTallScroll != null ? detTallScroll.Content as Panel : null;
@@ -413,6 +419,7 @@ namespace KippixHelper
             {
                 foreach (var fe in new FrameworkElement[] { detTallLine, detTallExtra })
                     if (fe != null) fe.ClearValue(FrameworkElement.MaxWidthProperty);
+                DetTallFactsBack();
                 if (detTallLogo != null) detTallLogo.ClearValue(FrameworkElement.LayoutTransformProperty);
                 if (detTallScroll != null)
                 {
@@ -428,9 +435,10 @@ namespace KippixHelper
                 if (!detailsOpen || !DetTallOn || !ReferenceEquals(detTallPage, details)) return;
                 try
                 {
-                    double beside, above;
-                    DetTallMediaRoom(out beside, out above);
+                    double beside, above, below;
+                    DetTallMediaRoom(out beside, out above, out below);
                     DetTallStripFit(beside, above);
+                    DetTallFactsFit(beside, below);
                     DetTallLogoFit();
                     DetTallDescFit(beside);
                 }
@@ -438,19 +446,22 @@ namespace KippixHelper
             };
         }
 
-        private double DetTallFullWidth { get { return DesignWidth - 162; } }
+        private double DetTallFullWidth { get { return DesignWidth * 1080 / DesignHeight - 162; } }   // the page is scaled to 1080 high
 
-        private void DetTallMediaRoom(out double beside, out double above)
+        private void DetTallMediaRoom(out double beside, out double above, out double below)
         {
             beside = DetTallFullWidth;
             above = double.PositiveInfinity;
+            below = double.NegativeInfinity;
             if (detTallMedia == null || settings.DetArt == 2 || DetIsLower("media")) return;
             double w = Math.Max(detTallMedia.ActualWidth, DetShowVideo ? DetVideoWidth : DetCoverHeight * 0.75);
             double h = Math.Max(detTallMedia.ActualHeight, DetShowVideo ? DetVideoHeight : DetCoverHeight);
             double scale = MasterScale("game.media");
             var moved = MasterOffset("game.media");
             beside = Math.Max(300, Math.Min(beside, beside - w / 2 - w * scale / 2 + moved[0] - 40));
-            above = 460 - settings.DetMediaOffset + moved[1] - h * scale / 2 - 6;
+            double middle = 460 - settings.DetMediaOffset + moved[1];
+            above = middle - h * scale / 2 - 6;
+            below = middle + h * scale / 2 + 6;
         }
 
         private void DetTallLogoFit()
@@ -472,6 +483,42 @@ namespace KippixHelper
             double line = wide ? lineFull : DetWrapHeight(detTallLine, narrow);
             DetTallMaxWidth(detTallLine, wide ? full : narrow);
             DetTallMaxWidth(detTallExtra, line + extraFull <= free ? full : narrow);
+        }
+
+        private void DetTallFactsFit(double beside, double below)
+        {
+            if (detTallFoot == null || detTallFacts == null) return;
+            var size = MasterSize("game.facts");
+            bool sized = size[0] > 0 || size[1] > 0;
+            DetTallMaxWidth(detTallFoot, sized ? DetInfoMaxWidth : double.PositiveInfinity);   // sized in Free move: scaled by its own width
+            if (sized || detTallFoot.Children.Count == 0) { DetTallFactsBack(); return; }
+            var moved = MasterOffset("game.facts");
+            double room = 920 - detTallFoot.ActualHeight + moved[1] >= below ? DetTallFullWidth : Math.Min(DetTallFullWidth, beside + DetFactsGap);
+            room = Math.Max(300, room - Math.Max(0, moved[0]));
+            var cells = detTallFacts.Children.OfType<Grid>().Where(c => c.Visibility == Visibility.Visible).ToList();
+            var values = cells.Select(c => c.Children.OfType<TextBlock>().Last()).ToList();
+            double names = cells.Select(c => c.ColumnDefinitions[0].ActualWidth).DefaultIfEmpty(0).Max();
+            string key = room + "|" + names + "|" + string.Join("|", values.Select(t => t.FontSize + t.Text));
+            if (key == detTallFactsFor) return;
+            detTallFactsFor = key;
+            Func<int, double> widest = side => values.Where((t, i) => i % 2 == side).Select(t => names + DetTextWidth(t) + DetFactsGap).DefaultIfEmpty(0).Max();
+            double left = Math.Min(Math.Max(DetFactsLeft, widest(0)), Math.Max(room / 2, room - widest(1)));
+            detTallFacts.Width = left * 2;
+            for (int i = 0; i < cells.Count; i++)
+                cells[i].Margin = new Thickness(0, 0, i % 2 == 0 ? DetFactsGap : DetFactsGap + left * 2 - room, 8);
+        }
+
+        private void DetTallFactsBack()
+        {
+            if (detTallFacts == null || detTallFactsFor == null) return;
+            detTallFactsFor = null;
+            detTallFacts.ClearValue(FrameworkElement.WidthProperty);
+            foreach (var cell in detTallFacts.Children.OfType<Grid>()) cell.Margin = new Thickness(0, 0, DetFactsGap, 8);
+        }
+
+        private static double DetTextWidth(TextBlock t)
+        {
+            return Math.Ceiling(new FormattedText(t.Text ?? "", CultureInfo.CurrentCulture, t.FlowDirection, new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, Brushes.White).WidthIncludingTrailingWhitespace) + 1;
         }
 
         private static void DetTallMaxWidth(FrameworkElement fe, double w)

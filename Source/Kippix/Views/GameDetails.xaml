@@ -571,12 +571,13 @@
                                     </StackPanel>
 
 
-                                    <Grid x:Name="KX_FootHost" DockPanel.Dock="Bottom" HorizontalAlignment="Left" MaxWidth="{PluginSettings Plugin=Kippix, Path=DetInfoMaxWidth, FallbackValue=1150}">
+                                    <!-- (full height: the right margin lets it be wider than the info column; DetTallFactsFit sets its width) -->
+                                    <Grid x:Name="KX_FootHost" DockPanel.Dock="Bottom" HorizontalAlignment="Left">
                                         <Grid.Style>
                                             <Style TargetType="Grid">
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetTallOn}" Value="True">
-                                                        <Setter Property="Margin" Value="-30,16,0,0" />
+                                                        <Setter Property="Margin" Value="-30,16,-4000,0" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
