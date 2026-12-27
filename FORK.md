@@ -7,6 +7,7 @@
 | Branch | What it does | Upstream |
 |---|---|---|
 | `fix/switcher-shows-playnite` | The Xbox task switcher shows Playnite's screen, not a white window | not reported yet |
+| `fix/switch-to-after-close` | The game page goes back to Play as soon as a game has closed, not 20 s later | not reported yet |
 | `fix/x-starts-from-rows` | X starts a game from the rows under the games | not reported yet |
 | `feat/browser-own-controls` | Media: the browser can be left to the device's own controls | not reported yet |
 | `perf/mosaic-queue-ahead-priority` | Mosaic builds off-screen buffer rows at ApplicationIdle so visible covers bind first | not reported yet |
