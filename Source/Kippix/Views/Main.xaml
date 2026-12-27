@@ -1300,15 +1300,23 @@
                                                                     <ButtonEx.Template>
                                                                         <ControlTemplate TargetType="ButtonEx">
                                                                             <Grid>
-                                                                                <Border CornerRadius="10" Background="#FF1E2229" Visibility="{Binding IsRounded, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                                <Border CornerRadius="{DynamicResource KX_CardCorner}" Background="#FF1E2229" Visibility="{Binding IsRounded, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                                                     <Border.Effect><DropShadowEffect Color="Black" BlurRadius="18" ShadowDepth="4" Opacity="0.55" /></Border.Effect>
                                                                                 </Border>
                                                                                 <!-- a cut shape (circle, hexagon, triangle): its own shadow; the helper sets the outline and clip -->
                                                                                 <Path Data="{Binding Outline}" Stretch="Fill" Fill="#FF1E2229" Visibility="{Binding IsCut, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                                                     <Path.Effect><DropShadowEffect Color="Black" BlurRadius="18" ShadowDepth="4" Opacity="0.55" /></Path.Effect>
                                                                                 </Path>
+                                                                                <Control Style="{DynamicResource KX_CardBloomStyle}" Background="{Binding Tag, ElementName=FocusRing}" Opacity="{Binding Opacity, ElementName=FocusRing}" Visibility="{Binding Visibility, ElementName=FocusRing}" />
+                                                                                <Border CornerRadius="{DynamicResource KX_CardCorner}" Background="#FF1E2229" Visibility="{Binding Visibility, ElementName=FocusRing}" />
                                                                                 <TextBlock Text="{Binding Name}" Style="{StaticResource KX_Text}" FontSize="20" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12" />
                                                                                 <Border Clip="{Binding Clip}">
+                                                                                    <Border.Style>
+                                                                                        <Style TargetType="Border">
+                                                                                            <Setter Property="CornerRadius" Value="{DynamicResource KX_CardCorner}" />
+                                                                                            <Style.Triggers><DataTrigger Binding="{Binding IsCut}" Value="True"><Setter Property="CornerRadius" Value="0" /></DataTrigger></Style.Triggers>
+                                                                                        </Style>
+                                                                                    </Border.Style>
                                                                                     <Border.Background><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" /></Border.Background>
                                                                                 </Border>
                                                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="{Binding BadgeAlign}" VerticalAlignment="Top" Margin="{Binding BadgeTop}" IsHitTestVisible="False">
@@ -1331,30 +1339,28 @@
                                                                                         <TextBlock Text="{Binding HltbText}" FontSize="13" Foreground="White" />
                                                                                     </Border>
                                                                                 </StackPanel>
-                                                                                <Border x:Name="Ring" CornerRadius="11" Margin="-3" BorderThickness="2.3" BorderBrush="{DynamicResource KX_AccentBrush}" Opacity="0" IsHitTestVisible="False"
-                                                                                        Visibility="{Binding IsRounded, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                                                    <Border.Effect><DropShadowEffect Color="White" BlurRadius="14" ShadowDepth="0" Opacity="0.5" /></Border.Effect>
-                                                                                </Border>
-                                                                                <Path x:Name="RingShape" Data="{Binding Outline}" Stretch="Fill" Margin="-3" StrokeThickness="2.6" Stroke="{DynamicResource KX_AccentBrush}" Opacity="0" IsHitTestVisible="False"
+                                                                                <Border x:Name="FocusRing" Tag="{DynamicResource KX_CardGlowBrush}" CornerRadius="{DynamicResource KX_CardEdgeCorner}" Margin="{DynamicResource KX_CardEdgeMargin}" BorderThickness="{DynamicResource KX_CardRingThickness}" BorderBrush="{DynamicResource KX_CardRingBrush}" Opacity="0" IsHitTestVisible="False"
+                                                                                        Visibility="{Binding IsRounded, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                                                <Path x:Name="KX_ShapeRing" Data="{Binding Outline}" Stretch="Fill" Margin="-3" StrokeThickness="{DynamicResource KX_CardRingWidth}" Stroke="{DynamicResource KX_CardRingBrush}" Opacity="{Binding Opacity, ElementName=FocusRing}" IsHitTestVisible="False"
                                                                                       Visibility="{Binding IsCut, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                                                    <Path.Effect><DropShadowEffect Color="White" BlurRadius="14" ShadowDepth="0" Opacity="0.5" /></Path.Effect>
+                                                                                    <Path.Effect><DropShadowEffect Color="{Binding Tag.Color, ElementName=FocusRing, FallbackValue=White}" BlurRadius="{DynamicResource KX_CardGlowSize}" ShadowDepth="0" Opacity="{DynamicResource KX_CardGlowOpacity}" /></Path.Effect>
                                                                                 </Path>
                                                                             </Grid>
                                                                             <ControlTemplate.Triggers>
                                                                                 <Trigger Property="IsKeyboardFocused" Value="True">
-                                                                                    <Setter TargetName="Ring" Property="Opacity" Value="1" />
-                                                                                    <Setter TargetName="RingShape" Property="Opacity" Value="1" />
                                                                                     <Setter Property="Panel.ZIndex" Value="90" />
                                                                                     <Trigger.EnterActions><BeginStoryboard><Storyboard>
                                                                                         <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.06" Duration="0:0:0.22"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation>
                                                                                         <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.06" Duration="0:0:0.22"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation>
+                                                                                        <DoubleAnimation Storyboard.TargetName="FocusRing" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18" />
                                                                                     </Storyboard></BeginStoryboard></Trigger.EnterActions>
                                                                                     <Trigger.ExitActions><BeginStoryboard><Storyboard>
                                                                                         <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.2" />
                                                                                         <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.2" />
+                                                                                        <DoubleAnimation Storyboard.TargetName="FocusRing" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" FillBehavior="Stop" />
                                                                                     </Storyboard></BeginStoryboard></Trigger.ExitActions>
                                                                                 </Trigger>
-                                                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="0.5" /><Setter TargetName="RingShape" Property="Opacity" Value="0.5" /></Trigger>
+                                                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="FocusRing" Property="Opacity" Value="0.5" /></Trigger>
                                                                             </ControlTemplate.Triggers>
                                                                         </ControlTemplate>
                                                                     </ButtonEx.Template>
@@ -8532,6 +8538,7 @@
                                                     Visibility="{PluginSettings Plugin=Kippix, Path=IsTourCardShown, FallbackValue=Collapsed}">
                                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                                     <Grid Width="240" Height="320">
+                                                        <Control x:Name="KX_TourCardBloom" Style="{DynamicResource KX_CardBloomStyle}" />
                                                         <Border x:Name="KX_TourCardArt" CornerRadius="{DynamicResource KX_CardCorner}">
                                                             <Border.Background>
                                                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -8540,7 +8547,7 @@
                                                                 </LinearGradientBrush>
                                                             </Border.Background>
                                                         </Border>
-                                                        <Border x:Name="KX_TourCardRing" Margin="-3" IsHitTestVisible="False" CornerRadius="{DynamicResource KX_CardRingCorner}"
+                                                        <Border Margin="{DynamicResource KX_CardEdgeMargin}" IsHitTestVisible="False" CornerRadius="{DynamicResource KX_CardEdgeCorner}"
                                                                 BorderThickness="{DynamicResource KX_CardRingThickness}" BorderBrush="{DynamicResource KX_CardRingBrush}" />
                                                     </Grid>
                                                     <TextBlock Text="{PluginSettings Plugin=Kippix, Path=TourCardName}" Style="{StaticResource KX_TextDim}" FontSize="17" HorizontalAlignment="Center"

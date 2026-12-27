@@ -68,6 +68,9 @@
                                 </Path>
                             </Grid>
 
+                            <Control Style="{DynamicResource KX_CardBloomStyle}" Background="{Binding Tag, ElementName=FocusRing}"
+                                     Opacity="{Binding Opacity, ElementName=FocusRing}" Visibility="{Binding Visibility, ElementName=FocusRing}" />
+
                             <!-- kept as a picture, or its rounded-corner mask is worked out again on every frame; the highlighted cover stays live -->
                             <ContentPresenter x:Name="KX_TileContent">
                                 <ContentPresenter.CacheMode>
@@ -77,13 +80,9 @@
 
                             <!-- the highlight edge and glow: the look's (Look and feel › Theme Studio) through these keys; the helper
                                  keeps KX_CardRingBrush on the accent unless the look picks its own colour -->
-                            <Border x:Name="FocusRing" Tag="{DynamicResource KX_CardGlowBrush}" CornerRadius="{DynamicResource KX_CardRingCorner}" Margin="-3"
+                            <Border x:Name="FocusRing" Tag="{DynamicResource KX_CardGlowBrush}" CornerRadius="{DynamicResource KX_CardEdgeCorner}" Margin="{DynamicResource KX_CardEdgeMargin}"
                                     BorderThickness="{DynamicResource KX_CardRingThickness}" BorderBrush="{DynamicResource KX_CardRingBrush}" Opacity="0"
-                                    IsHitTestVisible="False">
-                                <Border.Effect>
-                                    <DropShadowEffect Color="{Binding Tag.Color, ElementName=FocusRing, FallbackValue=White}" BlurRadius="{DynamicResource KX_CardGlowSize}" ShadowDepth="0" Opacity="{DynamicResource KX_CardGlowOpacity}" />
-                                </Border.Effect>
-                            </Border>
+                                    IsHitTestVisible="False" />
                             <Path x:Name="KX_ShapeRing" Stretch="Fill" Margin="-4" StrokeThickness="{DynamicResource KX_CardRingWidth}" Stroke="{DynamicResource KX_CardRingBrush}"
                                   Opacity="{Binding Opacity, ElementName=FocusRing}" Visibility="Collapsed" IsHitTestVisible="False">
                                 <Path.Effect>

@@ -152,10 +152,10 @@ namespace KippixHelper
         // cut off at the top of the list (Row's Cinema, the first game in List...)
         private double cardsTopRoom;
         public Thickness CardsTopRoom { get { return new Thickness(0, cardsTopRoom, 0, 0); } }
-        private double TopRoomFor(double itemH)
+        private double TopRoomFor(double itemH, double glow = 16)
         {
             double grow = settings.Look != null && settings.Look.FocusScale > 100 ? settings.Look.FocusScale / 100.0 - 1 : 0.06;
-            double room = Math.Round(Math.Max(0, itemH) * grow + 16);
+            double room = Math.Round(Math.Max(0, itemH) * grow + glow);
             if (Math.Abs(room - cardsTopRoom) >= 1) { cardsTopRoom = room; Notify("CardsTopRoom"); }
             return room;
         }
