@@ -30,6 +30,8 @@
 | `feat/fuller-glow` | The highlighted card glows more and its coloured edge touches the cover, with no line in between; app tiles glow the same way | not reported yet |
 | `fix/game-page-facts-in-full` | Platform, developer, publisher and genres on the game page are shown in full when there's room, and the second column stays in place from game to game | not reported yet |
 | `fix/long-title-beside-trailer` | On the game page, the name of a game without a logo stops before the trailer instead of running behind it; very long names use smaller type | not reported yet |
+| `fix/next-up-at-100-percent` | The achievements and captures cards on the game page fill in for games with a locked achievement that every player has | not reported yet |
+| `fix/tap-on-empty-game-page` | Tapping an empty part of the game page no longer stops the controller's left and right | not reported yet |
 
 When upstream releases a new version: move `main` to it, rebase each branch onto it, drop the ones upstream has taken, merge the rest into `sax` again, then build and deploy.
 
