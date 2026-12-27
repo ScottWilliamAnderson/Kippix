@@ -166,9 +166,8 @@ namespace KippixHelper
             var root = UiTools.FindByName(c, "Root");
             if (root != null)
             {
-                if (cut && !listMode) root.OpacityMask = null;   // the rounded mask would cut the shape's corners
-                else root.ClearValue(UIElement.OpacityMaskProperty);
-                if (!(cut && !listMode)) root.ClearValue(UIElement.ClipProperty);
+                if (!(cut && !listMode)) root.ClearValue(CutShapeProperty);
+                RoundCard(root);
             }
             // the list: only the picture at the start of the line takes the shape (the words beside it stay a box);
             // the row / grid: the whole card. Whichever isn't cut loses a cut left from the other layout.
@@ -238,6 +237,24 @@ namespace KippixHelper
                     logo.Margin = new Thickness(14, 0, 14, 12);
                 }
             }
+        }
+
+        private static readonly DependencyProperty CardRoundProperty = DependencyProperty.RegisterAttached("KXCardRound", typeof(CornerRadius), typeof(ThemeApi),
+            new PropertyMetadata(new CornerRadius(-1), (d, e) => RoundCard((FrameworkElement)d)));
+
+        private static void RoundCard(FrameworkElement root)
+        {
+            if (((CornerRadius)root.GetValue(CardRoundProperty)).TopLeft < 0)
+            {
+                root.SetResourceReference(CardRoundProperty, "KX_CardCorner");
+                root.SizeChanged += (s, e) => RoundCard(root);
+            }
+            if (root.ReadLocalValue(CutShapeProperty) != DependencyProperty.UnsetValue || root.ActualWidth <= 0) return;
+            // half a pixel out: the picture's own edges are on whole pixels, a clip's aren't
+            double r = ((CornerRadius)root.GetValue(CardRoundProperty)).TopLeft + 0.5;
+            var g = new RectangleGeometry(new Rect(-0.5, -0.5, root.ActualWidth + 1, root.ActualHeight + 1), r, r);
+            g.Freeze();
+            root.Clip = g;
         }
 
         private static bool SameShape(Geometry a, Geometry b)
