@@ -220,10 +220,16 @@ namespace KippixHelper
             return null;
         }
 
+        private static bool IsGamePage(UIElement el)
+        {
+            var fe = el as FrameworkElement;
+            return fe != null && fe.Name == "PART_ElemGameDetails";
+        }
+
         private void TouchTap(DependencyObject hit)
         {
             var el = TouchTarget(hit);
-            if (el == null || !el.IsVisible || !el.IsEnabled) return;
+            if (el == null || !el.IsVisible || !el.IsEnabled || IsGamePage(el)) return;   // the page can take the highlight, and nothing leads back out of it
             bool wasFocused = el.IsKeyboardFocusWithin;
             if (!el.IsKeyboardFocused) Keyboard.Focus(el);
             var li = el as ListBoxItem;
@@ -249,6 +255,11 @@ namespace KippixHelper
         {
             var el = TouchTarget(hit);
             if (el == null) return;
+            if (IsGamePage(el))
+            {
+                if (openPanel == null && !descReaderOpen && !confirmOpen) OpenPartSettingsFromGame(null);
+                return;
+            }
             if (!el.IsKeyboardFocused) Keyboard.Focus(el);
             var li = el as ListBoxItem;
             if (li != null && !li.IsSelected) li.IsSelected = true;
