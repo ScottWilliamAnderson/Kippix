@@ -7,19 +7,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type GameListItem}">
+                    <!-- the helper cuts the corners: an OpacityMask here is drawn again for every card that comes into view, 5 to 10 ms each -->
                     <Grid x:Name="Root">
-                        <Grid.OpacityMask>
-                            <VisualBrush Stretch="None" AlignmentX="Left" AlignmentY="Top">
-                                <VisualBrush.Visual>
-                                    <Border Background="Black" CornerRadius="{DynamicResource KX_CardCorner}"
-                                            Width="{Binding ActualWidth, ElementName=Root}"
-                                            Height="{Binding ActualHeight, ElementName=Root}" />
-                                </VisualBrush.Visual>
-                            </VisualBrush>
-                        </Grid.OpacityMask>
-
                         <!-- Shown when there is no cover image -->
-                        <Border Background="#FF1E2229">
+                        <Border Background="#FF1E2229" CornerRadius="{DynamicResource KX_CardCorner}">
                             <TextBlock Text="{Binding DisplayName}" Style="{DynamicResource KX_Text}"
                                        FontSize="22" TextWrapping="Wrap" TextAlignment="Center"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Margin="14" />
@@ -35,11 +26,22 @@
                                             <Setter Property="Template">
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="Control">
-                                                        <Image x:Name="PART_ImageCover"
-                                                               Source="{Binding FullscreenListItemCoverObject, IsAsync=True}"
-                                                               RenderOptions.BitmapScalingMode="Fant"
-                                                               Stretch="UniformToFill"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        <Grid x:Name="Cover">
+                                                            <Grid.OpacityMask>
+                                                                <VisualBrush Stretch="None" AlignmentX="Left" AlignmentY="Top">
+                                                                    <VisualBrush.Visual>
+                                                                        <Border Background="Black" CornerRadius="{DynamicResource KX_CardCorner}"
+                                                                                Width="{Binding ActualWidth, ElementName=Cover}"
+                                                                                Height="{Binding ActualHeight, ElementName=Cover}" />
+                                                                    </VisualBrush.Visual>
+                                                                </VisualBrush>
+                                                            </Grid.OpacityMask>
+                                                            <Image x:Name="PART_ImageCover"
+                                                                   Source="{Binding FullscreenListItemCoverObject, IsAsync=True}"
+                                                                   RenderOptions.BitmapScalingMode="Fant"
+                                                                   Stretch="UniformToFill"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Grid>
                                                     </ControlTemplate>
                                                 </Setter.Value>
                                             </Setter>
@@ -84,7 +86,17 @@
                             </Border>
                         </Grid>
 
-                        <Border x:Name="BorderDarken" Background="#99000000" Visibility="Collapsed" />
+                        <Border x:Name="BorderDarken" Background="#99000000" Visibility="Collapsed">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=CoverStoreActive, FallbackValue=False}" Value="False">
+                                            <Setter Property="CornerRadius" Value="{DynamicResource KX_CardCorner}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
 
                         <!-- tile badges (Options > Home settings > Tile badges): New / achievements / HowLongToBeat are set by the helper -->
                         <StackPanel x:Name="KX_BadgesTop" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" IsHitTestVisible="False">

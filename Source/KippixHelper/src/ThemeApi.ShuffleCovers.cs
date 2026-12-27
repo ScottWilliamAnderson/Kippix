@@ -289,6 +289,8 @@ namespace KippixHelper
             var img = UiTools.FindByName(card, "KX_ShuffleCover") as Image;
             if (img == null) return null;
             cardCovers.Remove(card);
+            var root = VisualTreeHelper.GetParent(img) as FrameworkElement;
+            if (root != null) RoundCard(root);
             c = new CardCover { Shown = img };
             cardCovers.Add(card, c);
             return c;
