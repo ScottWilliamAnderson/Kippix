@@ -24,6 +24,11 @@
 | `fix/glow-keeps-its-colour` | The card you leave keeps its own glow colour until the glow has faded out | not reported yet |
 | `fix/rows-change-in-step` | Going down to the Apps row and back up changes the background together with the highlighted tile, as left and right do | not reported yet |
 | `fix/library-scrolls-up` | The full library comes up as one smooth scroll; closing it no longer flashes the Apps row in the middle of the screen | not reported yet |
+| `perf/cards-draw-fast` | Cards coming into view no longer stutter, so the library and the rows scroll smoothly | not reported yet |
+| `feat/library-pages-glide` | LT / RT in the library glide a page instead of jumping, also when held | not reported yet |
+| `feat/row-scrolls-smoothly` | The games row slides along with the highlight, which always keeps a whole card on either side; LT / RT take it a screenful along | not reported yet |
+| `feat/fuller-glow` | The highlighted card glows more and its coloured edge touches the cover, with no line in between; app tiles glow the same way | not reported yet |
+| `fix/game-page-facts-in-full` | Platform, developer, publisher and genres on the game page are shown in full when there's room, and the second column stays in place from game to game | not reported yet |
 
 When upstream releases a new version: move `main` to it, rebase each branch onto it, drop the ones upstream has taken, merge the rest into `sax` again, then build and deploy.
 
