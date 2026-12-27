@@ -366,7 +366,11 @@ namespace KippixHelper
                 if (h == IntPtr.Zero)
                 {
                     logger.Info("Kippix: running: switch to " + entry.Name + ": no window found");
-                    OnUi(() => ShowCard(RunHeader, entry.Name, string.Format(Loc("LOC_KX_RunNoWindow", "Couldn't find {0}'s window"), entry.Name), "", null));
+                    OnUi(() =>
+                    {
+                        if (plugin.HandoverEndIfGone(entry.Id)) return;
+                        ShowCard(RunHeader, entry.Name, string.Format(Loc("LOC_KX_RunNoWindow", "Couldn't find {0}'s window"), entry.Name), "", null);
+                    });
                     return;
                 }
                 logger.Info("Kippix: running: switch to " + entry.Name + ": window 0x" + h.ToInt64().ToString("X"));
