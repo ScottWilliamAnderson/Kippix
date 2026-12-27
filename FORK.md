@@ -21,6 +21,9 @@
 | `perf/bg-stage-tile-sync` | Smooth home background fade timed to the card zoom, with no dark dip or wrong-art flash (PR #64) | not reported yet |
 | `perf/whole-library-cover-store` | Preloads library covers at startup so scrolling and jumping don't show grey placeholders (PR #65) | not reported yet |
 | `feat/game-details-tall-layout` | Full-height game page with fixed logo and Play positions, much more description, and Steam promo blurbs skipped (PR #66) | not reported yet |
+| `fix/glow-keeps-its-colour` | The card you leave keeps its own glow colour until the glow has faded out | not reported yet |
+| `fix/rows-change-in-step` | Going down to the Apps row and back up changes the background together with the highlighted tile, as left and right do | not reported yet |
+| `fix/library-scrolls-up` | The full library comes up as one smooth scroll; closing it no longer flashes the Apps row in the middle of the screen | not reported yet |
 
 When upstream releases a new version: move `main` to it, rebase each branch onto it, drop the ones upstream has taken, merge the rest into `sax` again, then build and deploy.
 
