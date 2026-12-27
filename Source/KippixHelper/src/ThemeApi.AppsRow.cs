@@ -1,6 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using Playnite.SDK.Models;
 
 namespace KippixHelper
@@ -10,16 +15,13 @@ namespace KippixHelper
     /// ("Apps" unless another name is set: a browser, a terminal, tools) leaves the games row and sits in the first extra row,
     /// the last one used first. Off until that row is switched on.
     ///   - The games row: the one list filter (ApplyListFilter) leaves them out, whichever saved filter is on.
-    ///   - The Apps row: every entry in the category that isn't hidden, whatever Playnite's filter says. Playnite can only select
-    ///     what's in its list, so while the highlight is in that row the list lets them through (it's faded out then): the
-    ///     background, logo, info and the game page follow the app like any other row's tile.
+    ///   - The Apps row: every entry in the category that isn't hidden, whatever Playnite's filter says. The highlighted app is
+    ///     Playnite's selected game (background, logo, info and the game page follow it) while the list stays on the game you left.
     ///   - Down from the games goes into it, Left / Right along it, A opens it, Up or B goes back to the game you left.
     /// </summary>
     public partial class ThemeApi
     {
         private Guid appsCatId;         // the category with a row of its own now (Guid.Empty: none)
-        private bool appsRowOpen;       // the highlight is in the Apps row: Playnite's list lets them through
-        private bool appsRowFlipping;   // the list changing because of that: the rows aren't built again for it
         private volatile bool appsInGames;   // what's shown now is apps and nothing else (favourites that are all apps, an "Apps" filter, a search): they stay in the games row
         private bool appsCheckQueued;
 
@@ -53,9 +55,28 @@ namespace KippixHelper
             Guid want = AppsRowWanted ? AppsCategoryId() : Guid.Empty;
             if (want == appsCatId) return;
             appsCatId = want;
-            if (want == Guid.Empty) { appsRowOpen = false; appsInGames = false; }
+            if (want != Guid.Empty) AppsRowHook();
+            if (want == Guid.Empty) appsInGames = false;
             ApplyListFilter(true);
             AppsRowMergeCheck();
+        }
+
+        private bool appsRowHooked;
+
+        // the apps are never in Playnite's list, so its changes say nothing about them
+        private void AppsRowHook()
+        {
+            if (appsRowHooked) return;
+            appsRowHooked = true;
+            api.Database.Games.ItemUpdated += (s, e) =>
+            {
+                if (e.UpdatedItems != null && e.UpdatedItems.Any(u => IsAppsRowGame(u.OldData) != IsAppsRowGame(u.NewData)
+                        || (IsAppsRowGame(u.NewData) && (u.OldData.Hidden != u.NewData.Hidden || u.OldData.LastActivity != u.NewData.LastActivity)))) OnUi(RebuildExtraRowsLater);
+            };
+            api.Database.Games.ItemCollectionChanged += (s, e) =>
+            {
+                if ((e.AddedItems != null && e.AddedItems.Any(IsAppsRowGame)) || (e.RemovedItems != null && e.RemovedItems.Any(IsAppsRowGame))) OnUi(RebuildExtraRowsLater);
+            };
         }
 
         /// <summary>From Playnite's list each time it's filled again (a saved filter chosen, a search): the check below, once it's done.</summary>
@@ -99,16 +120,35 @@ namespace KippixHelper
             catch (Exception ex) { logger.Warn("Kippix: apps row: " + ex.Message); }
         }
 
-        /// <summary>The highlight went into or out of the Apps row (GoToExtraRow, LeaveExtraRows): Playnite's list lets the apps in, or not.</summary>
-        private void AppsRowSync()
+        // a filter switched while an app is highlighted can take the list's own game away: the app stays the selected one
+        private sealed class KeepRowGame : IValueConverter
         {
-            // (Running now too: a running app's tile is in that row, and Playnite can only select it if it's in its list)
-            string at = extraRowAt > 0 && extraRowAt <= ExtraRowsList.Count ? ExtraRowsList[extraRowAt - 1].Key : null;
-            bool open = appsCatId != Guid.Empty && (at == "apps" || at == "running");
-            if (open == appsRowOpen) return;
-            appsRowOpen = open;
-            try { appsRowFlipping = true; ApplyListFilter(true); }
-            finally { appsRowFlipping = false; }
+            public ThemeApi Theme;
+
+            public object Convert(object value, Type targetType, object parameter, CultureInfo culture) { return value; }
+
+            public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            {
+                return value == null && Theme.extraRowAt > 0 ? Binding.DoNothing : value;
+            }
+        }
+
+        private static ListBox GamesListNow()
+        {
+            var win = Application.Current != null ? Application.Current.MainWindow : null;
+            return win != null ? UiTools.FindByName(win, "PART_ListGameItems") as ListBox : null;
+        }
+
+        private void KeepRowGameHook()
+        {
+            var list = GamesListNow();
+            var was = list != null ? BindingOperations.GetBinding(list, Selector.SelectedItemProperty) : null;
+            if (was == null || was.Converter != null) return;
+            BindingOperations.SetBinding(list, Selector.SelectedItemProperty, new Binding
+            {
+                Source = was.Source, Path = was.Path, Mode = was.Mode, UpdateSourceTrigger = was.UpdateSourceTrigger,
+                Converter = new KeepRowGame { Theme = this }
+            });
         }
 
         /// <summary>

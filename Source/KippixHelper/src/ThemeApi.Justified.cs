@@ -620,6 +620,8 @@ namespace KippixHelper
             if (!IsFullscreen || LibraryOpen || settings.HomeLayoutMode < 0 || settings.HomeLayoutMode > 2) return false;
             if (detailsOpen || confirmOpen || kbOpen || freeMove || IsMasterMoving || boardEditing) return false;
             if (openPanel != null) ClosePanels();
+            var from = extraRowAt > 0 ? GamesListNow() : null;
+            if (from != null && from.Items.Count > 0 && EntryId(from.SelectedItem) != SelectedGameId()) from.SelectedIndex = 0;   // (an app isn't in the library: its first game)
             LeaveExtraRows(false);
             libraryFromMode = settings.HomeLayoutMode;
             libraryOpen = true;

@@ -17,7 +17,7 @@ namespace KippixHelper
 {
     public partial class ThemeApi
     {
-        private const int BgAheadMs = 100, BgKeepCount = 5, BgKeepAlways = 3;
+        private const int BgAheadMs = 100, BgKeepCount = 5, BgKeepAlways = 4;
         private const long BgKeepBytes = 36L * 1024 * 1024;
 
         private sealed class BgPick
@@ -42,6 +42,7 @@ namespace KippixHelper
         private readonly List<BgKept> bgKept = new List<BgKept>();
         private int bgPixelsW = 1920, bgPixelsH = 1080;
         private DispatcherTimer bgAheadTimer, bgTurnTimer;
+        private readonly Queue<object> bgAheadLeft = new Queue<object>();
 
         private int BgFadeMs
         {
@@ -215,26 +216,65 @@ namespace KippixHelper
             if (bgAheadTimer == null)
             {
                 bgAheadTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(BgAheadMs) };
-                bgAheadTimer.Tick += (s, e) => { bgAheadTimer.Stop(); BgAheadNext(); };
+                bgAheadTimer.Tick += (s, e) => { bgAheadTimer.Stop(); BgAheadAround(); BgAheadNext(); };
             }
             bgAheadTimer.Stop();
             bgAheadTimer.Start();
+        }
+
+        private void BgAheadAround()
+        {
+            bgAheadLeft.Clear();
+            try
+            {
+                var win = Application.Current != null ? Application.Current.MainWindow : null;
+                var list = win != null ? PreviewList(win) : null;
+                var view = HomeListView();
+                if (list == null || view == null) return;
+                if (InExtraRow)
+                {
+                    var row = ExtraRowsList[extraRowAt - 1];
+                    int on = row.Tiles.IndexOf(extraFocused), col = VisibleColumn(row, on);
+                    if (on >= 0 && on + 1 < row.Tiles.Count) BgAheadAdd(view, row.Tiles[on + 1].GameId);
+                    if (on > 0) BgAheadAdd(view, row.Tiles[on - 1].GameId);
+                    BgAheadAdd(view, extraRowAt > 1 ? BgAheadTile(extraRowAt - 1, col) : extraReturnGame);
+                    if (extraRowAt < ExtraRowsList.Count) BgAheadAdd(view, BgAheadTile(extraRowAt + 1, col));
+                }
+                else
+                {
+                    int at = list.Items.IndexOf(BgSelectedEntry());
+                    if (at < 0) return;
+                    if (at + 1 < list.Items.Count) bgAheadLeft.Enqueue(list.Items[at + 1]);
+                    if (at > 0) bgAheadLeft.Enqueue(list.Items[at - 1]);
+                    if (ShowExtraRows) BgAheadAdd(view, BgAheadTile(1, 0));
+                }
+                foreach (var entry in bgAheadLeft) if (entry != null && entry.GetType() == bgEntryType) BgKeptOf(BgPickOf(entry).Key);
+            }
+            catch (Exception) { }
+        }
+
+        private Guid BgAheadTile(int rowAt, int col)
+        {
+            var row = ExtraRowsList[rowAt - 1];
+            return row.Tiles.Count > 0 ? row.Tiles[RowColumn(row, col)].GameId : Guid.Empty;
+        }
+
+        private void BgAheadAdd(System.Windows.Data.ListCollectionView view, Guid id)
+        {
+            var entry = id != Guid.Empty ? view.SourceCollection.Cast<object>().FirstOrDefault(e => EntryId(e) == id) : null;
+            if (entry != null) bgAheadLeft.Enqueue(entry);
         }
 
         private void BgAheadNext()
         {
             try
             {
-                var win = Application.Current != null ? Application.Current.MainWindow : null;
-                var entry = BgSelectedEntry();
-                if (win == null || entry == null || bgAheadKey != null || bgPending != null || bgWantId != bgShownId || gameRunningNow || !bgMine.IsVisible) return;
-                var list = PreviewList(win);
-                int at = list != null ? list.Items.IndexOf(entry) : -1;
-                if (at < 0) return;
-                foreach (int i in new[] { at + 1, at - 1 })
+                if (bgAheadKey != null || bgPending != null || bgWantId != bgShownId || gameRunningNow || !bgMine.IsVisible) return;
+                while (bgAheadLeft.Count > 0)
                 {
-                    if (i < 0 || i >= list.Items.Count || list.Items[i] == null || list.Items[i].GetType() != bgEntryType) continue;
-                    var pick = BgPickOf(list.Items[i]);
+                    var entry = bgAheadLeft.Dequeue();
+                    if (entry == null || entry.GetType() != bgEntryType) continue;
+                    var pick = BgPickOf(entry);
                     if (pick.Key == "" || BgKeptOf(pick.Key) != null) continue;
                     BgLoad(pick, true);
                     return;

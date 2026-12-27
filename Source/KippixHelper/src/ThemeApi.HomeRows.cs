@@ -511,6 +511,7 @@ namespace KippixHelper
         private int extraRowAt;               // 0 = the games (Playnite's row), 1.. = the extra rows
         private Guid extraReturnGame;         // the game selected in the main row before you went down
         private RowTile extraFocused;
+        private int extraMovedAt;
         private bool extraOpenedDetails;
         private DispatcherTimer extraSelectTimer;
         private double rowTileW = 240, rowTileH = 360;
@@ -541,17 +542,10 @@ namespace KippixHelper
                     rowsListHooked = true;
                     ((System.Collections.Specialized.INotifyCollectionChanged)list.Items).CollectionChanged += (s, e) =>
                     {
-                        if (appsRowFlipping) return;   // (the highlight going into or out of the Apps row: nothing to build again)
                         if (IsBoardMode) { BoardRefreshLater(); return; }   // the Board's "All games" follows Playnite's list
                         if (!ExtraRowsWanted || (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset && !ExtraRowsNeedFilter())) return;
                         if (LibraryOpen) return;
-                        if (rowsChangeTimer == null)
-                        {
-                            rowsChangeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-                            rowsChangeTimer.Tick += (s2, e2) => { rowsChangeTimer.Stop(); RebuildExtraRows(); };
-                        }
-                        rowsChangeTimer.Stop();
-                        rowsChangeTimer.Start();
+                        RebuildExtraRowsLater();
                     };
                 }
                 return set;
@@ -560,6 +554,17 @@ namespace KippixHelper
         }
         private bool rowsListHooked;
         private DispatcherTimer rowsChangeTimer;
+
+        private void RebuildExtraRowsLater()
+        {
+            if (rowsChangeTimer == null)
+            {
+                rowsChangeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+                rowsChangeTimer.Tick += (s, e) => { rowsChangeTimer.Stop(); RebuildExtraRows(); };
+            }
+            rowsChangeTimer.Stop();
+            rowsChangeTimer.Start();
+        }
 
         private bool ExtraRowsNeedFilter()
         {
@@ -674,7 +679,12 @@ namespace KippixHelper
                             for (int i = 0; i < tiles.Count; i++) if (tiles[i].GameId == wasGame) { col = i; break; }
                             // (a game page or a menu over the rows has the highlight as well, e.g. editing the game of a row's tile, which
                             //  builds the rows again: taking the highlight back to the row closed the game page under the menu)
-                            if (StatusScreenUp() || openPanel != null || detailsOpen || confirmOpen || kbOpen) { extraRowAt = at; extraFocused = tiles[col]; }   // (Playnite's status screen has the highlight: back on the tile when it closes)
+                            if (StatusScreenUp() || openPanel != null || detailsOpen || confirmOpen || kbOpen)   // (Playnite's status screen has the highlight: back on the tile when it closes)
+                            {
+                                extraRowAt = at;
+                                extraFocused = tiles[col];
+                                if (wasGame != Guid.Empty && api.Database.Games.Get(wasGame) == null) SelectRowGame(extraFocused.GameId);
+                            }
                             else ui.BeginInvoke(new Action(() => GoToExtraRow(at, col)), DispatcherPriority.Loaded);
                         }
                     }
@@ -808,9 +818,8 @@ namespace KippixHelper
                 if (host == null || list == null || root == null) return;
                 double coverBottom;
                 double top = CoverTop(list, root, out coverBottom);
-                // (nothing to measure while Playnite's list is being filled again, as it is each time the highlight goes into or out
-                //  of the Apps row: then where the covers were last, not a guess. The guess put the Apps row 30 px higher than the
-                //  games, with its highlighted tile over the row's name)
+                // (nothing to measure while Playnite's list is being filled again: then where the covers were last, not a guess. The
+                //  guess put the Apps row 30 px higher than the games, with its highlighted tile over the row's name)
                 //  (and the same while the games row is empty: CoverTop only guesses then)
                 bool measured = !double.IsNaN(top) && list.Items.Count > 0;
                 if (!measured && !double.IsNaN(lastCoverTop)) top = lastCoverTop;
@@ -932,7 +941,7 @@ namespace KippixHelper
             if (extraRowAt == 0)
             {
                 if (e.Key != Key.Down || !games.IsKeyboardFocusWithin) return false;
-                extraReturnGame = SelectedGameId();
+                extraReturnGame = EntryId(((ListBox)games).SelectedItem);
                 GoToExtraRow(1, 0);
                 return true;
             }
@@ -980,12 +989,16 @@ namespace KippixHelper
         {
             if (k < 1 || k > ExtraRowsList.Count) return;
             PlaySound("move");
+            KeepRowGameHook();
             extraRowAt = k;
-            AppsRowSync();
             LayoutExtraRows(true);
             var row = ExtraRowsList[k - 1];
-            int col = Math.Min(row.Tiles.Count - 1, screenCol + (int)Math.Round(RowOffset(row) / RowTileStep));
-            FocusRowTile(row, Math.Max(0, col));
+            FocusRowTile(row, RowColumn(row, screenCol));
+        }
+
+        private int RowColumn(ExtraRow row, int screenCol)
+        {
+            return Math.Max(0, Math.Min(row.Tiles.Count - 1, screenCol + (int)Math.Round(RowOffset(row) / RowTileStep)));
         }
 
         private void FocusRowTile(ExtraRow row, int index)
@@ -994,18 +1007,19 @@ namespace KippixHelper
             var tile = row.Tiles[index];
             extraFocused = tile;
             ScrollRowTo(row, index);
-            ui.BeginInvoke(new Action(() =>
-            {
-                var win = Application.Current.MainWindow;
-                var rows = UiTools.FindByName(win, "KX_ExtraRows") as ItemsControl;
-                if (rows == null) return;
-                var rc = rows.ItemContainerGenerator.ContainerFromItem(row) as FrameworkElement;
-                var tilesCtl = rc != null ? UiTools.FindByName(rc, "KX_RowTiles") as ItemsControl : null;
-                var c = tilesCtl != null ? tilesCtl.ItemContainerGenerator.ContainerFromItem(tile) as FrameworkElement : null;
-                var btn = c != null ? UiTools.FindChild<ButtonBase>(c) as UIElement : null;
-                if (btn != null) Keyboard.Focus(btn);
-            }), DispatcherPriority.Loaded);
-            SelectRowGameSoon(tile.GameId);
+            // the highlight before the selection: the card it leaves still has its own colours then (RingKeepColour)
+            if (!HighlightRowTile(row, tile)) ui.BeginInvoke(new Action(() => { if (extraRowAt > 0 && ReferenceEquals(extraFocused, tile)) HighlightRowTile(row, tile); }), DispatcherPriority.Loaded);
+            SelectRowGame(tile.GameId);
+        }
+
+        private static bool HighlightRowTile(ExtraRow row, RowTile tile)
+        {
+            var rows = UiTools.FindByName(Application.Current.MainWindow, "KX_ExtraRows") as ItemsControl;
+            var rc = rows != null ? rows.ItemContainerGenerator.ContainerFromItem(row) as FrameworkElement : null;
+            var tilesCtl = rc != null ? UiTools.FindByName(rc, "KX_RowTiles") as ItemsControl : null;
+            var c = tilesCtl != null ? tilesCtl.ItemContainerGenerator.ContainerFromItem(tile) as FrameworkElement : null;
+            var btn = c != null ? UiTools.FindChild<ButtonBase>(c) : null;
+            return btn != null && ReferenceEquals(Keyboard.Focus(btn), btn);
         }
 
         /// <summary>Slides a row along so the highlighted tile is on screen (one tile in from the edge when it can be).</summary>
@@ -1028,12 +1042,22 @@ namespace KippixHelper
             if (panel != null) Slide(panel, -offset, 0, true);
         }
 
-        /// <summary>The highlighted tile's game becomes Playnite's selected game (background, logo and info follow it).</summary>
-        private void SelectRowGameSoon(Guid id)
+        /// <summary>The highlighted tile's game becomes Playnite's selected game (background, logo and info follow it): at once, or
+        /// with a held button once the highlight rests.</summary>
+        private void SelectRowGame(Guid id)
         {
+            int now = Environment.TickCount;
+            bool fast = unchecked((uint)(now - extraMovedAt)) < AccentRestMs;
+            extraMovedAt = now;
+            if (!fast)
+            {
+                if (extraSelectTimer != null) extraSelectTimer.Stop();
+                try { api.MainView.SelectGame(id); } catch (Exception) { }
+                return;
+            }
             if (extraSelectTimer == null)
             {
-                extraSelectTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
+                extraSelectTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(AccentRestMs) };
                 extraSelectTimer.Tick += (s, e) =>
                 {
                     extraSelectTimer.Stop();
@@ -1051,14 +1075,17 @@ namespace KippixHelper
         {
             if (extraRowAt == 0) return;
             extraRowAt = 0;
-            AppsRowSync();
             extraFocused = null;
             if (extraSelectTimer != null) extraSelectTimer.Stop();
             LayoutExtraRows(true);
-            if (!focusGames) return;
-            Guid back = extraReturnGame;
-            try { if (back != Guid.Empty) api.MainView.SelectGame(back); } catch (Exception) { }
-            ui.BeginInvoke(new Action(FocusSelectedCard), DispatcherPriority.Loaded);
+            var list = GamesListNow();
+            if (list == null) return;
+            // (a filter switched meanwhile may have taken the game you left away)
+            if (focusGames && extraReturnGame != EntryId(list.SelectedItem) && list.Items.Cast<object>().Any(x => EntryId(x) == extraReturnGame))
+                try { api.MainView.SelectGame(extraReturnGame); } catch (Exception) { }
+            if (focusGames) FocusSelectedCard();
+            Guid on = EntryId(list.SelectedItem);
+            try { if (on != Guid.Empty) api.MainView.SelectGame(on); } catch (Exception) { }
         }
 
         /// <summary>A controller button being let go (Playnite sends those too).</summary>
@@ -1169,7 +1196,7 @@ namespace KippixHelper
             if (row == null) return;
             int i = row.Tiles.IndexOf(t);
             var timer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(260) };
-            timer.Tick += (s, e) => { timer.Stop(); LayoutExtraRows(false); FocusRowTile(row, i); };
+            timer.Tick += (s, e) => { timer.Stop(); if (extraRowAt == 0) return; LayoutExtraRows(false); FocusRowTile(row, i); };
             timer.Start();
         }
 
