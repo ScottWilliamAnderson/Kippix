@@ -586,9 +586,42 @@ namespace KippixHelper
             {
                 if (ReferenceEquals(s, e.OldFocus)) LookCardZoom(s as ListBoxItem, false);
             }), true);
+            EventManager.RegisterClassHandler(typeof(ListBoxItem), UIElement.GotFocusEvent, new RoutedEventHandler((s, e) =>
+            {
+                if (ReferenceEquals(s, e.OriginalSource)) RingKeepColour(s as ListBoxItem, false);
+            }), true);
+            EventManager.RegisterClassHandler(typeof(ListBoxItem), UIElement.LostFocusEvent, new RoutedEventHandler((s, e) =>
+            {
+                if (ReferenceEquals(s, e.OriginalSource)) RingKeepColour(s as ListBoxItem, true);
+            }), true);
             // (0.93) the mouse (or a Steam Controller's trackpad) over a game card: it grows as the highlighted one does
             EventManager.RegisterClassHandler(typeof(ListBoxItem), UIElement.MouseEnterEvent, new MouseEventHandler((s, e) => CardHoverZoom(s as ListBoxItem, true)), true);
             EventManager.RegisterClassHandler(typeof(ListBoxItem), UIElement.MouseLeaveEvent, new MouseEventHandler((s, e) => CardHoverZoom(s as ListBoxItem, false)), true);
+        }
+
+        // the ring's brushes are shared by every card, so the card left behind keeps copies while its ring fades out
+        private static void RingKeepColour(ListBoxItem item, bool keep)
+        {
+            try
+            {
+                var ring = item.Template != null ? item.Template.FindName("FocusRing", item) as Border : null;
+                if (ring == null || keep == (ring.ReadLocalValue(Border.BorderBrushProperty) != DependencyProperty.UnsetValue)) return;
+                var shape = item.Template.FindName("KX_ShapeRing", item) as System.Windows.Shapes.Path;
+                if (!keep)
+                {
+                    ring.ClearValue(FrameworkElement.TagProperty);
+                    ring.ClearValue(Border.BorderBrushProperty);
+                    if (shape != null) shape.ClearValue(System.Windows.Shapes.Shape.StrokeProperty);
+                    return;
+                }
+                var glow = ring.Tag as SolidColorBrush;
+                var edge = ring.BorderBrush as SolidColorBrush;
+                if (glow == null || edge == null) return;
+                ring.Tag = FrozenBrush(glow.Color);
+                ring.BorderBrush = FrozenBrush(edge.Color);
+                if (shape != null) shape.Stroke = ring.BorderBrush;
+            }
+            catch (Exception) { }
         }
 
         private void CardHoverZoom(ListBoxItem item, bool on)

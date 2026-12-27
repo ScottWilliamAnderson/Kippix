@@ -241,6 +241,9 @@ namespace KippixHelper
         {
             string path = AccentPathOf(game);
             lastAccentPath = path;
+            var win = Application.Current != null ? Application.Current.MainWindow : null;
+            var lit = win != null ? FocusManager.GetFocusedElement(win) as ListBoxItem : null;
+            if (lit != null && game != null) RingKeepColour(lit, EntryId(lit.Content) != game.Id);   // (B to the first game selects it before the highlight moves)
             if (settings.AccentFromGame && !FolderBgBlack) { ApplyAccentFor(path, false); AccentWarmAround(); AccentLibrarySoon(); }
             // the zoom couldn't start yet (the background wasn't there) or the background was rebuilt: start it now
             if (settings.BackgroundMotion && !settings.BackgroundStill && !gameRunningNow && (motionScale == null || motionTarget == null || !ReferenceEquals(motionTarget.RenderTransform, motionScale))) ApplyBackgroundMotion();
