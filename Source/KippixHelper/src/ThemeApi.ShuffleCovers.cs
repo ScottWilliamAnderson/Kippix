@@ -40,8 +40,9 @@ namespace KippixHelper
         private readonly object shuffleGate = new object();
         private readonly Dictionary<Guid, string[]> shuffleSets = new Dictionary<Guid, string[]>();   // a game's covers in BackgroundChanger (one or more), or null
         private readonly Dictionary<Guid, string> shufflePicks = new Dictionary<Guid, string>();      // this period's pick (null: its own cover)
+        private readonly Dictionary<Guid, BcBackgrounds> bcBackgrounds = new Dictionary<Guid, BcBackgrounds>();
         private long shufflePicksPeriod = -1;
-        private bool shuffleStarted, shuffleScanned;
+        private bool shuffleStarted, shuffleScanned, bcScanStarted;
 
         /// <summary>The picks changed (switched on or off, a new day): whatever sized or drew itself from them does it again. On the UI thread.</summary>
         internal event Action ShuffleCoversChanged;
@@ -103,6 +104,16 @@ namespace KippixHelper
                 if (counts) settings.ShuffleCoversRun = settings.ShuffleCoversRun >= int.MaxValue - 1 ? 0 : settings.ShuffleCoversRun + 1;
             }
             if (counts) backgroundDirty = true;   // (saved at the next tick)
+            BcScanStart();
+        }
+
+        private void BcScanStart()
+        {
+            lock (shuffleGate)
+            {
+                if (bcScanStarted) return;
+                bcScanStarted = true;
+            }
             KippixShared.SafeWork.Queue(_ => ShuffleScan());
         }
 
@@ -118,6 +129,7 @@ namespace KippixHelper
             lock (shuffleGate)
             {
                 foreach (var kv in found) shuffleSets[kv.Key] = kv.Value;
+                foreach (var kv in cache.Backgrounds) bcBackgrounds[kv.Key] = kv.Value;
                 shuffleScanned = true;
             }
             logger.Info("Kippix: shuffle covers: " + found.Values.Count(set => set != null) + " games have more than one cover (their own and at least one in BackgroundChanger; " + found.Count + " BackgroundChanger records, " + cache.RecordsRead + " of them read, " + watch.ElapsedMilliseconds + " ms)");
@@ -133,9 +145,28 @@ namespace KippixHelper
                 if (shuffleScanned) return null;   // (no record: nothing from BackgroundChanger for this game)
             }
             // asked for before the worker got to it: this game's record alone (a small file)
-            string[] set = ShuffleCoverCache.ReadSet(Path.Combine(BcDataDir, "BackgroundChanger", gameId + ".json"), Path.Combine(BcDataDir, "Images"));
-            lock (shuffleGate) shuffleSets[gameId] = set;
+            return BcReadRecord(gameId);
+        }
+
+        private string[] BcReadRecord(Guid gameId)
+        {
+            BcBackgrounds backgrounds;
+            string[] set = ShuffleCoverCache.ReadSet(Path.Combine(BcDataDir, "BackgroundChanger", gameId + ".json"), Path.Combine(BcDataDir, "Images"), out backgrounds);
+            lock (shuffleGate)
+            {
+                shuffleSets[gameId] = set;
+                bcBackgrounds[gameId] = backgrounds;
+            }
             return set;
+        }
+
+        private BcBackgrounds BcBackgroundsOf(Guid gameId)
+        {
+            BcScanStart();
+            BcBackgrounds known;
+            lock (shuffleGate) if (bcBackgrounds.TryGetValue(gameId, out known) || shuffleScanned) return known;
+            BcReadRecord(gameId);
+            lock (shuffleGate) return bcBackgrounds[gameId];
         }
 
         /// <summary>

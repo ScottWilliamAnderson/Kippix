@@ -17,7 +17,7 @@ namespace KippixHelper
         private bool selectedBgWide;
 
         public ImageSource WideBgImage { get { return settings.WideBgFit && selectedBgWide ? selectedBackground : null; } }
-        public bool WideBgHome { get { return settings.WideBgFit && selectedBgWide && HomeArtShown; } }
+        public bool WideBgHome { get { return settings.WideBgFit && selectedBgWide && HomeArtShown && !bgShownBc; } }
         public bool WideBgPage { get { return settings.WideBgFit && selectedBgWide; } }
 
         /// <summary>The picture just decoded: is it much wider than the screen?</summary>

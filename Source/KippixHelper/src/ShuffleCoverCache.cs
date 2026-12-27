@@ -7,9 +7,15 @@ using Playnite.SDK;
 
 namespace KippixHelper
 {
+    internal sealed class BcBackgrounds
+    {
+        public string[] Files;
+        public string Favourite;
+    }
+
     internal sealed class ShuffleCoverCache
     {
-        private const string FormatKey = "format", Format = "1";
+        private const string FormatKey = "format", Format = "2", Background = "?", FavouriteBackground = "*";
         private static readonly string[] ImageTypes = { ".jpg", ".jpeg", ".png", ".bmp" };
         private static readonly ILogger logger = LogManager.GetLogger();
 
@@ -18,6 +24,7 @@ namespace KippixHelper
         private bool dirty;
 
         public int RecordsRead { get; private set; }
+        public readonly Dictionary<Guid, BcBackgrounds> Backgrounds = new Dictionary<Guid, BcBackgrounds>();
 
         public ShuffleCoverCache(string file) { path = file; }
 
@@ -46,27 +53,31 @@ namespace KippixHelper
                     news = true;
                 }
                 kept[id.ToString()] = entry;
-                sets[id] = OnDisk(entry.Skip(1), imagesDir, onDisk);
+                sets[id] = Covers(entry.Skip(1), imagesDir, onDisk);
+                Backgrounds[id] = BackgroundsIn(entry.Skip(1), imagesDir, onDisk);
             }
             dirty = news || kept.Count != old.Count;
             return sets;
         }
 
-        public static string[] ReadSet(string recordFile, string imagesDir)
+        public static string[] ReadSet(string recordFile, string imagesDir, out BcBackgrounds backgrounds)
         {
+            backgrounds = null;
             if (!File.Exists(recordFile)) return null;
             var names = ReadNames(recordFile);
-            return names != null ? OnDisk(names, imagesDir, null) : null;
+            if (names == null) return null;
+            backgrounds = BackgroundsIn(names, imagesDir, null);
+            return Covers(names, imagesDir, null);
         }
+
+        private static bool IsBackground(string name) { return name.StartsWith(Background, StringComparison.Ordinal) || name.StartsWith(FavouriteBackground, StringComparison.Ordinal); }
 
         private static List<string> ReadNames(string recordFile)
         {
             try
             {
                 var names = new List<string>();
-                string text = File.ReadAllText(recordFile);
-                if (text.IndexOf("\"IsCover\":true", StringComparison.Ordinal) < 0 && text.IndexOf("\"IsCover\": true", StringComparison.Ordinal) < 0) return names;
-                var root = MiniJson.Parse(text) as Dictionary<string, object>;
+                var root = MiniJson.Parse(File.ReadAllText(recordFile)) as Dictionary<string, object>;
                 object raw;
                 var items = root != null && root.TryGetValue("Items", out raw) ? raw as object[] : null;
                 if (items == null) return names;
@@ -74,15 +85,16 @@ namespace KippixHelper
                 {
                     var item = o as Dictionary<string, object>;
                     if (item == null) continue;
-                    object cover, name, folder;
-                    if (!item.TryGetValue("IsCover", out cover) || !(cover is bool) || !(bool)cover) continue;
+                    object name, folder;
+                    bool cover = IsOn(item, "IsCover");
+                    if (!cover && IsOn(item, "IsIcon")) continue;
                     item.TryGetValue("Name", out name);
                     item.TryGetValue("FolderName", out folder);
                     string n = name as string, f = folder as string;
                     if (string.IsNullOrEmpty(n) || string.IsNullOrEmpty(f)) continue;
                     if (n.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || f.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
-                    if (Array.IndexOf(ImageTypes, Path.GetExtension(n).ToLowerInvariant()) < 0) continue;
-                    string both = Path.Combine(f, n);
+                    if (cover && Array.IndexOf(ImageTypes, Path.GetExtension(n).ToLowerInvariant()) < 0) continue;
+                    string both = (cover ? "" : IsOn(item, "IsFavorite") ? FavouriteBackground : Background) + Path.Combine(f, n);
                     if (!names.Contains(both)) names.Add(both);
                 }
                 return names;
@@ -90,12 +102,33 @@ namespace KippixHelper
             catch (Exception) { return null; }
         }
 
-        private static string[] OnDisk(IEnumerable<string> names, string imagesDir, HashSet<string> listed)
+        private static bool IsOn(Dictionary<string, object> item, string name)
         {
-            var files = names.Select(n => Path.Combine(imagesDir, n)).Where(p => (listed != null && listed.Contains(p)) || File.Exists(p)).ToList();
+            object v;
+            return item.TryGetValue(name, out v) && v is bool && (bool)v;
+        }
+
+        private static List<string> OnDisk(IEnumerable<string> names, string imagesDir, HashSet<string> listed)
+        {
+            return names.Select(n => Path.Combine(imagesDir, n)).Where(p => (listed != null && listed.Contains(p)) || File.Exists(p)).ToList();
+        }
+
+        private static string[] Covers(IEnumerable<string> names, string imagesDir, HashSet<string> listed)
+        {
+            var files = OnDisk(names.Where(n => !IsBackground(n)), imagesDir, listed);
             if (files.Count == 0) return null;
             files.Sort(StringComparer.OrdinalIgnoreCase);
             return files.ToArray();
+        }
+
+        private static BcBackgrounds BackgroundsIn(IEnumerable<string> names, string imagesDir, HashSet<string> listed)
+        {
+            var mine = names.Where(IsBackground).ToList();
+            var files = OnDisk(mine.Select(n => n.Substring(1)), imagesDir, listed);
+            if (files.Count == 0) return null;
+            string favourite = mine.FirstOrDefault(n => n.StartsWith(FavouriteBackground, StringComparison.Ordinal));
+            if (favourite != null) favourite = Path.Combine(imagesDir, favourite.Substring(1));
+            return new BcBackgrounds { Files = files.ToArray(), Favourite = files.Contains(favourite) ? favourite : null };
         }
 
         private static HashSet<string> ListPictures(string imagesDir)

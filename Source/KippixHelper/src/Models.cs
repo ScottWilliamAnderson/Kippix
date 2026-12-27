@@ -177,7 +177,8 @@ namespace KippixHelper
         public string ThemeColour = "#9300C5";                             // (1.1.0) the theme colour (Look and feel, getting started)
         public List<string> MediaHidden = new List<string>();   // (1.0.6) Media rows hidden with the eye (keys: localmedia, netflix…)
         public List<string> ProfileMenuOrder = new List<string>();   // (0.99.11) the profile menu's rows in your order (their keys)
-        public int BgChangeDelay = 150;            // (0.99.7) ms after moving to another game before the home background changes (0–400)
+        public int BgChangeDelay = 0;
+        public bool BgSyncMigrated = false;
         public bool PreviewSound = false;
         public bool SkipGamePage = false;          // A plays the game instead of opening the game page
         public bool RunKeepBrowsing = false;       // (issue #11) apps and games stay open while you carry on in Playnite: its "X is running" screen closes itself, and music, sounds and the rest come back while Playnite is in front

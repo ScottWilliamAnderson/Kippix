@@ -197,7 +197,7 @@ namespace KippixHelper
             {
                 string id = guest ? OwnerProfile.Id : p.Id;
                 string file = Path.Combine(ProfilesDir, id + ".json");
-                if (File.Exists(file)) src = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<HelperSettings>(File.ReadAllText(file, Encoding.UTF8));
+                if (File.Exists(file)) src = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<HelperSettings>(BgSyncText(File.ReadAllText(file, Encoding.UTF8)));
             }
             catch (Exception ex) { logger.Warn("Kippix: profile load: " + ex.Message); }
             // the main profile with no snapshot (or one that can't be read): what's in place now is its own, so it stays

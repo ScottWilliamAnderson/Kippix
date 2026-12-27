@@ -405,6 +405,7 @@ namespace KippixHelper
 
         private void NotifyBc()
         {
+            try { BcOrdersCheck(); } catch (Exception ex) { logger.Warn("Kippix: BackgroundChanger's backgrounds: " + ex.Message); }
             Notify("BcTakesBg");
             Notify("BcNotTakingBg");
             Notify("BcRowSub");

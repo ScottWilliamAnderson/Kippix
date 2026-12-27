@@ -123,6 +123,50 @@ namespace KippixHelper
             return Decode(path, width > need ? need : 0);
         }
 
+        public static BitmapSource LoadFilling(string path, int width, int height)
+        {
+            try
+            {
+                using (var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 64 * 1024, FileOptions.SequentialScan))
+                {
+                    var frame = BitmapFrame.Create(s, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
+                    double scale = Math.Max((double)width / frame.PixelWidth, (double)height / frame.PixelHeight);
+                    int decode = scale < 1 ? (int)Math.Ceiling(frame.PixelWidth * scale) : 0;
+                    s.Position = 0;
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+                    bmp.DecodePixelWidth = decode;
+                    bmp.StreamSource = s;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    return Filling(bmp, width, height);
+                }
+            }
+            catch (Exception) { return null; }
+        }
+
+        public static BitmapSource Filling(BitmapSource bmp, int width, int height)
+        {
+            if (bmp == null) return null;
+            double scale = Math.Max((double)width / bmp.PixelWidth, (double)height / bmp.PixelHeight);
+            int w = Math.Min(bmp.PixelWidth, (int)Math.Ceiling(width / scale)), h = Math.Min(bmp.PixelHeight, (int)Math.Ceiling(height / scale));
+            IntPtr pixels = IntPtr.Zero;
+            try
+            {
+                // premultiplied colours read as opaque ones: a see-through picture sits on black, not on the game before
+                var flat = bmp.Format == PixelFormats.Bgr32 ? bmp : new FormatConvertedBitmap(bmp, PixelFormats.Pbgra32, null, 0);
+                int stride = w * 4, size = checked(stride * h);
+                pixels = Marshal.AllocHGlobal(size);
+                flat.CopyPixels(new Int32Rect((bmp.PixelWidth - w) / 2, (bmp.PixelHeight - h) / 2, w, h), pixels, size, stride);
+                var copy = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, pixels, size, stride);
+                copy.Freeze();
+                return copy;
+            }
+            finally { Marshal.FreeHGlobal(pixels); }
+        }
+
         private static bool IsWeb(string path)
         {
             return path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase);

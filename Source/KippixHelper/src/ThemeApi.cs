@@ -422,7 +422,7 @@ namespace KippixHelper
             {
                 if (File.Exists(SettingsPath))
                 {
-                    string text = File.ReadAllText(SettingsPath);
+                    string text = BgSyncText(File.ReadAllText(SettingsPath));
                     var s = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<HelperSettings>(text);
                     if (s != null) settings = s;
                     // set up before 0.59: the welcome is for new installs only
@@ -435,6 +435,7 @@ namespace KippixHelper
                 // the next save writes the settings as they come over it: a copy of the file that couldn't be read is kept beside it
                 try { File.Copy(SettingsPath, Path.Combine(Path.GetDirectoryName(SettingsPath), "settings.unreadable-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + ".json"), true); } catch (Exception) { }
             }
+            settings.BgSyncMigrated = true;
             LoadLastBackground();
             if (settings.SettingsVersion < 1)
             {
