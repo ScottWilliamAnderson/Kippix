@@ -74,7 +74,7 @@ namespace KippixHelper
             {
                 Name = "Minimal", Accent = "#FFFFFF", Text = "#F4F6FA", SubText = "#B9BFCC", Panel = "#0B0D14", PanelOpacity = 97, PanelCorner = 24,
                 BgTint = "#0B0D14", BgTintAmount = 0, TitleFont = "tw:light",
-                CardCorner = 18, CardBorder = 26, CardBorderColor = "#FFFFFF", GlowStyle = 0, FocusScale = 104, FocusSpeed = 1,
+                CardCorner = 18, CardBorder = 26, CardBorderColor = "#FFFFFF", GlowStyle = 0, GlowColor = "#FFFFFF", FocusScale = 104, FocusSpeed = 1,
                 TopBarShade = 30, Highlight = 2, ButtonShape = 1
             };
         }

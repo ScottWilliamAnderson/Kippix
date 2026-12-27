@@ -152,6 +152,7 @@ namespace KippixHelper
         private DateTime lastActionSound = DateTime.MinValue;
         private readonly Dictionary<string, DateTime> soundLastAt = new Dictionary<string, DateTime>();
         private object lastFocused;
+        private ListBox listHandoff;
 
         private string themeDirFound;
 
@@ -257,6 +258,16 @@ namespace KippixHelper
             if (!FullscreenWindow(sender)) return;   // (issue: Desktop mode's windows clicked away with menu sounds after switching from Full Screen)
             if (e.NewFocus == null || ReferenceEquals(e.NewFocus, lastFocused)) return;
             lastFocused = e.NewFocus;
+            var from = listHandoff;
+            listHandoff = null;
+            var card = e.NewFocus as ListBoxItem;
+            // (a filter switch: the highlight waits on the list until its new cards are laid out, one move, one sound)
+            if (from != null && card != null && ReferenceEquals(from, e.OldFocus)
+                && ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(card), from)) return;
+            var list = e.NewFocus as ListBox;
+            var gone = e.OldFocus as ListBoxItem;
+            if (list != null && gone != null && list.Items.Count > 0
+                && PresentationSource.FromVisual(gone) == null) listHandoff = list;
             if ((DateTime.Now - lastMoveSound).TotalMilliseconds < 45) return;
             // pressing something moves the highlight into what it opened: one sound for that (the press), not two
             if ((DateTime.Now - lastActionSound).TotalMilliseconds < 250) return;

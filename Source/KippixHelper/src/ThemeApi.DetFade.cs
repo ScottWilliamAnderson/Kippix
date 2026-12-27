@@ -102,6 +102,7 @@ namespace KippixHelper
                 {
                     DetEntranceUnhook();
                     logger.Info("Kippix: game page entrance after " + Math.Round((now - opened).TotalMilliseconds) + " ms" + (filled ? "" : " (not filled in yet: started anyway)"));
+                    LogoBalanceFresh();
                     try { DetEntrancePlay(details); } catch (Exception) { details.ClearValue(UIElement.OpacityProperty); }
                 }
             };

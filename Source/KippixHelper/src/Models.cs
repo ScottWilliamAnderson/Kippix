@@ -581,6 +581,7 @@ namespace KippixHelper
         public bool WelcomeDone = false;
         public bool GameReset094 = false;
         public bool LookReset096 = false;   // (0.96) the menu theme put back to Kippix's once (it had come from the layouts' presets)   // (0.94) the game page put back once to how Kippix comes (the user asked)
+        public bool GlowAccentMigrated = false;
         public bool WelcomeOnBoot = false;         // testing: show it every time Playnite starts
         public bool WelcomeSkippable = false;      // (0.86) testing: Getting started has a Skip button even on a new install
         // Profile page

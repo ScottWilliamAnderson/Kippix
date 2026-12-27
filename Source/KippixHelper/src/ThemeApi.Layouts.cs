@@ -58,7 +58,7 @@ namespace KippixHelper
             "SettingsVersion", "LastBackground", "SteamApiKey", "GitHubToken", "GitHubLogin", "CommunitySent", "SgdbApiKey", "ItadApiKey", "StoreWishlist", "WishReleaseNotices", "GameUpdateSeen", "StoreRecent", "GameInfoPosition", "DetFlip", "AchListLayout",
             "WeatherTown", "WeatherLat", "WeatherLon", "WeatherFahrenheit", "RecordSessions", "EditsMerged", "MasterHome", "MasterGame",
             "CurrentLayout", "GalleryFolders", "GalleryFavourites", "ArtSwaps", "PinnedGames", "ProfileNameOverride", "ProfilePicturePath", "RecentSearches", "WishImportAt", "WishDismissed", "Collections",
-            "GameReset094", "LookReset096", "Profiles", "CurrentProfile", "ProfilesEnabled", "AskWhoAtStart", "SyncLayouts", "ProfilesPin", "WelcomeDone", "WelcomeOnBoot", "WelcomeSkippable", "UpsMet", "BcBgModeWas", "BcOffOnce", "CommunityRepo", "KippixRepo", "CommunityBranch", "SlotPins",
+            "GameReset094", "LookReset096", "GlowAccentMigrated", "Profiles", "CurrentProfile", "ProfilesEnabled", "AskWhoAtStart", "SyncLayouts", "ProfilesPin", "WelcomeDone", "WelcomeOnBoot", "WelcomeSkippable", "UpsMet", "BcBgModeWas", "BcOffOnce", "CommunityRepo", "KippixRepo", "CommunityBranch", "SlotPins",
             "LayoutHasViews", "LayoutHasBackground", "CompletionBeaten", "Completion100", "CompletionDropped",
             "TipsSeen", "SafeMode", "SafeModeSaved", "HandheldSaved",   // (r12 G: state, not a layout)
             "Folders",  // your folders are your own things, like collections: a reset or a layout never takes them away
