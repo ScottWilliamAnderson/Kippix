@@ -260,6 +260,7 @@ namespace KippixHelper
         /// <summary>Playnite's selected game (its list entry) from the main view's model, or null.</summary>
         private object BgSelectedEntry()
         {
+            if (libraryMoving && justPending != null && bgEntryType != null) return justPending;
             object dc = null;
             for (DependencyObject d = bgPlaynite; d != null && dc == null; d = System.Windows.Media.VisualTreeHelper.GetParent(d))
             {

@@ -135,7 +135,7 @@ namespace KippixHelper
         /// <summary>The layout after this one: Row, Grid, List, Board, Manual Board, Folder, Row…</summary>
         private static int NextHomeLayout(int m) { return m >= 5 || m < 0 ? 0 : m + 1; }
 
-        private void HomeModeChanged()
+        private void HomeModeChanged(bool rowsToo = true)
         {
             FolderApplyMode();
             BgFollowLayout();   // (0.87) each layout's own background place and fade   // Folder: an opened folder that isn't there any more (or Folder no longer chosen) closes
@@ -149,7 +149,7 @@ namespace KippixHelper
             Notify("HomeTilesVertical");
             Notify("HomeTileMargin");
             ApplyCardLayoutSoon();
-            RebuildExtraRowsSoon();
+            if (rowsToo) RebuildExtraRowsSoon();
             // the cards already on screen dressed for the layout now (e.g. into the list, whose play info comes with its games),
             // before the next frame is drawn rather than on the next tile art pass
             ui.BeginInvoke(new Action(UpdateTileArt), DispatcherPriority.DataBind);
@@ -500,11 +500,11 @@ namespace KippixHelper
         // Extra rows (one row mode only)
         // =====================================================================
 
-        public bool ShowExtraRows { get { return ExtraRowsWanted && ExtraRowsList.Count > 0 && !LibraryOpen; } }
+        public bool ShowExtraRows { get { return ExtraRowsWanted && ExtraRowsList.Count > 0 && (!LibraryOpen || libraryMoving); } }
         /// <summary>Row › Lower with the extra rows on, or (issue #11) with Keep browsing on: then "Running now" shows by itself.</summary>
         private bool ExtraRowsWanted { get { return (settings.ExtraRows || settings.RunKeepBrowsing) && settings.HomeLayoutMode == 0 && settings.RowDesign == 0; } }
         /// <summary>In one of the extra rows: the filter name above the games shows that row's name instead (same place, same look).</summary>
-        private bool InExtraRow { get { return extraRowAt > 0 && extraRowAt <= ExtraRowsList.Count; } }
+        private bool InExtraRow { get { return extraRowAt > 0 && extraRowAt <= ExtraRowsList.Count && libraryLeft.Count == 0; } }
         /// <summary>The filter name shows a name of its own: the extra row you're in, or (Folder) the folder that's open.</summary>
         public bool HomeLabelOwn { get { return InExtraRow || FolderMode || SearchLabelName != null; } }
         public string HomeLabelText { get { return InExtraRow ? ExtraRowsList[extraRowAt - 1].Title : FolderMode ? FolderLabelNow : SearchLabelName ?? ""; } }
@@ -544,7 +544,7 @@ namespace KippixHelper
                     {
                         if (IsBoardMode) { BoardRefreshLater(); return; }   // the Board's "All games" follows Playnite's list
                         if (!ExtraRowsWanted || (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset && !ExtraRowsNeedFilter())) return;
-                        if (LibraryOpen) return;
+                        if (LibraryOpen) { rowsStale = true; return; }
                         RebuildExtraRowsLater();
                     };
                 }
@@ -554,6 +554,7 @@ namespace KippixHelper
         }
         private bool rowsListHooked;
         private DispatcherTimer rowsChangeTimer;
+        private bool rowsStale;   // the list changed while the library was open
 
         private void RebuildExtraRowsLater()
         {
@@ -652,6 +653,7 @@ namespace KippixHelper
                 catch (Exception ex) { logger.Warn("Kippix: extra rows: " + ex.Message); }
                 OnUi(() =>
                 {
+                    if (libraryMoving) { RebuildExtraRowsLater(); return; }
                     int wasAt = extraRowAt;
                     // (issue #11) Running now comes and goes above the others: where you were is found again by its row and game, not its number
                     string wasKey = wasAt > 0 && wasAt <= ExtraRowsList.Count ? ExtraRowsList[wasAt - 1].Key : null;
@@ -805,6 +807,7 @@ namespace KippixHelper
         /// <summary>Puts the current row where the games normally sit: rows above it fade away, the main row slides up and out.</summary>
         private void LayoutExtraRows(bool animate)
         {
+            if (libraryMoving) return;
             Notify("HomeLabelOwn");
             Notify("HomeLabelText");
             Notify("HintAText"); Notify("HintXText"); Notify("ShowXPlayHint");   // (issue #11) Running now: A Switch, X Close
@@ -821,7 +824,7 @@ namespace KippixHelper
                 // (nothing to measure while Playnite's list is being filled again: then where the covers were last, not a guess. The
                 //  guess put the Apps row 30 px higher than the games, with its highlighted tile over the row's name)
                 //  (and the same while the games row is empty: CoverTop only guesses then)
-                bool measured = !double.IsNaN(top) && list.Items.Count > 0;
+                bool measured = !double.IsNaN(top) && list.Items.Count > 0 && !LibraryOpen;
                 if (!measured && !double.IsNaN(lastCoverTop)) top = lastCoverTop;
                 else if (double.IsNaN(top)) top = root.ActualHeight - rowTileH - 60;
                 else { if (mainRowShift != null) top -= mainRowShift.Y; if (measured) lastCoverTop = top; }   // where the row sits, not where it's sliding to
@@ -928,7 +931,7 @@ namespace KippixHelper
         /// <summary>Down from the games into the first extra row; Up / Down between rows; Up from the first back to the games.</summary>
         private bool ExtraRowKey(KeyEventArgs e)
         {
-            if (!ShowExtraRows || openPanel != null || detailsOpen) return false;
+            if (!ShowExtraRows || LibraryOpen || openPanel != null || detailsOpen) return false;
             if (IsPadRelease(e)) return extraRowAt > 0 && (e.Key == Key.Up || e.Key == Key.Down || e.Key == Key.Left || e.Key == Key.Right);   // a let-go: nothing (but don't let it through either)
             if (extraRowAt > 0 && IsBackKey(e)) { PlaySound("back"); LeaveExtraRows(true); return true; }
             if (extraRowAt > 0 && e.Key == Key.X && RunningRowX(true)) return true;   // (issue #11) the keyboard's X on a Running now tile: closes it (the controller's: ThemeApi.PadInput.cs)
@@ -1073,6 +1076,7 @@ namespace KippixHelper
         /// <summary>Back up to the games: the game you had there is selected again.</summary>
         private void LeaveExtraRows(bool focusGames)
         {
+            if (libraryMoving) { LibraryMoved(); return; }
             if (extraRowAt == 0) return;
             extraRowAt = 0;
             extraFocused = null;
@@ -1114,7 +1118,7 @@ namespace KippixHelper
 
         private void OpenRowTile(RowTile t)
         {
-            if (t == null) return;
+            if (t == null || LibraryOpen) return;
             if (t.RunRow) { RunningSwitchTo(t.GameId); return; }   // (issue #11) Running now: its window comes to the front
             PlaySound("select");
             extraFocused = t;
@@ -1138,7 +1142,7 @@ namespace KippixHelper
             var f = Keyboard.FocusedElement as FrameworkElement;
             var tile = f != null ? f.DataContext as RowTile : null;
             if (tile == null || tile.RunRow || tile.GameId == Guid.Empty) return false;
-            if (!pressed) return true;
+            if (!pressed || LibraryOpen) return true;
             PlaySound("select");
             extraFocused = tile;
             Guid id = tile.GameId;
