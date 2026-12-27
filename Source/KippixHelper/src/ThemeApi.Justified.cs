@@ -625,6 +625,7 @@ namespace KippixHelper
             if (detailsOpen || confirmOpen || kbOpen || freeMove || IsMasterMoving || boardEditing) return false;
             if (openPanel != null) ClosePanels();
             var list = GamesListNow();
+            rowWas = RowAtCards(list);
             bool fromRow = extraRowAt > 0 && list != null && list.Items.Count > 0;
             if (fromRow) libraryLandsOn = EntryId(list.SelectedItem) == SelectedGameId() ? list.SelectedIndex : 0;   // (an app isn't in the library: its first game)
             if (!fromRow || carActive)
@@ -760,6 +761,7 @@ namespace KippixHelper
             HomeModeChanged(false);
             if (rowsStale) { rowsStale = false; RebuildExtraRowsSoon(); }
             ApplyCardLayout();
+            RowPlace(rowWas);
             Notify("IsLibraryOpen");
             LibraryLandingChanged(true);
             LibraryFocusSoon(0);

@@ -934,7 +934,8 @@ namespace KippixHelper
                 if (panel != null)
                 {
                     var m = scrollToItem != null && scrollToItem.DeclaringType == panel.GetType() ? scrollToItem : panel.GetType().GetMethod("ScrollToItem", BindingFlags.Public | BindingFlags.Instance);
-                    if (m != null) { scrollToItem = m; m.Invoke(panel, new[] { list.Items[index] }); }
+                    if (RowCardW(panel) > 0) ((IScrollInfo)panel).SetHorizontalOffset(RowShowing(panel, index, ((IScrollInfo)panel).HorizontalOffset));
+                    else if (m != null) { scrollToItem = m; m.Invoke(panel, new[] { list.Items[index] }); }
                     else
                     {
                         var si = panel as IScrollInfo;

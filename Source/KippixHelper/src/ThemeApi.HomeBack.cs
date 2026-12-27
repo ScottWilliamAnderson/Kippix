@@ -106,8 +106,11 @@ namespace KippixHelper
             var list = UiTools.FindByName(Application.Current.MainWindow, "PART_ListGameItems") as ListBox;
             if (list == null || list.Items.Count == 0 || !list.IsVisible) return false;
             var c0 = list.ItemContainerGenerator.ContainerFromIndex(0) as UIElement;
-            if (list.SelectedIndex == 0 && c0 != null && c0.IsKeyboardFocusWithin) return true;
+            var row = UiTools.FindChild<VirtualizingPanel>(list);
+            bool isRow = RowCardW(row) > 0;
+            if (list.SelectedIndex == 0 && c0 != null && c0.IsKeyboardFocusWithin) { if (isRow) RowSlide(row, 0); return true; }
             PlaySound("move");
+            if (isRow) { RowGoTo(list, row, 0, 0); return true; }
             list.SelectedIndex = 0;
             try { list.ScrollIntoView(list.Items[0]); list.UpdateLayout(); } catch (Exception) { }
             var sv = UiTools.FindChild<ScrollViewer>(list);

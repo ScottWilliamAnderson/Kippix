@@ -231,6 +231,7 @@ namespace KippixHelper
                     colsFromTemplate = colsProp != null && DependencyPropertyHelper.GetValueSource(panel, colsProp).BaseValueSource == BaseValueSource.ParentTemplate;
                     aspectFromTemplate = aspectProp != null && DependencyPropertyHelper.GetValueSource(panel, aspectProp).BaseValueSource == BaseValueSource.ParentTemplate;
                     colsSet = aspectSet = false;
+                    RowHook(list as ListBox, panel);
                 }
                 if (colsProp == null || aspectProp == null) return;
 
