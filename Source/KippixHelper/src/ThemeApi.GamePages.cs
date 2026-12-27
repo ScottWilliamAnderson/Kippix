@@ -393,11 +393,14 @@ namespace KippixHelper
         private string detTallFactsFor;
         private ScrollViewer detTallScroll;
         private string detTallCutFor;
+        private TextBlock detTitle;
+        private string detTitleFor;
 
         private void DetTallPlaceLate(FrameworkElement details)
         {
             var strip = UiTools.FindByName(details, "KX_StripHost") as Panel;
             if (DetTallOn && strip != null && strip.Children.Count == 0 && !DetIsLower("info")) ApplyDetPlacement();
+            else if (!ReferenceEquals(detTallPage, details)) DetTallHook(details);
         }
 
         private void DetTallHook(FrameworkElement details)
@@ -407,6 +410,8 @@ namespace KippixHelper
             detTallDesc = UiTools.FindByName(details, "KX_DetDescButton");
             detTallMedia = UiTools.FindByName(details, "CoverColumn");
             detTallLogo = UiTools.FindByName(details, "DetLogo");
+            var title = detTallLogo is Panel ? ((Panel)detTallLogo).Children.OfType<TextBlock>().FirstOrDefault() : null;
+            if (!ReferenceEquals(title, detTitle)) { detTitle = title; detTitleFor = null; }
             detTallFoot = UiTools.FindByName(details, "KX_FootHost") as Panel;
             var facts = UiTools.FindByName(details, "KX_DetFactsGrid") as UniformGrid;
             if (!ReferenceEquals(facts, detTallFacts)) { detTallFacts = facts; detTallFactsFor = null; }
@@ -432,11 +437,13 @@ namespace KippixHelper
             detTallPage = details;
             details.LayoutUpdated += (s, e) =>
             {
-                if (!detailsOpen || !DetTallOn || !ReferenceEquals(detTallPage, details)) return;
+                if (!detailsOpen || !ReferenceEquals(detTallPage, details)) return;
                 try
                 {
                     double beside, above, below;
                     DetTallMediaRoom(out beside, out above, out below);
+                    DetTitleFit(beside, above, below);
+                    if (!DetTallOn) return;
                     DetTallStripFit(beside, above);
                     DetTallFactsFit(beside, below);
                     DetTallLogoFit();
@@ -472,6 +479,34 @@ namespace KippixHelper
                 scale = Math.Max(0.3, Math.Min(1, (324 - detTallLine.ActualHeight - detTallExtra.ActualHeight) / detTallLogo.ActualHeight));
             var now = detTallLogo.LayoutTransform as ScaleTransform;
             if (Math.Abs((now != null ? now.ScaleY : 1) - scale) > 0.001) detTallLogo.LayoutTransform = new ScaleTransform(scale, scale);
+        }
+
+        private void DetTitleFit(double beside, double above, double below)
+        {
+            if (detTitle == null || !detTitle.IsVisible) return;
+            double[] moved = MasterOffset("game.logo"), sized = MasterSize("game.logo");
+            double width = 1100, room = beside - 30 - moved[0];
+            bool clear = DetIsLower("logo") || (DetTallOn && (330 + moved[1] <= above || 180 + moved[1] >= below));
+            // sized in Free move: the name is scaled into that box; under 300: the page was rearranged, it isn't beside the trailer
+            if (Layout == 0 && DetLogoInnerAlignment == HorizontalAlignment.Left && !clear && sized[0] <= 0 && sized[1] <= 0 && room >= 300)
+                width = Math.Min(width, room);
+            string key = width + "|" + detTitle.FontFamily + "|" + detTitle.Text;
+            if (key == detTitleFor) return;
+            detTitleFor = key;
+            double size = 64, line;
+            FormattedText text;
+            do
+            {
+                size -= 2;
+                line = Math.Ceiling(size * 72 / 62);
+                text = DetText(detTitle, size);
+                text.LineHeight = line;
+                text.MaxTextWidth = width - 2;
+            }
+            while (size > 32 && (text.Height > detTitle.MaxHeight || text.MinWidth > width - 2));
+            DetTallMaxWidth(detTitle, width);
+            detTitle.FontSize = size;
+            detTitle.LineHeight = line;
         }
 
         private void DetTallStripFit(double beside, double above)
@@ -518,7 +553,12 @@ namespace KippixHelper
 
         private static double DetTextWidth(TextBlock t)
         {
-            return Math.Ceiling(new FormattedText(t.Text ?? "", CultureInfo.CurrentCulture, t.FlowDirection, new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, Brushes.White).WidthIncludingTrailingWhitespace) + 1;
+            return Math.Ceiling(DetText(t, t.FontSize).WidthIncludingTrailingWhitespace) + 1;
+        }
+
+        private static FormattedText DetText(TextBlock t, double size)
+        {
+            return new FormattedText(t.Text ?? "", CultureInfo.CurrentCulture, t.FlowDirection, new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), size, Brushes.White);
         }
 
         private static void DetTallMaxWidth(FrameworkElement fe, double w)
