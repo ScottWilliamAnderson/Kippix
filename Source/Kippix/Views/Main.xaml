@@ -236,7 +236,10 @@
                              puts what it shows on this one the chosen time later (Home settings › Background › Background transition speed;
                              ThemeApi.BgChangeDelay.cs). Playnite's blur and darkening are copied onto it. -->
                         <Grid x:Name="KX_BgDelayedHost" IsHitTestVisible="False" Visibility="{PluginSettings Plugin=Kippix, Path=HomeArtShown, FallbackValue=Visible}">
-                            <FadeImage Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Grid x:Name="KX_BgStage">
+                                <Grid x:Name="KX_BgPics" OpacityMask="{Binding ImageOpacityMask, ElementName=PART_ImageBackground}" />
+                                <Border Background="{Binding ImageDarkeningBrush, ElementName=PART_ImageBackground}" />
+                            </Grid>
                         </Grid>
                         <!-- (1.0.7) Background › Show wide backgrounds whole: a picture much wider than the screen (SteamGridDB's 3840×1240, say)
                              shown as wide as the screen at the top, fading to black under it, instead of zoomed into its middle (ThemeApi.WideBg.cs) -->
