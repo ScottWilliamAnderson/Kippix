@@ -321,6 +321,7 @@ namespace KippixHelper
         public int MasterGrid = 20;
         public bool DetShowFriends = true;         // Steam friends who play / played the game
         public bool DetFlip = false;               // 0.13 only (became DetLayout 1)
+        public bool DetTall = true;
         public int DetLayout = 0;                  // game page: 0 info left / media right, 1 info right / media left, 2 media top centre, info centred below
         public string SteamApiKey = "";            // encrypted for this Windows user (DPAPI), base64
 

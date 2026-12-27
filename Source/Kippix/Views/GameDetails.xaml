@@ -194,6 +194,9 @@
                                 <!-- lower-page cards moved up to the top page: they start at the very top, then Free move puts each where you want it -->
                                 <WrapPanel x:Name="KX_UpHost" Grid.ColumnSpan="3" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,-60,0,0" Panel.ZIndex="3" />
 
+                                <Grid x:Name="KX_StripHost" Grid.ColumnSpan="3" Margin="-30,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                      Opacity="{Binding Opacity, ElementName=InfoColumn}" RenderTransform="{Binding RenderTransform, ElementName=InfoColumn}" />
+
                                 <!-- ============ LEFT: logo + info (moved up / down by Settings › Game page › Layout) ============ -->
                                 <DockPanel x:Name="DetBlock" Grid.ColumnSpan="3"
                                            Margin="{PluginSettings Plugin=Kippix, Path=DetInfoMargin, FallbackValue='0,320,0,0'}">
@@ -205,6 +208,9 @@
                                             <Style TargetType="Canvas">
                                                 <Setter Property="Height" Value="408" />
                                                 <Style.Triggers>
+                                                    <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetTallOn}" Value="True">
+                                                        <Setter Property="Height" Value="348" />
+                                                    </DataTrigger>
                                                     <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetLogoOverInfo}" Value="True">
                                                         <Setter Property="Height" Value="{Binding ActualHeight, ElementName=DetHeadStack}" />
                                                     </DataTrigger>
@@ -310,19 +316,49 @@
                                     </WrapPanel>
                                     <!-- How long to beat's times (HowLongToBeat add-on), off at first: their own line directly under the play line, in the
                                          same box, only the times switched on (the How long to beat card shows them too) -->
-                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,6" HorizontalAlignment="{PluginSettings Plugin=Kippix, Path=DetBlockAlignment, FallbackValue=Left}" Visibility="{PluginSettings Plugin=Kippix, Path=DetInfoShowHltb, FallbackValue=Collapsed}">
+                                    <WrapPanel x:Name="KX_DetStatsExtra" HorizontalAlignment="{PluginSettings Plugin=Kippix, Path=DetBlockAlignment, FallbackValue=Left}">
+                                    <WrapPanel.Style>
+                                        <Style TargetType="WrapPanel">
+                                            <Setter Property="Orientation" Value="Vertical" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetTallOn}" Value="True">
+                                                    <Setter Property="Orientation" Value="Horizontal" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </WrapPanel.Style>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="{PluginSettings Plugin=Kippix, Path=DetBlockAlignment, FallbackValue=Left}" Visibility="{PluginSettings Plugin=Kippix, Path=DetInfoShowHltb, FallbackValue=Collapsed}">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Margin" Value="0,2,0,6" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetTallOn}" Value="True">
+                                                        <Setter Property="Margin" Value="0,2,30,6" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
                                         <Path Data="{StaticResource KX_IconHourglass}" Style="{StaticResource KX_InfoIcon}" />
                                         <TextBlock Text="{DynamicResource LOC_KX_InfoHltbLabel}" Style="{StaticResource KX_TextDim}" Margin="0,0,18,0" VerticalAlignment="Center"
                                                    Visibility="{PluginSettings Plugin=Kippix, Path=DetInfoShowHltbLabel, FallbackValue=Visible}" />
                                         <TextBlock Text="{PluginSettings Plugin=Kippix, Path=DetInfoHltbText}" Style="{StaticResource KX_TextSub}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <!-- (0.88: their own line, under How long to beat) (r12) feature badges: controller, co-op, split screen, online, VR, Steam Deck (Playnite's features + Steam's data) -->
-                                    <ItemsControl Margin="0,0,0,6" Focusable="False" HorizontalAlignment="{PluginSettings Plugin=Kippix, Path=DetBlockAlignment, FallbackValue=Left}" ItemsSource="{PluginSettings Plugin=Kippix, Path=DetFeatureBadges}"
+                                    <ItemsControl Focusable="False" VerticalAlignment="Center" HorizontalAlignment="{PluginSettings Plugin=Kippix, Path=DetBlockAlignment, FallbackValue=Left}" ItemsSource="{PluginSettings Plugin=Kippix, Path=DetFeatureBadges}"
                                                   Visibility="{PluginSettings Plugin=Kippix, Path=DetInfoShowFeatures, FallbackValue=Collapsed}">
-                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.Style>
+                                            <Style TargetType="ItemsControl">
+                                                <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></Setter.Value></Setter>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetTallOn}" Value="True">
+                                                        <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></Setter.Value></Setter>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ItemsControl.Style>
                                         <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border CornerRadius="10" Background="#1FFFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="9,2,11,2" Margin="0,0,8,0" ToolTip="{Binding Tip}">
+                                            <Border CornerRadius="10" Background="#1FFFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="9,2,11,2" Margin="0,0,8,6" ToolTip="{Binding Tip}">
                                                 <StackPanel Orientation="Horizontal">
                                                     <Path Data="{Binding Icon}" Stretch="Uniform" Width="16" Height="16" StrokeThickness="1.8" Stroke="{Binding Brush}" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,7,0" VerticalAlignment="Center" />
                                                     <TextBlock Text="{Binding Text}" Style="{StaticResource KX_TextDim}" FontSize="15" VerticalAlignment="Center" />
@@ -331,6 +367,7 @@
                                         </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    </WrapPanel>
                                     </StackPanel>
                                     </Grid>
 
@@ -473,10 +510,30 @@
                                     </Border>
 
                                     <!-- Steam friends who are playing / have played this game (Settings › Game page › Friends) -->
-                                    <StackPanel x:Name="KX_DetFriends" DockPanel.Dock="Top" Margin="0,0,0,22" HorizontalAlignment="{PluginSettings Plugin=Kippix, Path=DetBlockAlignment, FallbackValue=Left}"
+                                    <StackPanel x:Name="KX_DetFriends" DockPanel.Dock="Top" HorizontalAlignment="{PluginSettings Plugin=Kippix, Path=DetBlockAlignment, FallbackValue=Left}"
                                                 Visibility="{PluginSettings Plugin=Kippix, Path=HasDetFriends, FallbackValue=Collapsed}">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Margin" Value="0,0,0,22" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetTallOn}" Value="True">
+                                                        <Setter Property="Margin" Value="-30,0,0,22" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
                                         <TextBlock Text="{PluginSettings Plugin=Kippix, Path=DetFriendsTitle}" Style="{StaticResource KX_SectionHeader}" Margin="0,0,0,10" />
                                         <ItemsControl ItemsSource="{PluginSettings Plugin=Kippix, Path=DetFriends}" Focusable="False">
+                                            <ItemsControl.Style>
+                                                <Style TargetType="ItemsControl">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetTallOn}" Value="True">
+                                                            <Setter Property="MaxHeight" Value="54" />
+                                                            <Setter Property="ClipToBounds" Value="True" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ItemsControl.Style>
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                                             </ItemsControl.ItemsPanel>
@@ -514,6 +571,18 @@
                                     </StackPanel>
 
 
+                                    <Grid x:Name="KX_FootHost" DockPanel.Dock="Bottom" HorizontalAlignment="Left" MaxWidth="{PluginSettings Plugin=Kippix, Path=DetInfoMaxWidth, FallbackValue=1150}">
+                                        <Grid.Style>
+                                            <Style TargetType="Grid">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetTallOn}" Value="True">
+                                                        <Setter Property="Margin" Value="-30,16,0,0" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Grid.Style>
+                                    </Grid>
+
                                     <!-- description (fades in last): A opens it full screen. The text is the store's description (Steam first), or Playnite's -->
                                     <ButtonEx x:Name="KX_DetDescButton" FocusVisualStyle="{x:Null}" MaxWidth="1000"
                                               HorizontalAlignment="{PluginSettings Plugin=Kippix, Path=DetDescAlignment, FallbackValue=Left}"
@@ -521,7 +590,7 @@
                                               Visibility="{PluginSettings Plugin=Kippix, Path=DetShowDescription, FallbackValue=Visible}">
                                         <ButtonEx.Template>
                                             <ControlTemplate TargetType="ButtonEx">
-                                                <Grid>
+                                                <Grid x:Name="Body">
                                                     <Border x:Name="Ring" CornerRadius="14" Margin="-12,-8" BorderThickness="2.3" BorderBrush="{DynamicResource KX_AccentBrush}" Background="#14FFFFFF" Opacity="0" />
                                                     <ContentPresenter />
                                                     <Border x:Name="Tag" CornerRadius="10" Background="#E6111317" Padding="10,4" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4" Opacity="0">
@@ -532,16 +601,28 @@
                                                     </Border>
                                                 </Grid>
                                                 <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetTallOn}" Value="True"><Setter TargetName="Body" Property="Margin" Value="-30,0,0,0" /><Setter TargetName="Body" Property="HorizontalAlignment" Value="Left" /></DataTrigger>
                                                     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="1" /><Setter TargetName="Tag" Property="Opacity" Value="1" /></Trigger>
                                                     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="0.5" /></Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
                                         </ButtonEx.Template>
-                                        <ScrollViewerEx x:Name="PART_ScrollHtmlDescription" CustomScrollAmount="42" Focusable="False"
+                                        <ScrollViewerEx x:Name="PART_ScrollHtmlDescription" CustomScrollAmount="42" Focusable="False" KeyboardNavigation.DirectionalNavigation="Continue"
                                                         VerticalScrollBarVisibility="Hidden" Opacity="0">
                                             <Grid>
-                                                <HtmlTextView x:Name="KX_DetDesc" HtmlText="{PluginSettings Plugin=Kippix, Path=DetDescHtml}"
-                                                              HtmlFontSize="19" HtmlForeground="#E6E4E8EF" LinkForeground="#FFFFFFFF" Focusable="False" IsHitTestVisible="False" />
+                                                <HtmlTextView x:Name="KX_DetDesc" HtmlText="{PluginSettings Plugin=Kippix, Path=DetDescPreviewHtml}"
+                                                              HtmlForeground="#E6E4E8EF" LinkForeground="#FFFFFFFF" Focusable="False" IsHitTestVisible="False">
+                                                    <HtmlTextView.Style>
+                                                        <Style TargetType="HtmlTextView">
+                                                            <Setter Property="HtmlFontSize" Value="19" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=DetTallOn}" Value="True">
+                                                                    <Setter Property="HtmlFontSize" Value="{DynamicResource KX_FontSub}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </HtmlTextView.Style>
+                                                </HtmlTextView>
                                                 <!-- Playnite fills this one; the helper reads it when there's no store description -->
                                                 <HtmlTextView x:Name="PART_HtmlDescription" Visibility="Collapsed" Focusable="False" />
                                             </Grid>

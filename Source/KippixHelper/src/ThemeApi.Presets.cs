@@ -174,7 +174,7 @@ namespace KippixHelper
             var has = keys != null ? new HashSet<string>(keys) : null;
             foreach (var f in PresetFields(game))
             {
-                if (has != null ? !has.Contains(f.Name) : (!game && IsPresetMore(f.Name))) continue;
+                if (has != null ? !has.Contains(f.Name) : (game ? f.Name == "DetTall" : IsPresetMore(f.Name))) continue;
                 f.SetValue(settings, f.GetValue(from));
             }
             if (settings.Widgets == null) settings.Widgets = new List<WidgetConfig>();
@@ -519,6 +519,7 @@ namespace KippixHelper
                 {
                     var s = PresetStart(game);
                     if (!game) foreach (var f in PresetFields(false)) if (IsPresetMore(f.Name)) f.SetValue(s, f.GetValue(settings));   // (0.93: yours, unless the design sets them)
+                    else s.DetTall = settings.DetTall;
                     var places = new HomePlaceSet();
                     double[] bg = { 0, 0, 0, 44 };
                     string[] keys = PresetFields(game).Select(f => f.Name).ToArray();

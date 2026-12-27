@@ -176,12 +176,12 @@ namespace KippixHelper
         /// (what a wide logo, which fills it, has now), no wider than the box and up to 1.65 times as high. Returned: the
         /// whole picture's size at that scale, and how much of it is empty at the left, right and bottom.
         /// </summary>
-        private static Size LogoBoxFor(LogoFit fit, double boxW, double boxH, out double padL, out double padR, out double padB)
+        private static Size LogoBoxFor(LogoFit fit, double boxW, double boxH, out double padL, out double padR, out double padB, double maxH = double.PositiveInfinity)
         {
             double iw = Math.Max(1, (fit.R - fit.L) * fit.W), ih = Math.Max(1, (fit.B - fit.T) * fit.H);
             double r = iw / ih;
             double h = Math.Sqrt(boxW * boxH * 0.78 / r), w = r * h;
-            double s = Math.Min(1, Math.Min(boxH * 1.65 / h, boxW / w));
+            double s = Math.Min(1, Math.Min(Math.Min(boxH * 1.65, maxH) / h, boxW / w));
             double scale = w * s / iw;   // screen units per pixel of the file
             padL = fit.L * fit.W * scale;
             padR = (1 - fit.R) * fit.W * scale;
@@ -281,10 +281,11 @@ namespace KippixHelper
                 first = new Size(cc.MaxWidth, cc.MaxHeight);
                 cc.SetValue(LogoBoxProperty, first);
             }
-            string done = (fit != null ? id.ToString() + fit.Stamp : "none") + "|" + cc.HorizontalAlignment;
+            var area = VisualTreeHelper.GetParent(cc) as FrameworkElement;
+            bool tall = DetTallOn && area != null && area.Name == "DetLogo";
+            string done = (fit != null ? id.ToString() + fit.Stamp : "none") + "|" + cc.HorizontalAlignment + (tall ? "|tall" : "");
             if ((string)cc.GetValue(LogoDoneProperty) == done) return;
             cc.SetValue(LogoDoneProperty, done);
-            var area = VisualTreeHelper.GetParent(cc) as FrameworkElement;
             bool ourArea = area != null && (area.Name == "KX_LogoArea" || area.Name == "DetLogo");   // (the home screen's and the game page's: as high as the old box)
             if (fit == null)
             {
@@ -294,7 +295,7 @@ namespace KippixHelper
                 return;
             }
             double padL, padR, padB;
-            Size box = LogoBoxFor(fit, first.Width, first.Height, out padL, out padR, out padB);
+            Size box = LogoBoxFor(fit, first.Width, first.Height, out padL, out padR, out padB, tall ? DetTallLogoMax : double.PositiveInfinity);
             cc.MaxWidth = box.Width; cc.MaxHeight = box.Height;
             // (its empty margins hang over the edge it's lined up with, and under the line it stands on)
             cc.Margin = new Thickness(cc.HorizontalAlignment == HorizontalAlignment.Left ? -padL : 0, 0, cc.HorizontalAlignment == HorizontalAlignment.Right ? -padR : 0, -padB);

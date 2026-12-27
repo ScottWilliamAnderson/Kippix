@@ -189,6 +189,8 @@
     <sys:String x:Key="LOC_KX_TopBarKeepClock">Keep the clock on screen</sys:String>
     <sys:String x:Key="LOC_KX_StayVisibleHelp">Icons switched on here stay visible while the bar is hidden. Move up to bring the whole bar back.</sys:String>
     <sys:String x:Key="LOC_KX_CatGamePage">Game page</sys:String>
+    <sys:String x:Key="LOC_KX_DetTall">Full-height layout</sys:String>
+    <sys:String x:Key="LOC_KX_DetTallSub">Play info across the top, game details along the bottom, and more of the description (Default page design)</sys:String>
     <sys:String x:Key="LOC_KX_DetShowInfo">Show play time and game info</sys:String>
     <sys:String x:Key="LOC_KX_DetShowDescription">Show the description</sys:String>
     <sys:String x:Key="LOC_KX_DetShowAchButton">Achievement button</sys:String>

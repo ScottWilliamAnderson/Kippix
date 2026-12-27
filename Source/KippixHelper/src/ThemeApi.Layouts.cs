@@ -89,7 +89,7 @@ namespace KippixHelper
         private static readonly HashSet<string> GameLayoutFields = new HashSet<string>
         {
             "DetShade", "DetShowLogo", "DetShowInfo", "DetShowDescription", "DetDescPosition", "DetLogoPosition", "DetOffset", "DetShowAchButton", "DetShowDate",
-            "DetArt", "DetMediaSize", "DetMediaOffset", "DetLayout", "DetShowOptionsButton", "DetShowTrailerControls",
+            "DetArt", "DetMediaSize", "DetMediaOffset", "DetLayout", "DetTall", "DetShowOptionsButton", "DetShowTrailerControls",
             "DetMoreSections", "DetSecHistory", "DetSecHltb", "DetSecCaptures", "DetSecAch", "DetSecStatus", "DetSecNotes", "DetSecScores", "DetSecSimilar",
             "DetShowMoreButton", "DetShowDlcWarning", "DetLower", "DetNoInteract", "DetDescSource", "DetCardLooks", "DetCardColors", "DetInfoOff",
             "DetSecSaves", "DetShowFriends", "DetBlackBackground", "DetInfoOrder", "DetShowHints", "DetSimilarShape", "DetSecNews", "DetSecMods", "DetNewsButton",
@@ -396,7 +396,8 @@ namespace KippixHelper
         private bool ApplyLayoutFile(string file, string id)
         {
             var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-            var loaded = js.Deserialize<HelperSettings>(File.ReadAllText(file));
+            string text = File.ReadAllText(file);
+            var loaded = KeepDetTall(text, js.Deserialize<HelperSettings>(text));
             if (loaded == null) return false;
             if (!loaded.EditsMerged) MergeEdits(loaded);   // a layout saved before Quick and Master Edits were joined
             BackupForUndo();
