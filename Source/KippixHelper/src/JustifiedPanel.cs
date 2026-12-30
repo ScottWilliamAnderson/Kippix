@@ -62,6 +62,7 @@ namespace KippixHelper
         private readonly HashSet<UIElement> unseen = new HashSet<UIElement>();   // tiles of rows outside the ones in view
         private readonly HashSet<UIElement> fresh = new HashSet<UIElement>();    // tiles made (or used again) in this layout pass
         private bool aheadQueued, aheadNow, fadeRows, marginsQueued;
+        private double pixels = 1;
         private int makeLeft = int.MaxValue;   // new tiles this pass may still make: one at a time off the press, or a frame is late
 
         private IList<object> drawn;                // (the filter menu) not null: the panel paints these covers itself, and the list's item numbers don't apply
@@ -284,6 +285,7 @@ namespace KippixHelper
             filling = false;
             drawnAt = seen = Math.Min(Math.Max(at, 0), games.Count - 1);
             if (drawnAt <= 0) offset = 0;
+            try { PixelsNow(); } catch (InvalidOperationException) { }
             trans.BeginAnimation(TranslateTransform.YProperty, null);
             InvalidateModel();
         }
@@ -388,6 +390,16 @@ namespace KippixHelper
             catch (Exception ex) { if (failures++ < 5) logger.Error(ex, "Kippix: mosaic: painting failed"); }
         }
 
+        private double OnPixel(double at) { return Math.Floor(at * pixels + 0.001) / pixels; }   // where WPF puts a card's kept picture
+
+        private void PixelsNow()
+        {
+            var source = PresentationSource.FromVisual(this);
+            if (source == null || source.CompositionTarget == null || source.RootVisual == null) return;
+            double wide = TransformToAncestor(source.RootVisual).TransformBounds(new Rect(0, 0, 100, 100)).Width / 100 * source.CompositionTarget.TransformToDevice.M11;
+            if (wide > 0.1) pixels = wide;
+        }
+
         private void PaintCovers(DrawingContext dc)
         {
             var owner = Owner;
@@ -397,7 +409,7 @@ namespace KippixHelper
             for (int i = rows[r0].First; i < rows[r1].First + rows[r1].Count; i++)
             {
                 if (drawn == null && !Missing(icg, i)) continue;
-                var at = new Rect(itemX[i] + marginX / 2, itemRow[i] * RowH - offset + marginY / 2, Math.Max(1, itemW[i] - marginX), Math.Max(1, RowH - marginY));
+                var at = new Rect(OnPixel(itemX[i] + marginX / 2), OnPixel(itemRow[i] * RowH - offset + marginY / 2), Math.Max(1, itemW[i] - marginX), Math.Max(1, RowH - marginY));
                 ImageSource pic = null;
                 var f = PictureOf;
                 if (f != null) try { pic = f(ItemOf(owner, i), itemW[i]); } catch (Exception) { }
