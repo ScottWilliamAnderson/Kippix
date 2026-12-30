@@ -19,7 +19,7 @@ namespace KippixHelper
     public partial class ThemeApi
     {
         private const bool FilterRestOn = true;
-        private const int FilterRestMs = 300, FilterQuietMs = 10000;
+        private const int FilterRestMs = 180, FilterQuietMs = 10000;
         private const double FilterRestSliceMs = 4;
 
         private FilterEngine filterEngine;
@@ -422,6 +422,7 @@ namespace KippixHelper
                 filterRestTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(FilterRestMs) };
                 filterRestTimer.Tick += (s, e) => FilterRest();
             }
+            filterRestTimer.Interval = TimeSpan.FromMilliseconds(FilterRestMs);
             filterRestTimer.Start();
         }
 
@@ -437,7 +438,9 @@ namespace KippixHelper
             try
             {
                 if (!FilterBusy || !FilterCanDraw || !justPanel.IsDrawn || detailsOpen || gameRunningNow || filterListRev == filterRev) return;
-                if (kbOpen || (DateTime.Now - lastNavKeyAt).TotalMilliseconds < FilterRestMs) { filterRestTimer.Start(); return; }
+                double quiet = (DateTime.Now - lastNavKeyAt).TotalMilliseconds;
+                filterRestTimer.Interval = TimeSpan.FromMilliseconds(kbOpen || quiet < 0 || quiet >= FilterRestMs ? FilterRestMs : FilterRestMs - quiet + 5);
+                if (kbOpen || quiet < FilterRestMs) { filterRestTimer.Start(); return; }
                 if (FilterMine && listFilterView != null && FilterSettled) { filterListRev = filterRev; return; }
                 FilterRestStep(++filterRestRun, DateTime.Now, false);
             }
