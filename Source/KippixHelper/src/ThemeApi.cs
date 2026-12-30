@@ -122,6 +122,7 @@ namespace KippixHelper
             InitHomeRows();
             if (settings.HomeLayoutMode == 7) settings.HomeLayoutMode = 0;   // (1.0.7) Games shown as › Console was taken out: back to Row
             InitJustified();
+            InitFilter();
             InitLook();
             InitGamePageMore();
             InitConfirm();
@@ -319,11 +320,11 @@ namespace KippixHelper
             try { PlayersBootCheck(); } catch (Exception) { }    // (0.99.36) the first game's players online after fullscreen starts
             // (0.93) moving through the games on the home screen: the upkeep below waits until you stop (for up to 6 s), so it
             // never lands in the middle of a move
-            bool moving = openPanel == null && !detailsOpen && (DateTime.Now - lastNavKeyAt).TotalMilliseconds < 1300;
+            bool moving = openPanel == null && !detailsOpen && (DateTime.Now - lastNavKeyAt).TotalMilliseconds < (FilterBusy ? 10000 : 1300);
             if (moving)
             {
                 if (tickPutOffSince == DateTime.MinValue) tickPutOffSince = DateTime.Now;
-                if ((DateTime.Now - tickPutOffSince).TotalSeconds < 6) { tickWatch = null; return; }
+                if ((DateTime.Now - tickPutOffSince).TotalSeconds < (FilterBusy ? 60 : 6)) { tickWatch = null; return; }
             }
             tickPutOffSince = DateTime.MinValue;
             // under the screensaver or behind a game the screen can't be seen: what only keeps it in shape (the home layout, the
@@ -355,7 +356,8 @@ namespace KippixHelper
             ApplySlotPins(false);
             TickTime("pins");
             AppsRowTick();   // (the Apps row: ThemeApi.AppsRow.cs)
-            if (ProfileFilterActive || slotsAlwaysShow || folderFilter != null || settings.InstalledOnly || settings.OneTilePerGame || appsCatId != Guid.Empty) { InstalledOnlyHook(); CopiesHook(); ApplyListFilter(false); }   // Playnite may have put its own filter back
+            FilterTick();
+            if (ProfileFilterActive || slotsAlwaysShow || folderFilter != null || settings.InstalledOnly || settings.OneTilePerGame || appsCatId != Guid.Empty || FilterMine) { InstalledOnlyHook(); CopiesHook(); ApplyListFilter(false); }   // Playnite may have put its own filter back
             if (FolderSortWanted || folderSorter != null) FolderSortApply();   // (and its own sort, over a folder's)
             TickTime("filter/sort");
             PcStatsTick();
@@ -1273,7 +1275,7 @@ namespace KippixHelper
         private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (IsMainWindow(sender)) PerfKeyDown(e);   // (0.93) the slowness finder
-            if (openPanel == null && IsMainWindow(sender) && (e.Key == Key.Left || e.Key == Key.Right || e.Key == Key.Up || e.Key == Key.Down)) ApplyBgChangeDelay(false);   // (0.99.15) before the picture changes
+            if (openPanel == null && !FilterHasPresses && IsMainWindow(sender) && (e.Key == Key.Left || e.Key == Key.Right || e.Key == Key.Up || e.Key == Key.Down)) ApplyBgChangeDelay(false);   // (0.99.15) before the picture changes
             if (e.Key == Key.Down && IsMainWindow(sender)) LibraryNoteDown();   // (a held Down doesn't open the library view)
             if (justPending != null && IsMainWindow(sender)) JustCommitUnlessMove(e);   // the mosaic: anything but a move acts on the highlighted game
             try
@@ -1282,12 +1284,14 @@ namespace KippixHelper
                 if (bgMoveOn && IsMainWindow(sender)) { BgMoveKey(e); return; }
                 if (splashEditOn && IsMainWindow(sender)) { SplashEditKey(e); return; }
                 if (lpOpen && IsMainWindow(sender)) { LocalPlayerKey(e); return; }   // (1.0.1: Shows & movies' player takes every key)   // (1.0.1: Splash screen layout › Edit placement takes every key)   // (r15: Background › Move the picture takes every key: ThemeApi.BgMove.cs)
+                if ((guideBarOpen || kbOpen) && IsMainWindow(sender)) filterKeysDown[e.Key] = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (guideBarOpen && IsMainWindow(sender)) { GuideBarKey(e); return; }   // (0.99.46) the quick bar takes every key (ThemeApi.GuideBar.cs)
                 if (galleryEditOpen && IsMainWindow(sender)) { GalleryEditKey(e); return; }   // (0.99.59) the gallery's Edit takes every key (ThemeApi.GalleryEdit.cs)
                 if (kbOpen && IsMainWindow(sender)) { KeyboardKey(e); return; }   // the keyboard takes every key while it's up
                 if (colourOpen && IsMainWindow(sender)) { ColourKey(e); return; }   // (1.1.0) the colour picker takes every key (ThemeApi.ColourPicker.cs)
                 if (mediaTileMoving != null && IsMainWindow(sender)) { MediaTileMoveKey(e); return; }   // (1.1.0) a Media tile picked up (ThemeApi.MediaTiles.cs)
                 if (IsMainWindow(sender) && MediaTileArrow(e)) return;   // (1.1.0) the arrows on the Media tiles: straight to the next one
+                if (IsMainWindow(sender) && !e.Handled && FilterKeyDown(e)) { e.Handled = true; return; }
                 if (descReaderOpen && IsMainWindow(sender) && DescReaderKey(e)) return;
                 if (openPanel == null && !e.Handled && IsMainWindow(sender) && detailsOpen && GamePageKey(e)) { lastPanelKey = e; return; }
                 if (confirmOpen && IsMainWindow(sender) && !e.Handled)
@@ -1480,14 +1484,18 @@ namespace KippixHelper
                 var up = focused.PredictFocus(FocusNavigationDirection.Up) as DependencyObject;
                 if (up != null && games.IsAncestorOf(up)) return false;
             }
+            var from = inCarousel ? CarouselHighlightBounds(win) : Rect.Empty;
+            if (from.IsEmpty) from = BoundsIn(focused, win);
+            return UpToBar(win, bar, from.Left + from.Width / 2);
+        }
+
+        private bool UpToBar(Window win, FrameworkElement bar, double cx)
+        {
             var buttons = new List<FrameworkElement>();
             Collect(bar, buttons);
             var all = buttons.Select(b => Tuple.Create(b, BoundsIn(b, win))).ToList();
-            var from = inCarousel ? CarouselHighlightBounds(win) : Rect.Empty;
-            if (from.IsEmpty) from = BoundsIn(focused, win);
             // (0.97) the bar is above everything: the button nearest across (a bar that hides itself has its buttons folded to
             // nothing, so "straight above" found none, or a far one, and Up did nothing until you went to the far left)
-            double cx = from.Left + from.Width / 2;
             var pick = all.Where(t => !t.Item2.IsEmpty && t.Item1.IsVisible).OrderBy(t => Math.Abs(t.Item2.Left + t.Item2.Width / 2 - cx)).Select(t => t.Item1).FirstOrDefault();
             if (pick == null) return false;
             pick = SideBarEntry(pick);   // (1.0.4) down the side: the bottom one (or the top)
@@ -1772,6 +1780,7 @@ namespace KippixHelper
             freeResumePage = null;
             AbortMoves();
             if (openPanel == name) { ClosePanels(); return; }
+            if (!detailsOpen) FilterGiveWay();
             if (openPanel == null) { focusBeforePanel = Keyboard.FocusedElement; RememberLowerFocus(); }
             StopMoving();
             if (name != "store") storeSettingsFromStore = false;
@@ -1865,6 +1874,7 @@ namespace KippixHelper
             NotifyPanels();
             if (closing == "options" && BoardSizeClash()) BoardResolveSizeClash();   // a tile made bigger over others: sort it out on the board
             UpdateTopBarFade();
+            if (closing == "options") FilterLookAgain();
             ui.BeginInvoke(new Action(() =>
             {
                 focusClosingPanel = null;

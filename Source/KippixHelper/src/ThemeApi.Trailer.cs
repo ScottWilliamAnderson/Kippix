@@ -131,6 +131,7 @@ namespace KippixHelper
                     detailsUnderBrowser = false;
                     detailsOpen = visible;
                     if (detailsOpen) DetailsOpened(details); else DetailsClosed();
+                    FilterLayerShow();
                 }
                 catch (Exception ex) { logger.Error(ex, "Kippix: game page opening / closing"); }
             };

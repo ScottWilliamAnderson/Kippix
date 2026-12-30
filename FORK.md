@@ -32,6 +32,9 @@
 | `fix/long-title-beside-trailer` | On the game page, the name of a game without a logo stops before the trailer instead of running behind it; very long names use smaller type | not reported yet |
 | `fix/next-up-at-100-percent` | The achievements and captures cards on the game page fill in for games with a locked achievement that every player has | not reported yet |
 | `fix/tap-on-empty-game-page` | Tapping an empty part of the game page no longer stops the controller's left and right | not reported yet |
+| `feat/library-filter` | LB or RB on the games opens a filter menu over the full library: genre, mood, players, platform, year, rating, installed, played and more, each with the number of games it leaves, and Sort by at the top. A ticks, X leaves out, Y searches the tags. The covers beside the menu change with every press; right goes into them, B closes the menu | not reported yet |
+| `feat/library-filter` | The library's top line shows how many games there are, what is chosen as labels you can take off one by one or all at once, and the highlighted game. View goes to the labels; View and Menu together still go home. The buttons are named along the bottom, so the covers end a little higher and are about 4% smaller | not reported yet |
+| `feat/library-filter` | Installed only is now what the filter starts with: Installed is ticked after a start and can be taken off like any other label, on the home row's games too. Saved filters are still on a click of the left stick, and choosing one there puts the menu's filters aside until LB or RB is pressed. Settings › Controller buttons can give LB and RB back to the saved filters; the menu isn't there in Board and Folders | not reported yet |
 
 When upstream releases a new version: move `main` to it, rebase each branch onto it, drop the ones upstream has taken, merge the rest into `sax` again, then build and deploy.
 

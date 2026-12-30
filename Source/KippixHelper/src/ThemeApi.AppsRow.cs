@@ -100,7 +100,7 @@ namespace KippixHelper
             {
                 bool merge = false;
                 var view = listFilterView;
-                if (appsCatId != Guid.Empty && folderFilter == null && view != null && listWrapFilter != null && ReferenceEquals(view.Filter, listWrapFilter))
+                if (!FilterMine && appsCatId != Guid.Empty && folderFilter == null && view != null && listWrapFilter != null && ReferenceEquals(view.Filter, listWrapFilter))
                 {
                     var orig = listOrigFilter;
                     bool games = false, apps = false;
@@ -129,7 +129,7 @@ namespace KippixHelper
 
             public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
             {
-                return value == null && Theme.extraRowAt > 0 ? Binding.DoNothing : value;
+                return value == null && (Theme.extraRowAt > 0 || Theme.filterSettling) ? Binding.DoNothing : value;
             }
         }
 

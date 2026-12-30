@@ -87,7 +87,7 @@ namespace KippixHelper
         /// </summary>
         private void SortShuffleTick()
         {
-            if (!settings.SortShuffle || !IsFullscreen) return;
+            if (!settings.SortShuffle || !IsFullscreen || FilterTable) return;
             try
             {
                 if (PlayniteSortNow() != (settings.SortShuffleOver ?? "")) { SortShuffleOff(); return; }

@@ -261,6 +261,9 @@ namespace KippixHelper
         private object BgSelectedEntry()
         {
             if (libraryMoving && justPending != null && bgEntryType != null) return justPending;
+            if (FilterMine && justPending != null) return null;
+            var first = bgEntryType != null ? FilterFirstGame() : null;
+            if (first != null) return first;
             object dc = null;
             for (DependencyObject d = bgPlaynite; d != null && dc == null; d = System.Windows.Media.VisualTreeHelper.GetParent(d))
             {

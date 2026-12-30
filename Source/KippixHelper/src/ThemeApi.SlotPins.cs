@@ -186,7 +186,7 @@ namespace KippixHelper
                 }
                 bool filtered = PlayniteFilterActive() && folderFilter == null;   // (in a folder Playnite's filter is set aside)
                 // (an opened folder with its own Sort by: its order, no spots kept; ThemeApi.Folders.cs)
-                bool want = settings.SlotPins != null && settings.SlotPins.Count > 0 && !IsBoardMode && !FolderSortWanted && (settings.SlotPinsWhenFiltered || !filtered);
+                bool want = settings.SlotPins != null && settings.SlotPins.Count > 0 && !IsBoardMode && !FolderSortWanted && (settings.SlotPinsWhenFiltered || !filtered) && !FilterTable;
                 bool ours = slotSorter != null && ReferenceEquals(view.CustomSort, slotSorter);
 
                 // the filter: kept games always pass it (only when they're kept in place while filtering)
@@ -290,6 +290,7 @@ namespace KippixHelper
             if (g == null) { PlaySound("back"); return; }
             int now = SlotOf(id);
             if (now > 0) { PlaySound("back"); PinToSlot(g, 0); return; }
+            if (FilterTable) { PlaySound("back"); return; }
             int at = Math.Max(1, CardNumberOf(id));
             PlaySound("select");
             PinToSlot(g, at);
@@ -302,6 +303,7 @@ namespace KippixHelper
             if (g == null || IsBoardMode) return;
             var game = g;
             int slot = SlotOf(g.Id);
+            if (FilterTable && slot == 0) return;
             int here = CardNumberOf(g.Id);
             GameMoreRows.Add(new PickRow
             {

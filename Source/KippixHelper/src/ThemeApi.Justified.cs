@@ -79,7 +79,7 @@ namespace KippixHelper
 
         // ---------------- the panel ----------------
 
-        private static PropertyInfo entryGameProp;
+        private static Func<object, Game> entryGameRead;
         private static Type entryGameType;
 
         /// <summary>The game of one of the list's entries (Playnite's own entry type has it as Game).</summary>
@@ -88,8 +88,23 @@ namespace KippixHelper
             var g = entry as Game;
             if (g != null || entry == null) return g;
             var t = entry.GetType();
-            if (!ReferenceEquals(t, entryGameType)) { entryGameType = t; entryGameProp = t.GetProperty("Game", BindingFlags.Public | BindingFlags.Instance); }
-            return entryGameProp != null ? entryGameProp.GetValue(entry, null) as Game : null;
+            if (!ReferenceEquals(t, entryGameType)) { entryGameRead = EntryGameReader(t); entryGameType = t; }
+            return entryGameRead(entry);
+        }
+
+        private static Func<object, Game> EntryGameReader(Type t)
+        {
+            var p = t.GetProperty("Game", BindingFlags.Public | BindingFlags.Instance);
+            var get = p != null ? p.GetGetMethod() : null;
+            if (get == null) return o => null;
+            if (t.IsValueType || p.PropertyType != typeof(Game)) return o => p.GetValue(o, null) as Game;
+            return (Func<object, Game>)typeof(ThemeApi).GetMethod("EntryGameDirect", BindingFlags.NonPublic | BindingFlags.Static).MakeGenericMethod(t).Invoke(null, new object[] { get });
+        }
+
+        private static Func<object, Game> EntryGameDirect<T>(MethodInfo get)
+        {
+            var read = (Func<T, Game>)Delegate.CreateDelegate(typeof(Func<T, Game>), get);
+            return o => read((T)o);
         }
 
         /// <summary>Every new JustifiedPanel (the list makes one from the template each time it's built).</summary>
@@ -106,6 +121,7 @@ namespace KippixHelper
             if (justRowHeight > 0) p.RowHeight = justRowHeight;
             p.EdgePadding = justEdge;
             p.BottomRoom = justBottomRoom;
+            FilterSetupPanel(p);
         }
 
         /// <summary>How far the highlighted card's light can be seen.</summary>
@@ -178,8 +194,8 @@ namespace KippixHelper
             bool lib = LibraryOpen;
             double mx = panel != null ? panel.TileMarginX : 0, my = panel != null ? panel.TileMarginY : 0;   // (a tile's own margins: its slot is its picture plus these)
             double picsTop = lib ? 108 : 104 + (settings.ShowLogo || settings.ShowGameInfo || settings.ShowButtonHints ? 230 : 56);
-            double picsBottom = screenH - (lib ? 30 : 16 + Math.Max(0, settings.CardOffset));
-            double picsLeft = 72, picsRight = screenW - 60;
+            double picsBottom = screenH - (lib ? (FilterOn ? FilterFoot : 30) : 16 + Math.Max(0, settings.CardOffset));
+            double picsLeft = FilterMenuOpen ? FilterCoversLeft : 72, picsRight = screenW - 60;
             int rowsNow = JustRowsNow;
             double rowH = Math.Floor((Math.Max(300, picsBottom - picsTop) + my) / rowsNow);
             double grow = settings.Look != null && settings.Look.FocusScale > 100 ? settings.Look.FocusScale / 100.0 - 1 : 0.06;
@@ -508,6 +524,7 @@ namespace KippixHelper
             string title = "", info = "";
             try
             {
+                if (FilterLineShown) { FilterLineGame(entry); return; }
                 var g = EntryGame(entry);
                 if (g != null)
                 {
@@ -591,6 +608,7 @@ namespace KippixHelper
                     bool sameLine = at.Y < top + Math.Max(1, header.ActualHeight) && at.Y + right.ActualHeight > top;
                     if (sameLine && at.X > left) end = Math.Min(end, at.X);
                 }
+                FilterLineFit(left, end);
                 double room = Math.Max(0, Math.Floor(end - left - 24));
                 if (Math.Abs(header.MaxWidth - room) > 0.5) header.MaxWidth = room;
             }
@@ -670,6 +688,7 @@ namespace KippixHelper
             LibraryHeaderPlace();
             Notify("IsLibraryOpen");
             LibraryLandingChanged(false);
+            FilterLayerShow();
         }
 
         private const int LibrarySlideMs = 400;
@@ -718,6 +737,7 @@ namespace KippixHelper
             Notify("HomeLabelText");
             LibraryHeaderPlace();
             Notify("IsLibraryOpen");
+            FilterLayerShow();
             BgDriveTick();
             SlideMainRow(justList, far, false);
             justList.ClearValue(UIElement.OpacityProperty);
@@ -760,6 +780,7 @@ namespace KippixHelper
         {
             bool was = LibraryOpen;
             LibraryMoved();
+            FilterGiveWay();
             if (was) JustCommit();   // (back on the game the highlight was on)
             libraryOpen = false;
             if (!was) return false;
@@ -773,6 +794,7 @@ namespace KippixHelper
             ApplyCardLayout();
             RowPlace(rowWas);
             Notify("IsLibraryOpen");
+            FilterLayerShow();
             LibraryLandingChanged(true);
             LibraryFocusSoon(0);
             return true;

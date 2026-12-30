@@ -515,6 +515,7 @@ namespace KippixHelper
             string q = searchText.ToString().Trim();
             focusBeforePanel = null;   // the highlight goes to the games, not back to the Search button
             ClosePanels();
+            if (q.Length > 0) FilterStepAside();
             SetPlayniteSearch(q);
             ui.BeginInvoke(new Action(FocusSelectedCard), DispatcherPriority.ContextIdle);
         }
@@ -572,7 +573,7 @@ namespace KippixHelper
         }
 
         // shown with the filter name above the games, with how to clear it (not in Folder: a folder shows its own games, Playnite's filter set aside)
-        public bool HomeSearchShown { get { return !FolderMode && HomeSearchText.Length > 0; } }
+        public bool HomeSearchShown { get { return !FolderMode && !FilterMine && HomeSearchText.Length > 0; } }
 
         private object searchPreset;   // the saved filter that was on when the search went on (SetPlayniteSearch)
 

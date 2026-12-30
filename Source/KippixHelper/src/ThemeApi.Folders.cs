@@ -722,7 +722,7 @@ namespace KippixHelper
         // =====================================================================
 
         /// <summary>The top bar's marks for Playnite's search / filter: not while Folder is chosen (they don't apply to a folder).</summary>
-        public bool PlayniteFilterMarksShown { get { return !FolderMode; } }
+        public bool PlayniteFilterMarksShown { get { return !FolderMode && !FilterMine; } }
 
         private ListCollectionView folderSortView;
         private FolderSorter folderSorter;                                         // ours on Playnite's list (null: none)
