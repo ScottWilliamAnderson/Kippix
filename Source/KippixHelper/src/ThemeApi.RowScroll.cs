@@ -143,7 +143,7 @@ namespace KippixHelper
             try
             {
                 var list = rowList;
-                if (RowDragged || carActive || extraRowAt > 0 || list == null || list.SelectedIndex < 0) return;
+                if (RowDragged || carActive || extraRowAt > 0 || JustifiedMode || list == null || list.SelectedIndex < 0) return;
                 list.UpdateLayout();
                 var panel = UiTools.FindChild<VirtualizingPanel>(list);
                 double w = RowCardW(panel);
