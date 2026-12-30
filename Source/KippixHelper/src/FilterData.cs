@@ -37,7 +37,7 @@ namespace KippixHelper
                 string name = (string)t[0];
                 d.tags.Add(name);
                 d.names[name] = name;
-                d.Places[name] = new FilterTagPlace { Group = (string)t[1], Hidden = Convert.ToInt32(t[2]) != 0 };
+                d.Places[name] = new FilterTagPlace { Group = (string)t[1] ?? "feature", Hidden = Convert.ToInt32(t[2]) != 0 };
             }
             Copy(root, "same", d.same); Copy(root, "genres", d.genres); Copy(root, "platforms", d.platforms);
             foreach (var g in (Dictionary<string, object>)root["games"])
@@ -48,6 +48,7 @@ namespace KippixHelper
                 object rating;
                 d.games[id] = new Known { Tags = ((object[])game["t"]).Select(Convert.ToInt32).ToArray(), Rating = game.TryGetValue("r", out rating) ? Convert.ToInt32(rating) : 0 };
             }
+            if (d.games.Values.Any(g => g.Tags.Where((x, i) => i % 2 == 0).Any(x => x < 0 || x >= d.tags.Count))) throw new FormatException("a tag number that isn't there");
             d.filed = true;
             return d;
         }

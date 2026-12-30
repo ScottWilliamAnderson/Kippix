@@ -62,6 +62,7 @@ namespace KippixHelper
         private readonly HashSet<UIElement> unseen = new HashSet<UIElement>();   // tiles of rows outside the ones in view
         private readonly HashSet<UIElement> fresh = new HashSet<UIElement>();    // tiles made (or used again) in this layout pass
         private bool aheadQueued, aheadNow, fadeRows, marginsQueued;
+        private int makeLeft = int.MaxValue;   // new tiles this pass may still make: one at a time off the press, or a frame is late
 
         private IList<object> drawn;                // (the filter menu) not null: the panel paints these covers itself, and the list's item numbers don't apply
         private int drawnAt = -1, seen = -1;
@@ -472,6 +473,7 @@ namespace KippixHelper
 
             bool made = false;
             int keepFirst = -1, keepLast = -1;
+            makeLeft = aheadNow ? 1 : int.MaxValue;
             long stop = fill && aheadNow ? Stopwatch.GetTimestamp() + (long)(AheadMsSliding * Stopwatch.Frequency / 1000) : 0;
             if (fill) { filling = false; InvalidateVisual(); }
             if (n > 0 && rows.Count > 0)
@@ -481,7 +483,7 @@ namespace KippixHelper
                 if (fill) for (int r = r0; r <= r1; r++) made |= MakeMissing(gen, icg, children, rows[r], stop);
                 else made |= Generate(gen, children, rows[r0].First, rows[r1].First + rows[r1].Count - 1);
                 // the selected game's tile and the highlighted one are always there (the highlight goes to them, wherever the list is scrolled to)
-                if (selected >= 0 && selected < n && Missing(icg, selected) && (!fill || highlight < 0 || Stopwatch.GetTimestamp() < stop)) made |= Generate(gen, children, selected, selected);
+                if (selected >= 0 && selected < n && Missing(icg, selected) && (!fill || highlight < 0 || (makeLeft > 0 && Stopwatch.GetTimestamp() < stop)) && Generate(gen, children, selected, selected)) { made = true; makeLeft--; }
                 if (highlight >= 0 && highlight < n && Missing(icg, highlight)) made |= Generate(gen, children, highlight, highlight);
                 if (fill)
                 {
@@ -561,8 +563,8 @@ namespace KippixHelper
         private bool MakeMissing(IItemContainerGenerator gen, ItemContainerGenerator icg, UIElementCollection children, Row row, long until)
         {
             bool made = false;
-            for (int i = row.First; i < row.First + row.Count && Stopwatch.GetTimestamp() < until; i++)
-                if (Missing(icg, i)) made |= Generate(gen, children, i, i);
+            for (int i = row.First; i < row.First + row.Count && makeLeft > 0 && Stopwatch.GetTimestamp() < until; i++)
+                if (Missing(icg, i) && Generate(gen, children, i, i)) { made = true; makeLeft--; }
             return made;
         }
 

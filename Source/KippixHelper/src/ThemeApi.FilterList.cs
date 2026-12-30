@@ -89,6 +89,7 @@ namespace KippixHelper
                 try
                 {
                     for (int i = 0; i < 1200 && !FilterCanRead; i++) Thread.Sleep(50);
+                    if (filterEngine == null) Thread.Sleep(1500);   // Playnite's own start goes first
                     if (!FilterCanRead || !FilterOn) return;
                     FilterHookGames();
                     filterStale = false;
@@ -203,7 +204,7 @@ namespace KippixHelper
                     if (filterOnWas)
                     {
                         if (filterModel != null) ApplyListFilter(true);
-                        FilterMineChanged();
+                        if (filterEngine != null) FilterMineChanged();
                     }
                     else
                     {
@@ -394,7 +395,7 @@ namespace KippixHelper
 
         private void FilterFollow()
         {
-            if (FilterHasPresses || !FilterMine || listFilterView == null || detailsOpen || gameRunningNow || libraryMoving || (justPanel != null && justPanel.IsDrawn)) return;
+            if (FilterHasPresses || !FilterMine || listFilterView == null || detailsOpen || gameRunningNow || libraryMoving || !FilterInFront || (justPanel != null && justPanel.IsDrawn)) return;
             if ((filterEntries == null || filterShown == null) && !FilterMap()) return;
             if (filterListRev < 0) return;
             if (FilterSettled) { filterListRev = filterRev; return; }
@@ -404,12 +405,16 @@ namespace KippixHelper
             if (LibraryOpen && had && ReferenceEquals(list, justList))
             {
                 filterGame = justPending ?? list.SelectedItem;
-                if (FilterCanDraw) justPanel.Draw(filterShown, Math.Max(0, filterShown.IndexOf(filterGame)));
+                int at = filterShown.IndexOf(filterGame);
+                if (at < 0) at = Math.Min(list.Items.IndexOf(filterGame), filterShown.Count - 1);
+                if (FilterCanDraw) justPanel.Draw(filterShown, Math.Max(0, at));
                 FilterHandOver(-1);
+                if (list.Items.Count == 0 && filterMenu.Labels.Count > 0) FilterDo(filterMenu.OpenAt(true));
                 return;
             }
+            int was = list.SelectedIndex;
             FilterSettle();
-            if (extraRowAt == 0 && list.SelectedIndex < 0 && list.Items.Count > 0) list.SelectedIndex = 0;
+            if (extraRowAt == 0 && list.SelectedIndex < 0 && list.Items.Count > 0) list.SelectedIndex = Math.Min(Math.Max(was, 0), list.Items.Count - 1);
             if (had) ui.BeginInvoke(new Action(() => { if (!list.IsKeyboardFocusWithin && openPanel == null && !detailsOpen && !kbOpen) FocusSelectedCard(); }), DispatcherPriority.Loaded);
         }
 

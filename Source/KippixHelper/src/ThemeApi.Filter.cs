@@ -25,6 +25,7 @@ namespace KippixHelper
         private FilterTopLine filterTop;
         private FilterHints filterHints;
         private TextBlock filterNone;
+        private FrameworkElement filterNoGames;
         private TranslateTransform filterSlide;
         private FilterTextCache filterText;
         private FilterLook filterLook;
@@ -416,6 +417,8 @@ namespace KippixHelper
             var header = libraryHeaderEl;
             if (header == null && LibraryOpen && Application.Current != null) header = UiTools.FindByName(Application.Current.MainWindow, "KX_LibraryHeader");
             if (header != null && header.Opacity != (on ? 1 : 0)) header.Opacity = on ? 1 : 0;
+            if ((filterNoGames == null || !filterNoGames.IsLoaded) && LibraryOpen && Application.Current != null) filterNoGames = UiTools.FindByName(Application.Current.MainWindow, "KX_NoGames");
+            if (filterNoGames != null && filterNoGames.Opacity != (on ? 1 : 0)) filterNoGames.Opacity = on ? 1 : 0;
         }
 
         private void FilterShade()

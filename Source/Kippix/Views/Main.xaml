@@ -1509,7 +1509,7 @@
                                     </Border>
                                 </Grid>
 
-                                <TextBlock Grid.Row="1" Grid.RowSpan="2" FontSize="36" Text="{DynamicResource LOCNoGamesFound}"
+                                <TextBlock x:Name="KX_NoGames" Grid.Row="1" Grid.RowSpan="2" FontSize="36" Text="{DynamicResource LOCNoGamesFound}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource KX_Text}">

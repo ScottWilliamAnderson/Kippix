@@ -208,7 +208,11 @@ namespace KippixHelper
         {
             if (shuffleCardsRegistered) return;
             shuffleCardsRegistered = true;
-            JustifiedPanel.CardPrepared = (item, width) => ShuffleHookCard(item, false, width);
+            JustifiedPanel.CardPrepared = (item, width) =>
+            {
+                ShuffleHookCard(item, false, width);
+                if (justPanel != null && ReferenceEquals(VisualTreeHelper.GetParent(item), justPanel)) JustShadowOff(item);
+            };
             RoutedEventHandler shown = (s, e) =>
             {
                 var item = s as ListBoxItem;

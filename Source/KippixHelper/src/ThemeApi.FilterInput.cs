@@ -41,6 +41,7 @@ namespace KippixHelper
             }
         }
 
+        private static bool FilterInFront { get { var win = Application.Current != null ? Application.Current.MainWindow : null; return win == null || win.IsActive; } }
         private bool FilterMay { get { return !kbOpen && FilterClear; } }
 
         private bool FilterWants(ControllerInput b)
@@ -244,6 +245,7 @@ namespace KippixHelper
             }
             FilterStep(k, false);
             int every = FilterEvery(k);
+            if (every == 0) FilterHeldStop();
             if (every == 0 || !FilterHasPresses || !FilterMay) return;
             filterHeld = k;
             filterHeldBy = by;
@@ -280,7 +282,7 @@ namespace KippixHelper
             try
             {
                 bool told = filterHeld != FilterKey.LB && filterHeld != FilterKey.RB;   // Playnite repeats all but these two: silence means a let-go got lost
-                if (!FilterHasPresses || !FilterMay || !Application.Current.MainWindow.IsActive || (told && FilterMs(filterHeldFrom) > 1300 && FilterMs(filterHeldSeen) > 300)) { FilterHeldStop(); return; }
+                if (!FilterHasPresses || !FilterMay || !FilterInFront || FilterMs(filterHeldFrom) > (told ? 1300 : 5000) && (!told || FilterMs(filterHeldSeen) > 300)) { FilterHeldStop(); return; }
                 if (FilterMs(filterHeldAt) < filterHeldWait) return;
                 filterHeldAt = Stopwatch.GetTimestamp();
                 filterHeldWait = FilterEvery(filterHeld);

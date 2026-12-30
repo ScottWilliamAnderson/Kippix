@@ -895,14 +895,17 @@ namespace KippixHelper
                 for (int i = 0; i < n; i++)
                 {
                     var tile = VisualTreeHelper.GetChild(panel, i) as ListBoxItem;
-                    if (tile == null || tile.Template == null) continue;
-                    var shadow = tile.Template.FindName("KX_TileShadow", tile) as FrameworkElement;
-                    if (shadow == null || justNoShadow.Contains(shadow)) continue;
-                    justNoShadow.Add(shadow);
-                    shadow.Effect = null;
+                    if (tile != null) JustShadowOff(tile);
                 }
             }
             catch (Exception ex) { logger.Warn("Kippix: mosaic: card shadows: " + ex.Message); }
+        }
+
+        private void JustShadowOff(ListBoxItem tile)
+        {
+            var shadow = tile.Template != null ? tile.Template.FindName("KX_TileShadow", tile) as FrameworkElement : null;
+            if (shadow == null || !justNoShadow.Add(shadow)) return;
+            shadow.Effect = null;
         }
 
         private void JustShadowsBack()
