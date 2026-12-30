@@ -208,7 +208,11 @@ namespace KippixHelper
         {
             if (shuffleCardsRegistered) return;
             shuffleCardsRegistered = true;
-            JustifiedPanel.CardPrepared = (item, width) => ShuffleHookCard(item, false, width);
+            JustifiedPanel.CardPrepared = (item, width) =>
+            {
+                ShuffleHookCard(item, false, width);
+                if (justPanel != null && ReferenceEquals(VisualTreeHelper.GetParent(item), justPanel)) JustShadowOff(item);
+            };
             RoutedEventHandler shown = (s, e) =>
             {
                 var item = s as ListBoxItem;
@@ -351,6 +355,7 @@ namespace KippixHelper
             Interlocked.Exchange(ref coversTold, 0);
             var got = coverStore.TakeArrived();
             if (got.Count == 0 || shuffleList == null) return;
+            if (justPanel != null && (justPanel.IsDrawn || justPanel.IsFilling)) justPanel.InvalidateVisual();
             foreach (var card in CardsOf(shuffleList))
             {
                 CardCover c;
@@ -473,7 +478,7 @@ namespace KippixHelper
 
         private void ShuffleCardsSoon()
         {
-            if (shuffleSoon || ui == null) return;
+            if (shuffleSoon || ui == null || (justPanel != null && justPanel.IsDrawn)) return;
             shuffleSoon = true;
             ui.BeginInvoke(new Action(() =>
             {

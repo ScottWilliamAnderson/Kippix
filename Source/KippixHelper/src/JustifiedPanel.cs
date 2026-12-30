@@ -62,6 +62,14 @@ namespace KippixHelper
         private readonly HashSet<UIElement> unseen = new HashSet<UIElement>();   // tiles of rows outside the ones in view
         private readonly HashSet<UIElement> fresh = new HashSet<UIElement>();    // tiles made (or used again) in this layout pass
         private bool aheadQueued, aheadNow, fadeRows, marginsQueued;
+        private double pixels = 1;
+        private int makeLeft = int.MaxValue;   // new tiles this pass may still make: one at a time off the press, or a frame is late
+
+        private IList<object> drawn;                // (the filter menu) not null: the panel paints these covers itself, and the list's item numbers don't apply
+        private int drawnAt = -1, seen = -1;
+        private bool filling, marginsRead;
+        private readonly HashSet<UIElement> stale = new HashSet<UIElement>();
+        private static readonly Brush NoPicture = MakeNoPicture();
 
         private Func<object, double> aspectOf;
         private double rowHeight = 240, edgePadding, bottomRoom;
@@ -80,6 +88,10 @@ namespace KippixHelper
         public bool HoldAhead { get { return holdAhead; } set { bool was = holdAhead; holdAhead = value; if (was && !value) InvalidateMeasure(); } }
         /// <summary>The item the highlight is on, when that isn't the selected one yet (-1: the selected one). Its row is the one kept in view.</summary>
         public int HighlightIndex { get { return highlight; } set { highlight = value; } }
+        internal static Func<object, double, ImageSource> PictureOf;
+        internal static double PictureCorner = 10;
+        public bool IsDrawn { get { return drawn != null; } }
+        public bool IsFilling { get { return filling; } }
         /// <summary>After a layout pass that made new tiles.</summary>
         public event EventHandler ContainersGenerated;
         /// <summary>The tiles' own margins are known (or changed): whoever sized the list from them does it again.</summary>
@@ -110,6 +122,9 @@ namespace KippixHelper
         // The row model
         // =====================================================================
 
+        private int CountOf(ItemsControl owner) { return drawn != null ? drawn.Count : owner != null ? owner.Items.Count : 0; }
+        private object ItemOf(ItemsControl owner, int index) { return drawn != null ? drawn[index] : owner.Items[index]; }
+
         /// <summary>The shapes (or the row height) changed: the rows are worked out again at the next layout.</summary>
         public void InvalidateModel()
         {
@@ -136,7 +151,7 @@ namespace KippixHelper
         /// </summary>
         private void BuildModel(ItemsControl owner, double width)
         {
-            int n = owner != null ? owner.Items.Count : 0;
+            int n = CountOf(owner);
             rows.Clear();
             if (itemX.Length < n) { itemX = new double[n]; itemW = new double[n]; itemRow = new int[n]; }
             modelCount = n;
@@ -146,7 +161,7 @@ namespace KippixHelper
             double w = Math.Max(40, width - edgePadding * 2);
             double inner = RowH - marginY;                    // the picture's height
             var a = new double[n];
-            for (int i = 0; i < n; i++) a[i] = Aspect(owner.Items[i]);
+            for (int i = 0; i < n; i++) a[i] = Aspect(ItemOf(owner, i));
 
             int first = 0;
             while (first < n)
@@ -194,7 +209,7 @@ namespace KippixHelper
             }
             var newExtent = new Size(width, n == 0 ? 0 : rows.Count * RowH + bottomRoom);
             if (newExtent != extent) { extent = newExtent; InvalidateScroll(); }
-            logger.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Kippix: mosaic: row model: {0} items in {1} rows of {2:0}, width {3:0}, {4:0} tall, tile margins {5:0} x {6:0}",
+            if (drawn == null && !filling) logger.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Kippix: mosaic: row model: {0} items in {1} rows of {2:0}, width {3:0}, {4:0} tall, tile margins {5:0} x {6:0}",
                 n, rows.Count, RowH, width, extent.Height, marginX, marginY));
         }
 
@@ -209,7 +224,7 @@ namespace KippixHelper
         {
             var coming = new List<KeyValuePair<object, double>>();
             var owner = Owner;
-            if (owner == null || viewport.Width <= 0) return coming;
+            if (owner == null || viewport.Width <= 0 || drawn != null) return coming;
             if (!modelValid || modelCount != owner.Items.Count) BuildModel(owner, viewport.Width);
             if (rows.Count == 0) return coming;
             int selected = SelectedIndex(owner);
@@ -256,6 +271,158 @@ namespace KippixHelper
             return best;
         }
 
+        private static Brush MakeNoPicture()
+        {
+            var b = new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x29));
+            b.Freeze();
+            return b;
+        }
+
+        internal void Draw(IList<object> games, int at)
+        {
+            if (games == null) return;
+            drawn = games;
+            filling = false;
+            drawnAt = seen = Math.Min(Math.Max(at, 0), games.Count - 1);
+            if (drawnAt <= 0) offset = 0;
+            try { PixelsNow(); } catch (InvalidOperationException) { }
+            trans.BeginAnimation(TranslateTransform.YProperty, null);
+            InvalidateModel();
+        }
+
+        internal void CardsBack()
+        {
+            if (drawn == null) return;
+            drawn = null;
+            drawnAt = seen = -1;
+            filling = true;
+            aheadNow = false;
+            InvalidateModel();
+        }
+
+        internal int FirstInView
+        {
+            get
+            {
+                int on = drawn != null ? drawnAt : highlight >= 0 ? highlight : SelectedIndex(Owner);
+                if (!modelValid) return drawn != null ? seen : on;
+                if (rows.Count == 0) return -1;
+                int r = RowOf(on);
+                return r >= TopRow && r < TopRow + VisibleRows ? on : rows[Math.Min(rows.Count - 1, TopRow)].First;
+            }
+        }
+
+        internal int IndexAt(Point p)
+        {
+            if (!modelValid) return -1;
+            int r = (int)Math.Floor((p.Y + offset) / RowH);
+            if (r < TopRow || r >= Math.Min(rows.Count, TopRow + VisibleRows)) return -1;
+            for (int i = rows[r].First; i < rows[r].First + rows[r].Count; i++)
+                if (p.X >= itemX[i] && p.X < itemX[i] + itemW[i]) return i;
+            return -1;
+        }
+
+        internal bool DropCards(double ms)
+        {
+            if (drawn == null) return true;
+            try
+            {
+                var owner = Owner;
+                var children = InternalChildren;
+                var gen = ItemContainerGenerator;
+                if (owner == null || gen == null) return true;
+                var icg = owner.ItemContainerGenerator;
+                long until = Stopwatch.GetTimestamp() + (long)(ms * Stopwatch.Frequency / 1000);
+                for (int i = children.Count - 1; i >= 0; i--)
+                {
+                    var child = children[i];
+                    if (child.IsKeyboardFocusWithin) continue;
+                    int index = pooled.Remove(child) ? -1 : icg.IndexFromContainer(child);
+                    if (index >= 0)
+                    {
+                        var pos = gen.GeneratorPositionFromIndex(index);
+                        if (pos.Offset == 0) gen.Remove(pos, 1);
+                    }
+                    Forget(child);
+                    RemoveInternalChildRange(i, 1);
+                    if (i > 0 && Stopwatch.GetTimestamp() >= until) return false;
+                }
+            }
+            catch (Exception ex) { logger.Warn("Kippix: mosaic: taking tiles off: " + ex.Message); }
+            return true;
+        }
+
+        private void MeasureDrawn(ItemsControl owner, IItemContainerGenerator gen, UIElementCollection children, double width)
+        {
+            if (!marginsRead && children.Count == 0 && owner.Items.Count > 0) MarginsFromOne(owner, gen, children, width);
+            bool moved = keepAnchorInView;
+            if (!modelValid || Math.Abs(width - modelWidth) > 0.5) { BuildModel(owner, width); moved = true; }
+            if (moved && RowOf(seen) >= 0) offset = seen == drawnAt ? OffsetShowing(seen, offset) : itemRow[seen] * RowH;
+            keepAnchorInView = false;
+            SnapOffset();
+            seen = FirstInView;
+            if (moved) InvalidateVisual();
+        }
+
+        private void MarginsFromOne(ItemsControl owner, IItemContainerGenerator gen, UIElementCollection children, double width)
+        {
+            var games = drawn;
+            drawn = null;
+            try
+            {
+                BuildModel(owner, width);
+                int i = Math.Min(modelCount - 1, Math.Max(0, highlight >= 0 ? highlight : SelectedIndex(owner)));
+                if (Generate(gen, children, i, i)) AfterGenerating(owner, true);
+                ReadTileMargins(children);
+            }
+            finally
+            {
+                drawn = games;
+                modelValid = false;
+            }
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            base.OnRender(dc);
+            if (drawn == null && !filling) return;
+            try { PaintCovers(dc); }
+            catch (Exception ex) { if (failures++ < 5) logger.Error(ex, "Kippix: mosaic: painting failed"); }
+        }
+
+        private double OnPixel(double at) { return Math.Floor(at * pixels + 0.001) / pixels; }   // where WPF puts a card's kept picture
+
+        private void PixelsNow()
+        {
+            var source = PresentationSource.FromVisual(this);
+            if (source == null || source.CompositionTarget == null || source.RootVisual == null) return;
+            double wide = TransformToAncestor(source.RootVisual).TransformBounds(new Rect(0, 0, 100, 100)).Width / 100 * source.CompositionTarget.TransformToDevice.M11;
+            if (wide > 0.1) pixels = wide;
+        }
+
+        private void PaintCovers(DrawingContext dc)
+        {
+            var owner = Owner;
+            if (owner == null || !modelValid || rows.Count == 0) return;
+            var icg = owner.ItemContainerGenerator;
+            int r0 = Math.Min(rows.Count - 1, TopRow), r1 = Math.Min(rows.Count - 1, r0 + VisibleRows - 1);
+            for (int i = rows[r0].First; i < rows[r1].First + rows[r1].Count; i++)
+            {
+                if (drawn == null && !Missing(icg, i)) continue;
+                var at = new Rect(OnPixel(itemX[i] + marginX / 2), OnPixel(itemRow[i] * RowH - offset + marginY / 2), Math.Max(1, itemW[i] - marginX), Math.Max(1, RowH - marginY));
+                ImageSource pic = null;
+                var f = PictureOf;
+                if (f != null) try { pic = f(ItemOf(owner, i), itemW[i]); } catch (Exception) { }
+                if (pic == null || !(pic.Width > 0) || !(pic.Height > 0)) { dc.DrawRoundedRectangle(NoPicture, null, at, PictureCorner, PictureCorner); continue; }
+                double k = Math.Max(at.Width / pic.Width, at.Height / pic.Height), w = pic.Width * k, h = pic.Height * k;
+                var clip = new RectangleGeometry(at, PictureCorner, PictureCorner);
+                clip.Freeze();
+                dc.PushClip(clip);
+                dc.DrawImage(pic, new Rect(at.X + (at.Width - w) / 2, at.Y + (at.Height - h) / 2, w, h));
+                dc.Pop();
+            }
+        }
+
         // =====================================================================
         // Layout
         // =====================================================================
@@ -289,14 +456,18 @@ namespace KippixHelper
             if (gen == null) return;
             if (size != viewport) { viewport = size; keepAnchorInView = true; InvalidateScroll(); }
             var icg = owner.ItemContainerGenerator;
-            if (resetPending) { DropPooled(children); unseen.Clear(); fresh.Clear(); }             // (a new set of games: the generator has forgotten the tiles it had been given back)
-            DropDeadChildren(children, icg);
+            if (resetPending) { DropPooled(children); unseen.Clear(); fresh.Clear(); stale.Clear(); }             // (a new set of games: the generator has forgotten the tiles it had been given back)
+            if (drawn == null) DropDeadChildren(children, icg);
             SeedMargins();
-            ReadTileMargins(children);
+            if (ReadTileMargins(children) && drawn != null) modelValid = false;
+            if (drawn != null) { MeasureDrawn(owner, gen, children, size.Width); return; }
 
             int n = owner.Items.Count;
-            bool rebuilt = false;
+            bool rebuilt = false, fill = filling;
             if (!modelValid || n != modelCount || Math.Abs(size.Width - modelWidth) > 0.5) { BuildModel(owner, size.Width); rebuilt = true; }
+            if (rebuilt && fill)
+                for (int i = 0; i < children.Count; i++)
+                    if (!pooled.Contains(children[i])) stale.Add(children[i]);
 
             int selected = SelectedIndex(owner);
             if (highlight >= n) highlight = -1;
@@ -314,20 +485,29 @@ namespace KippixHelper
 
             bool made = false;
             int keepFirst = -1, keepLast = -1;
+            makeLeft = aheadNow ? 1 : int.MaxValue;
+            long stop = fill && aheadNow ? Stopwatch.GetTimestamp() + (long)(AheadMsSliding * Stopwatch.Frequency / 1000) : 0;
+            if (fill) { filling = false; InvalidateVisual(); }
             if (n > 0 && rows.Count > 0)
             {
                 // the rows in view: made now
                 int r0 = Math.Min(rows.Count - 1, TopRow), r1 = Math.Min(rows.Count - 1, r0 + VisibleRows - 1);
-                made |= Generate(gen, children, rows[r0].First, rows[r1].First + rows[r1].Count - 1);
+                if (fill) for (int r = r0; r <= r1; r++) made |= MakeMissing(gen, icg, children, rows[r], stop);
+                else made |= Generate(gen, children, rows[r0].First, rows[r1].First + rows[r1].Count - 1);
                 // the selected game's tile and the highlighted one are always there (the highlight goes to them, wherever the list is scrolled to)
-                if (selected >= 0 && selected < n && icg.ContainerFromIndex(selected) == null) made |= Generate(gen, children, selected, selected);
-                if (highlight >= 0 && highlight < n && icg.ContainerFromIndex(highlight) == null) made |= Generate(gen, children, highlight, highlight);
+                if (selected >= 0 && selected < n && Missing(icg, selected) && (!fill || highlight < 0 || (makeLeft > 0 && Stopwatch.GetTimestamp() < stop)) && Generate(gen, children, selected, selected)) { made = true; makeLeft--; }
+                if (highlight >= 0 && highlight < n && Missing(icg, highlight)) made |= Generate(gen, children, highlight, highlight);
+                if (fill)
+                {
+                    filling = selected >= 0 && selected < n && Missing(icg, selected);
+                    for (int i = rows[r0].First; i < rows[r1].First + rows[r1].Count && !filling; i++) filling = Missing(icg, i);
+                }
                 // two rows either side: kept, and made a few tiles at a time when there's nothing else to do (the nearest first),
                 // so a row is already there when it scrolls in
                 int b0 = Math.Max(0, r0 - BufferRows), b1 = Math.Min(rows.Count - 1, r1 + BufferRows), forward = lastMove < 0 ? -1 : 1;
                 keepFirst = rows[b0].First;
                 keepLast = rows[b1].First + rows[b1].Count - 1;
-                if (aheadNow)
+                if (aheadNow && !fill)
                 {
                     long until = Stopwatch.GetTimestamp() + (long)((Stopwatch.GetTimestamp() < slideEnds ? AheadMsSliding : AheadMs) * Stopwatch.Frequency / 1000);
                     foreach (int way in new[] { forward, -forward })
@@ -339,7 +519,7 @@ namespace KippixHelper
                 }
                 aheadNow = false;
                 bool missing = false;
-                for (int i = keepFirst; i <= keepLast && !missing; i++) missing = icg.ContainerFromIndex(i) == null;
+                for (int i = keepFirst; i <= keepLast && !missing; i++) missing = Missing(icg, i);
                 if (missing) QueueAhead();
             }
 
@@ -353,20 +533,23 @@ namespace KippixHelper
                 int index = icg.IndexFromContainer(child);
                 if (index < 0) { Forget(child); RemoveInternalChildRange(i, 1); continue; }
                 if ((index >= keepFirst && index <= keepLast) || index == selected || index == highlight || child.IsKeyboardFocusWithin) continue;
+                if (fill && Stopwatch.GetTimestamp() >= stop) { filling = true; break; }
                 var pos = gen.GeneratorPositionFromIndex(index);
                 if (pos.Offset != 0) { Forget(child); RemoveInternalChildRange(i, 1); continue; }
                 if (recycling != null) { recycling.Recycle(pos, 1); pooled.Add(child); }
                 else { gen.Remove(pos, 1); Forget(child); RemoveInternalChildRange(i, 1); }
             }
 
+            if (filling) QueueAhead();
+
             // (new rows: the tiles already there take their new sizes)
-            if (rebuilt)
+            if (rebuilt && !fill)
                 for (int i = 0; i < children.Count; i++)
                 {
                     var child = children[i];
                     if (pooled.Contains(child)) continue;
                     int index = icg.IndexFromContainer(child);
-                    if (index >= 0 && index < modelCount) child.Measure(new Size(itemW[index], RowH));
+                    if (index >= 0 && index < modelCount) MeasureTile(child, index);
                 }
 
             // (the first tiles ever made tell us their margins: if that changes the rows, once more before anything is drawn)
@@ -377,7 +560,7 @@ namespace KippixHelper
 
         private void QueueAhead()
         {
-            if (aheadQueued || holdAhead) return;
+            if (aheadQueued || (holdAhead && !filling)) return;
             aheadQueued = true;
             // below ContextIdle (3), so async cover bindings land before off-screen buffer rows
             Dispatcher.BeginInvoke(new Action(() =>
@@ -385,16 +568,28 @@ namespace KippixHelper
                 aheadQueued = false;
                 aheadNow = true;
                 InvalidateMeasure();
-            }), DispatcherPriority.ApplicationIdle);
+            }), filling ? DispatcherPriority.Background : DispatcherPriority.ApplicationIdle);
         }
 
         /// <summary>Makes the tiles of a row that aren't there yet, while there's time.</summary>
         private bool MakeMissing(IItemContainerGenerator gen, ItemContainerGenerator icg, UIElementCollection children, Row row, long until)
         {
             bool made = false;
-            for (int i = row.First; i < row.First + row.Count && Stopwatch.GetTimestamp() < until; i++)
-                if (icg.ContainerFromIndex(i) == null) made |= Generate(gen, children, i, i);
+            for (int i = row.First; i < row.First + row.Count && makeLeft > 0 && Stopwatch.GetTimestamp() < until; i++)
+                if (Missing(icg, i) && Generate(gen, children, i, i)) { made = true; makeLeft--; }
             return made;
+        }
+
+        private bool Missing(ItemContainerGenerator icg, int index)
+        {
+            var c = icg.ContainerFromIndex(index) as UIElement;
+            return c == null || stale.Contains(c);
+        }
+
+        private void MeasureTile(UIElement child, int index)
+        {
+            child.Measure(new Size(itemW[index], RowH));
+            if (stale.Remove(child)) fresh.Add(child);
         }
 
         private bool Generate(IItemContainerGenerator gen, UIElementCollection children, int from, int to)
@@ -409,7 +604,8 @@ namespace KippixHelper
                     var child = gen.GenerateNext(out isNew) as UIElement;
                     if (child == null) continue;
                     bool again = pooled.Remove(child);          // one given back earlier: still on the panel
-                    if (isNew || again || !children.Contains(child))
+                    bool placed = isNew || again || !children.Contains(child);   // (DropCards takes tiles off that the generator still has)
+                    if (placed)
                     {
                         if (!again) AddInternalChild(child);
                         gen.PrepareItemContainer(child);
@@ -417,8 +613,8 @@ namespace KippixHelper
                         made = true;
                         if (Perf) PerfMade++;
                     }
-                    child.Measure(new Size(itemW[i], RowH));
-                    if (isNew || again)
+                    MeasureTile(child, i);
+                    if (placed)
                     {
                         var prep = CardPrepared;
                         var lbi = child as ListBoxItem;
@@ -433,6 +629,7 @@ namespace KippixHelper
         {
             unseen.Remove(child);
             fresh.Remove(child);
+            stale.Remove(child);
         }
 
         /// <summary>Tiles the generator has let go of (their game left the list) are taken off the panel.</summary>
@@ -463,7 +660,7 @@ namespace KippixHelper
             if (owner == null) return;
             marginsKey = owner.Name ?? "";
             Size known;
-            if (marginsKey.Length > 0 && knownMargins.TryGetValue(marginsKey, out known)) { marginX = known.Width; marginY = known.Height; }
+            if (marginsKey.Length > 0 && knownMargins.TryGetValue(marginsKey, out known)) { marginX = known.Width; marginY = known.Height; marginsRead = true; }
         }
 
         /// <summary>The margin the tile's template keeps round the picture (Playnite's item spacing). True when it's not what the rows were worked out with.</summary>
@@ -477,6 +674,7 @@ namespace KippixHelper
                 if (inner == null) continue;
                 var m = inner.Margin;
                 double mx = Math.Max(0, m.Left + m.Right), my = Math.Max(0, m.Top + m.Bottom);
+                marginsRead = true;
                 if (Math.Abs(mx - marginX) < 0.5 && Math.Abs(my - marginY) < 0.5) return false;
                 marginX = mx;
                 marginY = my;
@@ -517,7 +715,7 @@ namespace KippixHelper
                 {
                     if (made) { var h = ContainersGenerated; if (h != null) h(this, EventArgs.Empty); }
                     var list = owner as Selector;
-                    if (list == null || !ReferenceEquals(Owner, owner)) return;
+                    if (list == null || !ReferenceEquals(Owner, owner) || drawn != null) return;
                     var focused = Keyboard.FocusedElement;
                     // (the highlight was on a tile that's gone: it's nowhere, on the window, or still on that tile, off the screen)
                     var fv = focused as Visual;
@@ -546,7 +744,7 @@ namespace KippixHelper
                 for (int i = 0; i < children.Count; i++)
                 {
                     var child = children[i];
-                    int index = pooled.Contains(child) ? -1 : icg.IndexFromContainer(child);
+                    int index = drawn != null || pooled.Contains(child) || stale.Contains(child) ? -1 : icg.IndexFromContainer(child);
                     // (the rows as last worked out, even if they're about to be worked out again: nothing jumps in between)
                     if (index < 0 || index >= modelCount || itemRow[index] >= rows.Count) { child.Arrange(new Rect(0, -10000, child.DesiredSize.Width, child.DesiredSize.Height)); continue; }
                     int r = itemRow[index];
@@ -573,7 +771,7 @@ namespace KippixHelper
         {
             // (the generator has already let go of the tiles of games that left; they come off the panel at the next layout,
             // which WPF asks for after this. Reset: WPF has cleared the panel itself)
-            modelValid = false;
+            if (drawn == null) modelValid = false;
             highlight = -1;
             switch (args.Action)
             {
@@ -662,6 +860,7 @@ namespace KippixHelper
         /// <summary>Scrolls just far enough for the item's row to be in view.</summary>
         public void ScrollToIndex(int index, int pages = 0)
         {
+            if (drawn != null) return;
             if (!modelValid) { keepAnchorInView = true; InvalidateMeasure(); return; }
             SetVerticalOffset(OffsetShowing(index, Snapped(offset + pages * VisibleRows * RowH)));
         }
@@ -676,6 +875,7 @@ namespace KippixHelper
             if (Math.Abs(moved) < 0.01) return;
             offset = v;
             lastMove = moved;
+            if (drawn != null) { seen = FirstInView; InvalidateVisual(); }
             InvalidateScroll();
             InvalidateMeasure();
             long now = Stopwatch.GetTimestamp();
@@ -684,7 +884,7 @@ namespace KippixHelper
             // the tiles are put at their new places at once; the panel is drawn where it was and slides the rest of the way.
             // One step eases to a stop; a run of them (a held button) moves at the pace the steps come, so it scrolls steadily.
             // (A jump further than the rows kept made has nothing to slide past: it's just there.)
-            if (SmoothScroll && Math.Abs(moved) <= RowH * BufferRows + 1)
+            if (SmoothScroll && drawn == null && Math.Abs(moved) <= RowH * BufferRows + 1)
             {
                 double full = 180 + 60 * (Math.Round(Math.Abs(moved) / RowH) - 1), length = since < 260 ? Math.Max(90, Math.Min(full, since)) : full;
                 bool run = length < full;

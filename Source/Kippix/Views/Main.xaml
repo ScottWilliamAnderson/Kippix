@@ -1509,7 +1509,7 @@
                                     </Border>
                                 </Grid>
 
-                                <TextBlock Grid.Row="1" Grid.RowSpan="2" FontSize="36" Text="{DynamicResource LOCNoGamesFound}"
+                                <TextBlock x:Name="KX_NoGames" Grid.Row="1" Grid.RowSpan="2" FontSize="36" Text="{DynamicResource LOCNoGamesFound}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource KX_Text}">
@@ -8051,7 +8051,8 @@
                                 </Grid.Resources>
                                 <StackPanel>
                                     <!-- what it's for, and what's typed -->
-                                    <Border Width="1548" HorizontalAlignment="Center" Margin="0,0,0,16" CornerRadius="24" Background="#F20B0D14" Padding="24,16,24,24">
+                                    <Border Width="1548" HorizontalAlignment="Center" Margin="0,0,0,16" CornerRadius="24" Background="#F20B0D14" Padding="24,16,24,24"
+                                            Visibility="{PluginSettings Plugin=Kippix, Path=KbBoxShown, FallbackValue=Visible}">
                                         <StackPanel>
                                             <TextBlock Text="{PluginSettings Plugin=Kippix, Path=KeyboardTitle}" Foreground="#FFA0A6BA" FontSize="20" TextWrapping="Wrap" Margin="4,0,0,12" />
                                             <Border Height="88" CornerRadius="20" Background="#FF161A26" BorderBrush="{DynamicResource KX_ThemeBrush}" BorderThickness="2">

@@ -20,7 +20,7 @@ namespace KippixHelper
         private static readonly SortOrder[] SortShowOrders = { SortOrder.Name, SortOrder.LastActivity, SortOrder.Playtime, SortOrder.UserScore, SortOrder.ReleaseDate, SortOrder.Added };
 
         /// <summary>The top bar's "Installed only" mark.</summary>
-        public bool InstalledOnlyOn { get { return settings.InstalledOnly; } }
+        public bool InstalledOnlyOn { get { return settings.InstalledOnly && !FilterMine; } }
 
         private void OpenSortShow()
         {
@@ -71,6 +71,18 @@ namespace KippixHelper
                 Sub = Loc("LOC_KX_OneTilePerGameSub", "A game you have more than once shows once: the installed copy, else the one you played last"),
                 Command = new RelayCommand(_ => SetOneTilePerGame(!settings.OneTilePerGame))
             });
+            if (FilterMine)
+            {
+                if (settings.SortShuffle)
+                    rows.Add(new PickRow
+                    {
+                        Key = "sort:shuffle", Icon = "refresh", IsSwitch = true, IsSelected = true, Text = Loc("LOC_KX_SortShuffle", "Shuffle"),
+                        Sub = Loc("LOC_KX_SortShuffleSub", "A random order, new each time Playnite starts"),
+                        Command = new RelayCommand(_ => { SortShuffleOff(); PlaySound("move"); GRowsAgain("installedonly"); })
+                    });
+                rows.Add(new PickRow { IsInfo = true, Icon = "info", Text = Loc("LOC_KX_FltSortShow", "LB / RB: sort and filter the games") });
+                return;
+            }
             rows.Add(new PickRow { IsHeader = true, Text = Loc("LOC_KX_SortShowSort", "SORT BY") });
             SortOrder now = SortOrder.Name;
             bool down = false;
@@ -146,7 +158,7 @@ namespace KippixHelper
             PlaySound("move");
             Notify("InstalledOnlyOn");
             InstalledOnlyHook();
-            ApplyListFilter(true);
+            if (!FilterInstalled(on)) ApplyListFilter(true);
             GRowsAgain("installedonly");
         }
 

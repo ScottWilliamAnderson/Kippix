@@ -240,6 +240,7 @@ namespace KippixHelper
                 ownedNow = null;   // (the last person's Steam games and dates never filter the new one, even for a moment)
                 profileLastPlayed = new Dictionary<string, DateTime>();
                 profileNow = p;
+                filterEngine = filterBuilt = null;
                 profilePicture = null;
                 profilePictureTried = false;
                 LoadProfileExtras(p);
@@ -247,6 +248,7 @@ namespace KippixHelper
                 NotifyProfile();
                 NotifyProfiles();
                 ApplyListFilter(true);
+                FilterBuildSoon();
                 try { RebuildExtraRowsSoon(); } catch (Exception) { }
                 try { if (IsBoardMode) BoardRefreshSoon(); } catch (Exception) { }
                 storeRowsAt = DateTime.MinValue;
@@ -535,7 +537,7 @@ namespace KippixHelper
             {
                 var view = HomeListView();
                 if (view == null) return;
-                bool want = ProfileFilterActive || slotsAlwaysShow || folderFilter != null || settings.InstalledOnly || settings.OneTilePerGame || appsCatId != Guid.Empty;
+                bool want = ProfileFilterActive || slotsAlwaysShow || folderFilter != null || settings.InstalledOnly || settings.OneTilePerGame || appsCatId != Guid.Empty || FilterMine;
                 if (!ReferenceEquals(view, listFilterView))
                 {
                     listFilterView = view; listWrapFilter = null; listOrigFilter = null; CopyListSeen(view);
@@ -564,22 +566,24 @@ namespace KippixHelper
                             // hidden games, the profile's limits and the folder's Installed choice are already left out of them). Playnite's
                             // own filter isn't touched: it applies again as it was once Folder is no longer chosen.
                             if (inFolder != null) return inFolder.Contains(id);
+                            if (FilterTable) return filterPlaces.Has(o);
                             // the Apps row (ThemeApi.AppsRow.cs): its apps aren't in the games row
                             if (appsCatId != Guid.Empty && !appsInGames && IsAppsRowGame(FolderEntryGame(o))) return false;
                             // Installed only (Sort and show): on top of Playnite's filter, whichever saved filter is on
                             if (settings.InstalledOnly) { var game = FolderEntryGame(o); if (game != null && !game.IsInstalled) return false; }
                             var pin = pins && id != Guid.Empty ? pinsById.Find(settings.SlotPins, id) : null;
                             if (pin != null && pin.Slot > 0) return true;
+                            if (FilterMine) { var mine = FolderEntryGame(o); return mine != null && !mine.Hidden; }
                         }
                         catch (Exception) { }
                         return orig == null || orig(o);
                     };
                     // One tile per game (ThemeApi.Copies.cs): of the copies that pass all of the above, only the best one
-                    listWrapFilter = o => rest(o) && !CopyBehindInList(o, rest);
+                    listWrapFilter = o => rest(o) && (FilterTable || !CopyBehindInList(o, rest));
                     view.Filter = listWrapFilter;   // (setting it refreshes the list)
                     return;
                 }
-                if (refresh) view.Refresh();
+                if (refresh) { filterStale = true; if (!FilterTable || ProfileFilterActive) view.Refresh(); }
             }
             catch (Exception ex) { logger.Warn("Kippix: profile filter: " + ex.Message); }
         }

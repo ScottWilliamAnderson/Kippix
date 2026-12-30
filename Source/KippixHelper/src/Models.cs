@@ -420,6 +420,7 @@ namespace KippixHelper
         public bool HoldAFreeMove = true;          // hold A on the games or the game page: Free move
         public bool GuideGoesHome = true;
         public bool GuideBar = true;
+        public bool LibraryFilter = true;
         public bool HomeProgress = true;             // (0.99.48) story progress under the home screen's game info (ThemeApi.StoryProgress.cs)                 // (0.99.46) the Guide button brings up the quick bar (ThemeApi.GuideBar.cs)
         public List<string> GuideBarItems;           // (0.99.46) its items, in order (null: GuideBarDefault)
         public int HomeButton = 0;                 // which goes home: 0 the Guide button, 1 Select (View) + Start together          // the Guide (home) button goes to the home screen (not while a game runs)              // 0.33 made the left the default: moved once for settings saved before

@@ -196,8 +196,9 @@ namespace KippixHelper
         private void CopyListSeen(ListCollectionView view)
         {
             copyEntries = null;
+            filterEntries = null;
             var src = view != null ? view.SourceCollection as System.Collections.Specialized.INotifyCollectionChanged : null;
-            if (src != null) src.CollectionChanged += (s, e) => { copyEntries = null; };
+            if (src != null) src.CollectionChanged += (s, e) => { copyEntries = null; filterEntries = null; };
         }
 
         // ---------------- keeping up with the library ----------------

@@ -86,7 +86,7 @@ namespace KippixHelper
                 if (padEventType == null) padEventType = e.GetType();
                 if (!ReferenceEquals(e, remapRaised) && lookFullscreen) PadFailsafe(button, !IsPadRelease(e));   // (1.0.5) L3 + R3 held: controller buttons reset
                 if (!lookFullscreen || !InMainWindow(sender)) return;
-                if (justPending != null) JustCommitUnlessMove(e);   // the mosaic: anything but a move acts on the highlighted game
+                if (justPending != null && !FilterWants(button)) JustCommitUnlessMove(e);   // the mosaic: anything but a move acts on the highlighted game
 
                 // Controller buttons: waiting for "press a button" takes every button
                 if (PadCaptureKey(e, button, true)) return;
@@ -107,6 +107,7 @@ namespace KippixHelper
                 if (kbOpen) { padHandled = e; KeyboardKey(e); return; }   // A still presses the highlighted key
                 // an action moved onto this button (or away from it): sent on as the button it stands for here, or nothing
                 if (!raised && RemapDown(e, button)) return;
+                if (FilterPad(e, button, pressed)) { e.Handled = true; padHandled = e; return; }
 
                 // (0.99.15) moving on the home screen: the background change speed goes on again first (another add-on resets it)
                 if (pressed && openPanel == null && (button == ControllerInput.DPadUp || button == ControllerInput.DPadDown || button == ControllerInput.DPadLeft || button == ControllerInput.DPadRight
@@ -271,6 +272,7 @@ namespace KippixHelper
                 if (galleryEditOpen) { e.Handled = true; return; }   // (0.99.59)
                 if (kbOpen) { e.Handled = true; return; }
                 if (!raised && RemapUp(e, button)) return;   // the release of a moved button follows its press
+                if (FilterPadUp(button)) { e.Handled = true; return; }
                 if ((button == ControllerInput.Back || button == ControllerInput.Start) && settings.GuideGoesHome && settings.HomeButton == 1 && !gameRunningNow && openPanel != "browser") { e.Handled = true; return; }   // played back whole
                 if (StartViewKey(button, false)) { e.Handled = true; return; }   // (1.0.4) the let-go of a Menu / View press Kippix took
                 if (button == ControllerInput.B && descReaderOpen) { DescReaderKey(e); e.Handled = true; return; }
@@ -293,6 +295,7 @@ namespace KippixHelper
             if (MediaTileHoldApplies()) return true;   // (1.1.0) Media: hold A on a tile to move it (ThemeApi.MediaTiles.cs)
             if (GalleryHoldApplies()) return true;   // (0.99.54) the gallery: hold A on a photo or video to pick several
             if (openPanel == null && !confirmOpen && !freeMove && !IsMasterMoving && !descReaderOpen && !detailsOpen && HeldPinTile() != null) return true;   // a pinned game: hold A offers Unpin (ThemeApi.PinHold.cs; as its More menu does)
+            if (FilterMenuOpen && !detailsOpen) return false;
             if (SettingsLockedNow) return false;   // Profiles: a profile whose settings are locked can't edit by holding A
             if (openPanel == null && !confirmOpen && !freeMove && !IsMasterMoving && !descReaderOpen && !detailsOpen && IsBoardMode && BoardHasFocus()) return !boardEditing;   // the Board: hold A on a card to edit the board
             if (!settings.HoldAFreeMove || openPanel != null || confirmOpen || freeMove || IsMasterMoving || descReaderOpen) return false;

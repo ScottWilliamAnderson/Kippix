@@ -73,7 +73,12 @@ namespace KippixHelper
             };
         }
 
-        private string PadActionName(PadAction a) { return Loc(a.NameKey, a.NameText); }
+        private string PadActionName(PadAction a)
+        {
+            if (FilterOn && a.Id == "home.prevfilter") return Loc("LOC_KX_FltPadPrev", "Filter menu; in it, the previous category");
+            if (FilterOn && a.Id == "home.nextfilter") return Loc("LOC_KX_FltPadNext", "Filter menu; in it, the next category");
+            return Loc(a.NameKey, a.NameText);
+        }
 
         internal static string PadButtonName(ControllerInput b)
         {
@@ -316,6 +321,18 @@ namespace KippixHelper
                     rows.Add(new PickRow { Key = "homeback", Icon = "reply", Text = string.Format(Loc("LOC_KX_HomeBack", "B on the home screen: {0}"), HomeBackText),
                                            Sub = Loc("LOC_KX_HomeBackSub", "Where B (or Esc) takes the highlight: the very first game, the top bar, or nowhere"),
                                            Command = new RelayCommand(_ => { CycleHomeBack(); GRowsAgain("homeback"); }) });
+                if (ctx == "home")
+                    rows.Add(new PickRow { Key = "libraryfilter", Icon = "controller", Text = string.Format(Loc("LOC_KX_FltSetting", "LB / RB on the games: {0}"), settings.LibraryFilter ? Loc("LOC_KX_FltSettingMenu", "filter menu") : Loc("LOC_KX_FltSettingSaved", "saved filters")),
+                                           Sub = Loc("LOC_KX_FltSettingSub", "Kippix's own menu with tags, genres, years and sort order, or the next saved filter. In Row, Grid and List"),
+                                           Command = new RelayCommand(_ =>
+                                           {
+                                               settings.LibraryFilter = !settings.LibraryFilter;
+                                               SaveSettings();
+                                               PlaySound("move");
+                                               FilterSwitched();
+                                               ApplyCardLayoutSoon();
+                                               GRowsAgain("libraryfilter");
+                                           }) });
                 if (ctx == "hold")
                 {
                     string which = !settings.GuideGoesHome ? Loc("LOC_KX_Off", "Off") : settings.HomeButton == 1 ? Loc("LOC_KX_ButtonSelectStart", "Select + Start") : Loc("LOC_KX_ButtonGuide", "Guide");

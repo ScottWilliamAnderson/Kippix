@@ -98,7 +98,7 @@ namespace KippixHelper
 
                 Fade(MasterFind(win, "KX_TopLeft"), hide ? 0 : 1);
                 LibraryHeaderPlace();   // the library view's header: over the profile's corner while that's away, beside it otherwise
-                Fade(MasterFind(win, "KX_TopShade"), hide ? 0 : 1);
+                Fade(MasterFind(win, "KX_TopShade"), hide && !FilterShadeOn ? 0 : 1);
                 // right side: hidden parts also fold away, so whatever stays slides together to the right edge
                 FoldAway(MasterFind(win, "PART_ButtonNotifications"), hide, settings.ShortcutsVertical);
                 FoldAway(MasterFind(win, "PART_ButtonProgramUpdate"), hide, settings.ShortcutsVertical);

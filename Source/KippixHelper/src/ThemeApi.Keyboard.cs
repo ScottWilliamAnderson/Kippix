@@ -66,8 +66,13 @@ namespace KippixHelper
             }
         }
 
+        private string kbKeysFor;
+
         private void BuildKbKeys()
         {
+            string keys = kbV2 + "|" + kbShift + "|" + kbSymbols + "|" + KbIsSearch + "|" + Loc("LOC_KX_KeySpace", "Space");
+            if (KbKeyRows.Count > 0 && keys == kbKeysFor) return;
+            kbKeysFor = keys;
             KbKeyRows.Clear();
             if (kbV2) { BuildKbKeysV2(); return; }
             foreach (string row in new[] { "1234567890", "qwertyuiop", "asdfghjkl'", KbRow4 })
@@ -178,7 +183,7 @@ namespace KippixHelper
 
         private void NotifyKeyboard()
         {
-            foreach (string n in new[] { "IsKeyboardOpen", "KeyboardTitle", "KbKeyRows", "KbDesign2", "KbStartHint", "KeyboardTextBefore", "KeyboardTextAfter" }) Notify(n);
+            foreach (string n in new[] { "IsKeyboardOpen", "KeyboardTitle", "KbKeyRows", "KbDesign2", "KbStartHint", "KeyboardTextBefore", "KeyboardTextAfter", "KbBoxShown" }) Notify(n);
             CaretWake();
         }
 
@@ -206,7 +211,7 @@ namespace KippixHelper
 
         private void PressKbKey(string key)
         {
-            if (!kbOpen) return;
+            if (!kbOpen || (!KbBoxShown && (key == "left" || key == "right"))) return;
             switch (key)
             {
                 case "space": { int at = Math.Min(kbCaret, kbText.Length); if (at > 0 && kbText[at - 1] != ' ') KbInsert(" "); } break;

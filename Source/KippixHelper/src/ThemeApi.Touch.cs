@@ -142,6 +142,7 @@ namespace KippixHelper
                 var p = e.GetTouchPoint(w).Position;
                 double dx = p.X - touchStart.X, dy = p.Y - touchStart.Y;
                 if (!touchMoved && Math.Sqrt(dx * dx + dy * dy) > 16 * k) { touchMoved = true; if (touchHoldTimer != null) touchHoldTimer.Stop(); }
+                if (touchMoved && !touchEdge && FilterDrag(touchStart, dy)) return;
                 if (!touchMoved || touchEdge || touchScroller == null) return;
                 // the list under the finger follows it
                 if (Math.Abs(dy) >= Math.Abs(dx) && touchScroller.ScrollableHeight > 0)
@@ -228,8 +229,10 @@ namespace KippixHelper
 
         private void TouchTap(DependencyObject hit)
         {
+            if (FilterTap(touchStart)) return;
             var el = TouchTarget(hit);
             if (el == null || !el.IsVisible || !el.IsEnabled || IsGamePage(el)) return;   // the page can take the highlight, and nothing leads back out of it
+            FilterTouchOther(el);
             bool wasFocused = el.IsKeyboardFocusWithin;
             if (!el.IsKeyboardFocused) Keyboard.Focus(el);
             var li = el as ListBoxItem;
@@ -253,6 +256,7 @@ namespace KippixHelper
 
         private void TouchLongPress(DependencyObject hit)
         {
+            if (FilterLongPress(touchStart)) return;
             var el = TouchTarget(hit);
             if (el == null) return;
             if (IsGamePage(el))
@@ -260,6 +264,7 @@ namespace KippixHelper
                 if (openPanel == null && !descReaderOpen && !confirmOpen) OpenPartSettingsFromGame(null);
                 return;
             }
+            FilterTouchOther(el);
             if (!el.IsKeyboardFocused) Keyboard.Focus(el);
             var li = el as ListBoxItem;
             if (li != null && !li.IsSelected) li.IsSelected = true;

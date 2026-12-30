@@ -298,6 +298,7 @@ namespace KippixHelper
 
         private void FocusSelectedCard()
         {
+            if (FilterKeepsFocus()) return;
             if (IsBoardMode && FocusBoard()) return;   // the Board has the games
             if (CarouselBackToItem()) return;           // Row's carousel highlighting a tile: back on that tile
             var list = UiTools.FindByName(Application.Current.MainWindow, "PART_ListGameItems") as ListBox;
