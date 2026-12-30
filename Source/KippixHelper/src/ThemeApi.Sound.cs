@@ -489,12 +489,25 @@ namespace KippixHelper
                     pnMusicPause = at.GetMethod("PauseMusic", Type.EmptyTypes);
                     pnMusicResume = at.GetMethod("ResumeMusic", Type.EmptyTypes);
                     if (pnMusicPlaying != null && pnMusicPaused != null && pnMusicPause != null && pnMusicResume != null) playniteAudio = audio;
+                    DropSilentSounds(app.GetType());
                     break;
                 }
             }
             catch (Exception ex) { logger.Warn("Kippix: Playnite's music can't be reached: " + ex.Message); }
             if (playniteAudio == null) logger.Info("Kippix: Playnite's audio engine wasn't found: its own music is left alone");
             return playniteAudio != null;
+        }
+
+        // the theme's own files for these are silent, but Playnite holds the highlight up for 70 to 90 ms to open the sound device for them
+        private void DropSilentSounds(Type app)
+        {
+            string theme = api.ApplicationSettings.FullscreenTheme ?? "";
+            if (!IsFullscreen || !theme.StartsWith("Kippix_", StringComparison.OrdinalIgnoreCase)) return;
+            foreach (string name in new[] { "NavigateSound", "ActivateSound" })
+            {
+                var sound = app.GetProperty(name, BindingFlags.Public | BindingFlags.Static);
+                if (sound != null && sound.PropertyType == typeof(IntPtr) && sound.GetSetMethod(true) != null) sound.SetValue(null, IntPtr.Zero, null);
+            }
         }
 
         /// <summary>
