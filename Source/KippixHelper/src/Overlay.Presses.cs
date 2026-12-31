@@ -65,7 +65,7 @@ namespace KippixOverlay
         private bool Pulled(int which, int at, bool was)
         {
             turn[which] = was ? Math.Max(turn[which], at) : Math.Min(turn[which], at);
-            bool on = was ? at > 30 && at > turn[which] - 60 : at > 40 && at >= turn[which] + 30;
+            bool on = was ? at > 30 && at > turn[which] - Math.Min(60, turn[which] / 2) : at > 40 && at >= turn[which] + 30;
             if (on != was) turn[which] = at;
             return on;
         }
@@ -130,7 +130,7 @@ namespace KippixOverlay
         internal static string Line(Session s, DateTime ended)
         {
             if (s == null || s.Ticks < ShortestSession) return null;
-            bool used = s.Counts.Any(x => x > 0);
+            bool used = s.Counts.Where((x, i) => i >= Buttons || ButtonNames[i] != null).Any(x => x > 0);
             var line = new Dictionary<string, object>
             {
                 { "game", s.Id.ToString() }, { "name", s.Name }, { "ended", ended.ToString("yyyy-MM-ddTHH:mm") }, { "minutes", Minutes(s.Ticks) },

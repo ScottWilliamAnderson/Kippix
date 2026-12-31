@@ -317,7 +317,7 @@ namespace KippixOverlay
                 {
                     // a game whose window Running never finds (Forza Motorsport 7)
                     var newest = KippixHelper.Running.Newest();
-                    if (newest != null && (!Native.IsWindowVisible(newest.Window) || Native.GetProcessId(fg) == Native.GetProcessId(newest.Window)) && LooksLikeGameWindow(fg)) known = newest;
+                    if (newest != null && fg != MediaWindow && (!Native.IsWindowVisible(newest.Window) || Native.GetProcessId(fg) == Native.GetProcessId(newest.Window)) && LooksLikeGameWindow(fg)) known = newest;
                 }
                 if (known != null) { id = known.Id; name = known.Name; }
             }
