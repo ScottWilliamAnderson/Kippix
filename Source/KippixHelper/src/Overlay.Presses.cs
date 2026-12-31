@@ -26,6 +26,7 @@ namespace KippixOverlay
         private readonly bool[] far = new bool[Travels], beenFar = new bool[Travels];
         private readonly int[] turn = new int[2];
         private int heldBefore;
+        private bool away = true;
         private volatile bool touched;
 
         private readonly Dictionary<Guid, Session> sessions = new Dictionary<Guid, Session>();
@@ -35,7 +36,15 @@ namespace KippixOverlay
         public void Read(ushort buttons, byte lt, byte rt, int lx, int ly, int rx, int ry, long now)
         {
             Session s = front;
-            int[] n = s != null ? s.Counts : null;
+            if (s == null) { away = true; return; }
+            int[] n = s.Counts;
+            if (away)
+            {
+                away = false;
+                n = null;
+                heldBefore = turn[0] = turn[1] = 0;
+                for (int i = 0; i < Travels; i++) { restAt[i] = now; far[i] = beenFar[i] = false; }
+            }
 
             int held = buttons;
             if (Pulled(0, lt, (heldBefore & LT) != 0)) held |= LT;
