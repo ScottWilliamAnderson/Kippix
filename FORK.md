@@ -37,6 +37,7 @@
 | `feat/library-filter` | Installed only is now what the filter starts with: Installed is ticked after a start and can be taken off like any other label, on the home row's games too. Saved filters are still on a click of the left stick, and choosing one there puts the menu's filters aside until LB or RB is pressed. Settings › Controller buttons can give LB and RB back to the saved filters; the menu isn't there in Board and Folders | not reported yet |
 | `feat/library-filter` | The first press after 45 quiet seconds no longer hitches: Playnite opened the sound device again for a sound that is silent in Kippix | not reported yet |
 | `feat/library-filter` | Changing the filter in the full library no longer lays all its covers out an extra time | not reported yet |
+| `feat/press-counter` | While the in-game overlay is on, Kippix counts how often each button, trigger and stick is used in a game, to find out which games are quiet to play. It sees the device's own controls and any pad Windows shows as an Xbox pad, not a PlayStation pad, touch or the device's own desktop mode. Nothing shows on screen: the numbers go into `presses.jsonl` in the overlay's data folder and stay on the device. `"CountPresses": false` in the overlay's `config.json` turns it off | stays here |
 
 When upstream releases a new version: move `main` to it, rebase each branch onto it, drop the ones upstream has taken, merge the rest into `sax` again, then build and deploy.
 
