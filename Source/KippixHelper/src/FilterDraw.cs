@@ -226,8 +226,8 @@ namespace KippixHelper
             o = Find(from, "KX_PanelCorner"); if (o is CornerRadius) l.PanelCorner = ((CornerRadius)o).TopLeft;
             o = Find(from, "KX_RowCorner"); if (o is CornerRadius) l.RowCorner = ((CornerRadius)o).TopLeft;
             o = Find(from, "KX_PillCorner"); if (o is CornerRadius) l.PillCorner = Math.Min(26, ((CornerRadius)o).TopLeft);
-            o = Find(from, "KX_FontText");
-            double name = Math.Max(26, Math.Min(34, Math.Round(26 * (o is double ? (double)o : 22.0) / 22)));
+            o = Find(from, "KX_FontBar");
+            double name = o is double ? (double)o : 26;
             l.NameSize = name; l.CountSize = name - 2; l.SmallSize = name - 3; l.ChipSize = name - 1; l.TotalSize = name + 6; l.HintSize = name - 3;
             l.Font = Find(from, "FontTitilliumWeb") as FontFamily ?? new FontFamily("Segoe UI");
             l.BoldFont = Find(from, "FontTitilliumWebBold") as FontFamily ?? l.Font;

@@ -313,6 +313,7 @@ namespace KippixHelper
             TickTimeStart();
             RefreshClock(false);
             RefreshBattery();
+            BatteryUseTick();
             try { MediaAddonsTick(); } catch (Exception) { }   // (0.98) UniPlaySong / BackgroundChanger, once they're loaded
             ApplyBgChangeDelay();   // (0.99.7) Playnite puts its own 300 ms back now and then
             try { EnsureHomeVideoTimer(); } catch (Exception) { }   // (issue #13) Gameplay video behind the games (ThemeApi.HomeVideo.cs)
@@ -330,6 +331,7 @@ namespace KippixHelper
             // under the screensaver or behind a game the screen can't be seen: what only keeps it in shape (the home layout, the
             // cards, the parts' places, the top bar) waits for the first upkeep after that
             bool unseen = ambientOn || (anyRunning && !playniteActive);
+            if (!unseen) ShowBatteryUse();
             RefreshDiscord();
             TickTime("discord");
             if (!unseen) ApplyHomeLayout();
@@ -1093,6 +1095,7 @@ namespace KippixHelper
         private void UpdateShortcutStatus()
         {
             Notify("IsBatteryPinned");
+            Notify("BatteryExtraShown");
             foreach (var s in Shortcuts)
             {
                 s.IsShown = s.IsPinned && (s.Key != "battery" || hasController);

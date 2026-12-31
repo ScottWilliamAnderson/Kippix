@@ -16,7 +16,7 @@ namespace KippixHelper
     /// </summary>
     public partial class ThemeApi
     {
-        private bool topBarActive;
+        private bool topBarActive, topBarOpen = true;
         private DateTime topBarHoldUntil = DateTime.MinValue;   // (0.99.60)
         private FrameworkElement topBarEl;
 
@@ -95,6 +95,8 @@ namespace KippixHelper
                 var win = Application.Current != null ? Application.Current.MainWindow : null;
                 if (win == null) return;
                 bool hide = (settings.AutoHideTopBar || RowFullUnderBar) && !topBarActive && openPanel == null;
+                topBarOpen = !hide;
+                ShowBatteryUse();
 
                 Fade(MasterFind(win, "KX_TopLeft"), hide ? 0 : 1);
                 LibraryHeaderPlace();   // the library view's header: over the profile's corner while that's away, beside it otherwise
@@ -103,6 +105,7 @@ namespace KippixHelper
                 FoldAway(MasterFind(win, "PART_ButtonNotifications"), hide, settings.ShortcutsVertical);
                 FoldAway(MasterFind(win, "PART_ButtonProgramUpdate"), hide, settings.ShortcutsVertical);
 
+                bool kept = false;
                 var list = MasterFind(win, "KX_TopShortcuts") as ItemsControl;
                 if (list != null)
                     foreach (var item in Shortcuts)
@@ -110,6 +113,7 @@ namespace KippixHelper
                         var c = list.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
                         bool away = hide && !item.StayVisible && !(item.IsClock && settings.TopBarKeepClock);
                         FoldAway(c, away, settings.ShortcutsVertical);
+                        kept |= hide && !away && item.IsShown;
                         // what stays while the bar is away (the clock, a shortcut kept visible) has lost the shade behind the bar: a
                         // soft shadow of its own keeps it readable over bright art, with no box round it
                         if (c != null)
@@ -119,6 +123,8 @@ namespace KippixHelper
                             else if (!alone && ReferenceEquals(c.Effect, KeptShadow)) c.Effect = null;
                         }
                     }
+                bool corner = kept && !FilterShadeOn && !settings.ShortcutsVertical && LookNow.TopBarShade > 0 && !settings.MasterOffsets.ContainsKey("home.shortcuts");
+                Fade(MasterFind(win, "KX_CornerShade"), corner ? 1 : 0);
             }
             catch (Exception ex) { logger.Error(ex, "Kippix: top bar fade failed"); }
         }
