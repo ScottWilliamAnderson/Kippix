@@ -16,7 +16,7 @@ namespace KippixHelper
     /// </summary>
     public partial class ThemeApi
     {
-        private bool topBarActive;
+        private bool topBarActive, topBarOpen = true;
         private DateTime topBarHoldUntil = DateTime.MinValue;   // (0.99.60)
         private FrameworkElement topBarEl;
 
@@ -95,6 +95,8 @@ namespace KippixHelper
                 var win = Application.Current != null ? Application.Current.MainWindow : null;
                 if (win == null) return;
                 bool hide = (settings.AutoHideTopBar || RowFullUnderBar) && !topBarActive && openPanel == null;
+                topBarOpen = !hide;
+                ShowBatteryUse();
 
                 Fade(MasterFind(win, "KX_TopLeft"), hide ? 0 : 1);
                 LibraryHeaderPlace();   // the library view's header: over the profile's corner while that's away, beside it otherwise

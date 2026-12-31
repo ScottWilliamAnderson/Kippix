@@ -409,7 +409,7 @@ namespace KippixHelper
 
         private void NotifyTopBarShape()
         {
-            foreach (string n in new[] { "ShortcutsVertical", "ShortcutsOrientation", "TopBarRowSpan", "TopRightAlignment", "TopRightItemMargin", "TopLeftAlignment" }) Notify(n);
+            foreach (string n in new[] { "ShortcutsVertical", "ShortcutsOrientation", "TopBarRowSpan", "TopRightAlignment", "TopRightItemMargin", "TopLeftAlignment", "BatteryExtraShown" }) Notify(n);
             ApplyHomeLayoutSoon();
         }
 

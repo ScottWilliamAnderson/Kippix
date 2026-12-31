@@ -425,7 +425,7 @@ namespace KippixHelper
         // Controller battery
         // =====================================================================
 
-        private const double BatteryFillMax = 23.8;   // inside width of the battery outline in the theme
+        private const double BatteryFillMax = 31.4;   // inside width of the battery outline in the theme
 
         private string batteryText = "";
         private double batteryFill;
@@ -475,6 +475,7 @@ namespace KippixHelper
                     PlaySound("move");
                     Notify("BatterySourceText");
                     RefreshBattery();
+                    ShowBatteryUse();
                 });
                 return cycleBatterySourceCommand;
             }

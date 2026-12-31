@@ -245,6 +245,7 @@
     <sys:Double x:Key="KX_FontTitle">54</sys:Double>
     <sys:Double x:Key="KX_FontPill">24</sys:Double>
     <sys:Double x:Key="KX_FontChip">19</sys:Double>
+    <sys:Double x:Key="KX_FontBar">26</sys:Double>
     <!-- focus ring (Accessibility › High contrast makes it stronger) -->
     <SolidColorBrush x:Key="KX_FocusRingBrush" Color="#E9FFFFFF" />
     <Thickness x:Key="KX_FocusRingThickness">1.5</Thickness>
@@ -264,6 +265,16 @@
     <Style x:Key="KX_TextDim" TargetType="TextBlock" BasedOn="{StaticResource KX_Text}">
         <Setter Property="Foreground" Value="{DynamicResource KX_TextDimBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource KX_FontDim}" />
+    </Style>
+    <Style x:Key="KX_BarText" TargetType="TextBlock" BasedOn="{StaticResource KX_Text}">
+        <Setter Property="FontSize" Value="{DynamicResource KX_FontBar}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="KX_BarFact" TargetType="TextBlock" BasedOn="{StaticResource KX_BarText}">
+        <Setter Property="Margin" Value="0,0,22,0" />
+        <Style.Triggers>
+            <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+        </Style.Triggers>
     </Style>
     <!-- a row that steps through values on A: what A changes it to, dim, after the value it has now ("Lower  ›  Tall").
          The helper's ...TextNext properties give the text (ThemeApi.CycleNext.cs); with none, nothing shows. -->

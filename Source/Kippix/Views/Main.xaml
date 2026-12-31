@@ -401,7 +401,7 @@
                                                         <Image.Clip><EllipseGeometry Center="22,22" RadiusX="22" RadiusY="22" /></Image.Clip>
                                                     </Image>
                                                 </Grid>
-                                                <TextBlock Text="{PluginSettings Plugin=Kippix, Path=ProfileName}" Style="{StaticResource KX_Text}" FontFamily="{DynamicResource FontTitilliumWebBold}" FontSize="28" Margin="14,0,0,0" VerticalAlignment="Center" MaxWidth="440" TextTrimming="CharacterEllipsis"
+                                                <TextBlock Text="{PluginSettings Plugin=Kippix, Path=ProfileName}" Style="{StaticResource KX_BarText}" FontFamily="{DynamicResource FontTitilliumWebBold}" Margin="14,0,0,0" MaxWidth="440" TextTrimming="CharacterEllipsis"
                                                            Visibility="{PluginSettings Plugin=Kippix, Path=ProfileShowName, FallbackValue=Visible}" />
                                             </StackPanel>
                                         </ButtonEx>
@@ -438,7 +438,7 @@
                                         <Grid VerticalAlignment="Center">
                                             <TextBlock Text="{Binding ActiveFilterPreset.Name}" MaxWidth="300" TextTrimming="CharacterEllipsis">
                                                 <TextBlock.Style>
-                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource KX_TextSub}">
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource KX_BarText}">
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=HomeLabelOwn}" Value="True">
                                                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -447,14 +447,14 @@
                                                     </Style>
                                                 </TextBlock.Style>
                                             </TextBlock>
-                                            <TextBlock Text="{PluginSettings Plugin=Kippix, Path=HomeLabelText}" Style="{StaticResource KX_TextSub}" MaxWidth="300" TextTrimming="CharacterEllipsis"
+                                            <TextBlock Text="{PluginSettings Plugin=Kippix, Path=HomeLabelText}" Style="{StaticResource KX_BarText}" MaxWidth="300" TextTrimming="CharacterEllipsis"
                                                        Visibility="{PluginSettings Plugin=Kippix, Path=HomeLabelOwn, FallbackValue=Collapsed}" />
                                         </Grid>
                                         <Border Width="2" Height="26" CornerRadius="1" Background="{DynamicResource KX_TextDimBrush}" Opacity="0.55" Margin="22,0,22,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="{PluginSettings Plugin=Kippix, Path=LibraryTitle}" Style="{StaticResource KX_Text}" FontFamily="{DynamicResource FontTitilliumWebBold}" FontSize="28"
-                                                   MaxWidth="560" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <TextBlock Text="{PluginSettings Plugin=Kippix, Path=LibraryInfo}" Style="{StaticResource KX_TextSub}" Margin="24,0,0,0"
-                                                   MaxWidth="560" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Text="{PluginSettings Plugin=Kippix, Path=LibraryTitle}" Style="{StaticResource KX_BarText}" FontFamily="{DynamicResource FontTitilliumWebBold}"
+                                                   MaxWidth="560" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{PluginSettings Plugin=Kippix, Path=LibraryInfo}" Style="{StaticResource KX_BarText}" Margin="24,0,0,0"
+                                                   MaxWidth="560" TextTrimming="CharacterEllipsis" />
                                     </DockPanel>
 
                                     <!-- right: shortcuts in your saved order, then options, clock, notifications -->
@@ -523,29 +523,50 @@
                                                             </StackPanel>
                                                         </ButtonEx>
                                                         <!-- the clock (12 / 24-hour in Top bar settings): moved along the bar like the shortcuts -->
-                                                        <TextBlock Text="{PluginSettings Plugin=Kippix, Path=ClockText}" Style="{StaticResource KX_Text}" FontSize="28" VerticalAlignment="Center" Margin="14,0,8,0"
+                                                        <TextBlock Text="{PluginSettings Plugin=Kippix, Path=ClockText}" Style="{StaticResource KX_BarText}" Margin="14,0,8,0"
                                                                    Visibility="{Binding IsClock, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                                         <!-- battery (the controller's, or this device's own: Top bar settings): outline with a fill bar, plus a percentage when one is reported -->
-                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,8,0"
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                                                     Visibility="{Binding IsBattery, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                            <StackPanel.Style>
+                                                                <Style TargetType="StackPanel">
+                                                                    <Setter Property="Margin" Value="12,0,30,0" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=ShortcutsVertical}" Value="True"><Setter Property="Margin" Value="0" /></DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </StackPanel.Style>
+                                                            <TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryTimeText}" Style="{StaticResource KX_BarFact}" />
+                                                            <Grid>
+                                                                <TextBlock Text="00 W">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource KX_BarFact}">
+                                                                            <Setter Property="Visibility" Value="Hidden" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=BatteryWattsText}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                                <TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryWattsText}" Style="{StaticResource KX_BarFact}" HorizontalAlignment="Right" />
+                                                            </Grid>
+                                                            <!-- charging or plugged in -->
+                                                            <Path Data="M6,0 L0,8 H4 L3,14 L9,6 H5 Z" Fill="{DynamicResource KX_TextBrush}" Width="13" Height="20" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                                  Visibility="{PluginSettings Plugin=Kippix, Path=BatteryCharging, FallbackValue=Collapsed}" />
                                                             <!-- (1.0.4) a controller on a cable (a handheld's built-in controls): a plug, not a full battery -->
-                                                            <Path Data="M3,0 H5 V4 H9 V0 H11 V4 H13 V8 C13,10.5 11.2,12.4 9,12.9 V16 H5 V12.9 C2.8,12.4 1,10.5 1,8 V4 H3 Z" Fill="{DynamicResource KX_TextBrush}" VerticalAlignment="Center" Width="14" Height="16" Stretch="Uniform"
+                                                            <Path Data="M3,0 H5 V4 H9 V0 H11 V4 H13 V8 C13,10.5 11.2,12.4 9,12.9 V16 H5 V12.9 C2.8,12.4 1,10.5 1,8 V4 H3 Z" Fill="{DynamicResource KX_TextBrush}" VerticalAlignment="Center" Width="17" Height="20" Stretch="Uniform"
                                                                   Visibility="{PluginSettings Plugin=Kippix, Path=BatteryWired, FallbackValue=Collapsed}" />
                                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{PluginSettings Plugin=Kippix, Path=BatteryOutlineShown, FallbackValue=Visible}">
-                                                                <Border Width="30" Height="15" CornerRadius="3.5" BorderThickness="1.6"
+                                                                <Border Width="38" Height="19" CornerRadius="4" BorderThickness="1.8"
                                                                         BorderBrush="{DynamicResource KX_TextBrush}">
-                                                                    <Rectangle Margin="1.5" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5"
+                                                                    <Rectangle Margin="1.5" HorizontalAlignment="Left" RadiusX="1.8" RadiusY="1.8"
                                                                                Width="{PluginSettings Plugin=Kippix, Path=BatteryFillWidth, FallbackValue=0}"
                                                                                Fill="{PluginSettings Plugin=Kippix, Path=BatteryBrush}" />
                                                                 </Border>
-                                                                <Border Width="2.5" Height="6" CornerRadius="0,1.5,1.5,0" Margin="1,0,0,0"
+                                                                <Border Width="3" Height="8" CornerRadius="0,1.5,1.5,0" Margin="1,0,0,0"
                                                                         Background="{DynamicResource KX_TextBrush}" VerticalAlignment="Center" />
                                                             </StackPanel>
-                                                            <!-- charging or plugged in -->
-                                                            <Path Data="M6,0 L0,8 H4 L3,14 L9,6 H5 Z" Fill="{PluginSettings Plugin=Kippix, Path=BatteryBrush}" Margin="5,0,0,0" VerticalAlignment="Center"
-                                                                  Visibility="{PluginSettings Plugin=Kippix, Path=BatteryCharging, FallbackValue=Collapsed}" />
-                                                            <TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryText}" Style="{StaticResource KX_TextSub}"
-                                                                       Margin="8,0,0,0" VerticalAlignment="Center"
+                                                            <TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryText}" Style="{StaticResource KX_BarText}" Margin="10,0,0,0"
                                                                        Visibility="{PluginSettings Plugin=Kippix, Path=HasBatteryText, FallbackValue=Collapsed}" />
                                                         </StackPanel>
                                                     </Grid>
@@ -1912,6 +1933,7 @@
                                                 <CheckBoxEx Style="{StaticResource KX_SwitchRow}" IsChecked="{PluginSettings Plugin=Kippix, Path=ShowNotificationIcon, Mode=TwoWay}"><StackPanel Orientation="Horizontal"><Path Data="{StaticResource KX_IconBell}" Style="{StaticResource KX_IconPath}" Margin="0,0,16,0" VerticalAlignment="Top" /><StackPanel VerticalAlignment="Center"><TextBlock Text="{DynamicResource LOC_KX_ShowNotifications}" Style="{StaticResource KX_Text}" TextWrapping="Wrap" MaxWidth="380" /><TextBlock Text="{DynamicResource LOC_KX_ShowNotificationsSub}" Style="{StaticResource KX_TextDim}" TextWrapping="Wrap" MaxWidth="380" /></StackPanel></StackPanel></CheckBoxEx>
                                                 <CheckBoxEx Style="{StaticResource KX_SwitchRow}" IsChecked="{PluginSettings Plugin=Kippix, Path=ShowBatteryPercent, Mode=TwoWay}" Visibility="{PluginSettings Plugin=Kippix, Path=IsBatteryPinned, FallbackValue=Collapsed}"><StackPanel Orientation="Horizontal"><Path Data="{StaticResource KX_IconBattery}" Style="{StaticResource KX_IconPath}" Margin="0,0,16,0" VerticalAlignment="Top" /><StackPanel VerticalAlignment="Center"><TextBlock Text="{DynamicResource LOC_KX_ShowBatteryPercent}" Style="{StaticResource KX_Text}" TextWrapping="Wrap" MaxWidth="380" /></StackPanel></StackPanel></CheckBoxEx>
                                                 <ButtonEx Style="{StaticResource KX_MenuButton}" Command="{PluginSettings Plugin=Kippix, Path=CycleBatterySourceCommand}" Visibility="{PluginSettings Plugin=Kippix, Path=IsBatteryPinned, FallbackValue=Collapsed}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><Path Data="{StaticResource KX_IconBattery}" Style="{StaticResource KX_IconPath}" Margin="0,0,16,0" /><StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{DynamicResource LOC_KX_BatterySource}" Style="{StaticResource KX_Text}" /><TextBlock Text="{DynamicResource LOC_KX_BatterySourceSub}" Style="{StaticResource KX_TextDim}" TextWrapping="Wrap" /></StackPanel><TextBlock Grid.Column="2" Text="{PluginSettings Plugin=Kippix, Path=BatterySourceText}" Style="{StaticResource KX_TextSub}" VerticalAlignment="Center" Margin="12,0,0,0" /></Grid></ButtonEx>
+                                                <ButtonEx Style="{StaticResource KX_MenuButton}" Command="{PluginSettings Plugin=Kippix, Path=CycleBatteryExtraCommand}" Visibility="{PluginSettings Plugin=Kippix, Path=BatteryExtraShown, FallbackValue=Collapsed}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><Path Data="{StaticResource KX_IconBattery}" Style="{StaticResource KX_IconPath}" Margin="0,0,16,0" /><StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{DynamicResource LOC_KX_BatteryExtra}" Style="{StaticResource KX_Text}" /><TextBlock Text="{DynamicResource LOC_KX_BatteryExtraSub}" Style="{StaticResource KX_TextDim}" TextWrapping="Wrap" /></StackPanel><StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryExtraText}" Style="{StaticResource KX_TextSub}" VerticalAlignment="Center" Margin="12,0,0,0" /><TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryExtraTextNext}" Style="{StaticResource KX_CycleNext}" /></StackPanel></Grid></ButtonEx>
                                                 <ButtonEx Style="{StaticResource KX_MenuButton}" Command="{PluginSettings Plugin=Kippix, Path=ToggleClockCommand}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><Path Data="{StaticResource KX_IconClock}" Style="{StaticResource KX_IconPath}" Margin="0,0,16,0" /><StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{DynamicResource LOC_KX_Clock}" Style="{StaticResource KX_Text}" /><TextBlock Text="{DynamicResource LOC_KX_ClockSub}" Style="{StaticResource KX_TextDim}" TextWrapping="Wrap" /></StackPanel><StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="{PluginSettings Plugin=Kippix, Path=ClockModeText}" Style="{StaticResource KX_TextSub}" VerticalAlignment="Center" Margin="12,0,0,0" /><TextBlock Text="{PluginSettings Plugin=Kippix, Path=ClockModeTextNext}" Style="{StaticResource KX_CycleNext}" /></StackPanel></Grid></ButtonEx>
                                                 <TextBlock Text="{DynamicResource LOC_KX_SecAutoHide}" Style="{StaticResource KX_SectionHeader}" />
                                                 <CheckBoxEx Style="{StaticResource KX_SwitchRow}" IsChecked="{PluginSettings Plugin=Kippix, Path=AutoHideTopBar, Mode=TwoWay}"><StackPanel Orientation="Horizontal"><Path Data="{StaticResource KX_IconLayout}" Style="{StaticResource KX_IconPath}" Margin="0,0,16,0" VerticalAlignment="Top" /><StackPanel VerticalAlignment="Center"><TextBlock Text="{DynamicResource LOC_KX_AutoHideTopBar}" Style="{StaticResource KX_Text}" TextWrapping="Wrap" MaxWidth="380" /><TextBlock Text="{DynamicResource LOC_KX_AutoHideTopBarSub}" Style="{StaticResource KX_TextDim}" TextWrapping="Wrap" MaxWidth="380" /></StackPanel></StackPanel></CheckBoxEx>

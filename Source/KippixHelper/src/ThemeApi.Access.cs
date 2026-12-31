@@ -86,6 +86,7 @@ namespace KippixHelper
                 if (f == 1.0) app.Resources.Remove(FontKeys[i]);
                 else app.Resources[FontKeys[i]] = Math.Round(FontBase[i] * f);
             }
+            app.Resources["KX_FontBar"] = Math.Max(26, Math.Min(34, Math.Round(26 * f)));
         }
 
         private static readonly string[] ContrastKeys = { "KX_PanelBrush", "KX_HairlineBrush", "KX_TextSubBrush", "KX_TextDimBrush", "KX_FocusFillBrush", "KX_CardBrush", "KX_FocusRingBrush", "KX_FocusRingThickness" };

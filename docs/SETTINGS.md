@@ -62,8 +62,9 @@ SteamGridDB as a grid (needs your free SteamGridDB key, in desktop mode).
 ### Top bar
 
 Your shortcuts (pin, unpin and reorder: Store, Achievements, Gallery, Search, Collections, Downloads, Sound output,
-Bluetooth, Quick settings, Hibernate, Sleep, Restart, Power off…), the notifications icon, controller battery, the clock (12 or 24 hours), and
-**Auto-hide**: the bar fades away until you move up to it.
+Bluetooth, Quick settings, Hibernate, Sleep, Restart, Power off…), the notifications icon, the battery (this device's or the controller's), the clock (12 or 24 hours), and
+**Auto-hide**: the bar fades away until you move up to it. **Beside the battery** shows the time left and the watts in use
+while a handheld or laptop runs on its battery: both, one of them, or nothing. Not with the shortcuts down the side.
 
 ### Store settings
 

@@ -158,7 +158,8 @@ Along the top of the screen. From the left:
 - **Shortcuts** you choose: Store, Achievements, Gallery, Search, Downloads, Sound output, Bluetooth, Quick settings, and
   more. **Quick settings** has volume, brightness, HDR, Wi-Fi, Bluetooth and battery in one place.
 - **⋯ Settings & Customisation**: all of Kippix's settings.
-- The clock, controller battery and notifications.
+- The clock, the battery (on battery power, a handheld or laptop also shows the time left and the watts in use) and
+  notifications.
 
 The top bar can hide itself until you move up to it (Settings › Top bar › Auto-hide).
 

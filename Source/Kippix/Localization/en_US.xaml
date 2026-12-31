@@ -4142,6 +4142,13 @@
     <sys:String x:Key="LOC_KX_BatterySourceSub">Automatic shows this device's battery (handhelds, laptops), or the controller's if it has none</sys:String>
     <sys:String x:Key="LOC_KX_BatterySourceController">Controller</sys:String>
     <sys:String x:Key="LOC_KX_BatterySourceDevice">This device</sys:String>
+    <sys:String x:Key="LOC_KX_BatteryExtra">Beside the battery</sys:String>
+    <sys:String x:Key="LOC_KX_BatteryExtraSub">Time left and watts, while this device runs on its battery</sys:String>
+    <sys:String x:Key="LOC_KX_BatteryExtraBoth">Both</sys:String>
+    <sys:String x:Key="LOC_KX_BatteryExtraTime">Time left</sys:String>
+    <sys:String x:Key="LOC_KX_BatteryExtraWatts">Watts</sys:String>
+    <sys:String x:Key="LOC_KX_BatteryExtraNone">Nothing</sys:String>
+    <sys:String x:Key="LOC_KX_NWatts">{0} W</sys:String>
     <sys:String x:Key="LOC_KX_DeviceBattery">Battery</sys:String>
     <sys:String x:Key="LOC_KX_PcBattery">Battery</sys:String>
     <sys:String x:Key="LOC_KX_SortShow">Sort and show</sys:String>
