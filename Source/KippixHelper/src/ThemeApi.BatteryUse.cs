@@ -165,8 +165,8 @@ namespace KippixHelper
             // the open bar can be too full for these: they would push the clock off the screen
             if (what < 3 && !RoomForBatteryUse()) what = 3;
             int m = what <= 1 ? batteryUse.Minutes : 0, w = what == 0 || what == 2 ? batteryUse.Watts : 0;
-            string time = m == 0 ? "" : Duration((ulong)m * 60);
-            string watts = w == 0 ? "" : string.Format(Loc("LOC_KX_NWatts", "{0} W"), w);
+            string time = m == 0 ? "" : m < 60 ? string.Format(Loc("LOC_KX_BarMin", "{0}m"), m) : string.Format(Loc("LOC_KX_BarHoursMin", "{0}h {1:00}m"), m / 60, m % 60);
+            string watts = w == 0 ? "" : string.Format(Loc("LOC_KX_BarWatts", "{0}W"), w);
             if (time != batteryTimeText) { batteryTimeText = time; Notify("BatteryTimeText"); }
             if (watts != batteryWattsText) { batteryWattsText = watts; Notify("BatteryWattsText"); }
         }

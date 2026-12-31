@@ -324,6 +324,19 @@
                                 </LinearGradientBrush>
                             </Border.Background>
                         </Border>
+                        <Border x:Name="KX_CornerShade" IsHitTestVisible="False" Opacity="0" Width="810" Height="175" HorizontalAlignment="Right" VerticalAlignment="Top">
+                            <Border.Background>
+                                <RadialGradientBrush MappingMode="Absolute" Center="680,10" GradientOrigin="680,10" RadiusX="680" RadiusY="165">
+                                    <GradientStop Color="#AD000000" Offset="0.0" />
+                                    <GradientStop Color="#A2000000" Offset="0.17" />
+                                    <GradientStop Color="#82000000" Offset="0.33" />
+                                    <GradientStop Color="#57000000" Offset="0.5" />
+                                    <GradientStop Color="#2B000000" Offset="0.67" />
+                                    <GradientStop Color="#0C000000" Offset="0.83" />
+                                    <GradientStop Color="#00000000" Offset="1.0" />
+                                </RadialGradientBrush>
+                            </Border.Background>
+                        </Border>
                         <!-- the fade to black: the art shows through the top of the cover row, then fades to black
                              (Home settings › Background: from which edge, how far, or none) -->
                         <Border IsHitTestVisible="False" Background="{PluginSettings Plugin=Kippix, Path=HomeFadeBrush}" />
@@ -530,26 +543,12 @@
                                                                     Visibility="{Binding IsBattery, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                             <StackPanel.Style>
                                                                 <Style TargetType="StackPanel">
-                                                                    <Setter Property="Margin" Value="12,0,30,0" />
+                                                                    <Setter Property="Margin" Value="36,0,46,0" />
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=ShortcutsVertical}" Value="True"><Setter Property="Margin" Value="0" /></DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </StackPanel.Style>
-                                                            <TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryTimeText}" Style="{StaticResource KX_BarFact}" />
-                                                            <Grid>
-                                                                <TextBlock Text="00 W">
-                                                                    <TextBlock.Style>
-                                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource KX_BarFact}">
-                                                                            <Setter Property="Visibility" Value="Hidden" />
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=BatteryWattsText}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </TextBlock.Style>
-                                                                </TextBlock>
-                                                                <TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryWattsText}" Style="{StaticResource KX_BarFact}" HorizontalAlignment="Right" />
-                                                            </Grid>
                                                             <!-- charging or plugged in -->
                                                             <Path Data="M6,0 L0,8 H4 L3,14 L9,6 H5 Z" Fill="{DynamicResource KX_TextBrush}" Width="13" Height="20" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center"
                                                                   Visibility="{PluginSettings Plugin=Kippix, Path=BatteryCharging, FallbackValue=Collapsed}" />
@@ -566,8 +565,22 @@
                                                                 <Border Width="3" Height="8" CornerRadius="0,1.5,1.5,0" Margin="1,0,0,0"
                                                                         Background="{DynamicResource KX_TextBrush}" VerticalAlignment="Center" />
                                                             </StackPanel>
-                                                            <TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryText}" Style="{StaticResource KX_BarText}" Margin="10,0,0,0"
+                                                            <TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryText}" Style="{StaticResource KX_BarText}" Margin="8,0,0,0"
                                                                        Visibility="{PluginSettings Plugin=Kippix, Path=HasBatteryText, FallbackValue=Collapsed}" />
+                                                            <TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryTimeText}" Style="{StaticResource KX_BarFact}" />
+                                                            <Grid>
+                                                                <TextBlock Text="00W">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource KX_BarFact}">
+                                                                            <Setter Property="Visibility" Value="Hidden" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{PluginSettings Plugin=Kippix, Path=BatteryWattsText}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                                <TextBlock Text="{PluginSettings Plugin=Kippix, Path=BatteryWattsText}" Style="{StaticResource KX_BarFact}" HorizontalAlignment="Left" />
+                                                            </Grid>
                                                         </StackPanel>
                                                     </Grid>
                                                 </DataTemplate>

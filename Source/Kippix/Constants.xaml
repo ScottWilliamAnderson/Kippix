@@ -271,7 +271,7 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style x:Key="KX_BarFact" TargetType="TextBlock" BasedOn="{StaticResource KX_BarText}">
-        <Setter Property="Margin" Value="0,0,22,0" />
+        <Setter Property="Margin" Value="16,0,0,0" />
         <Style.Triggers>
             <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
         </Style.Triggers>

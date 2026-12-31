@@ -105,6 +105,7 @@ namespace KippixHelper
                 FoldAway(MasterFind(win, "PART_ButtonNotifications"), hide, settings.ShortcutsVertical);
                 FoldAway(MasterFind(win, "PART_ButtonProgramUpdate"), hide, settings.ShortcutsVertical);
 
+                bool kept = false;
                 var list = MasterFind(win, "KX_TopShortcuts") as ItemsControl;
                 if (list != null)
                     foreach (var item in Shortcuts)
@@ -112,6 +113,7 @@ namespace KippixHelper
                         var c = list.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
                         bool away = hide && !item.StayVisible && !(item.IsClock && settings.TopBarKeepClock);
                         FoldAway(c, away, settings.ShortcutsVertical);
+                        kept |= hide && !away && item.IsShown;
                         // what stays while the bar is away (the clock, a shortcut kept visible) has lost the shade behind the bar: a
                         // soft shadow of its own keeps it readable over bright art, with no box round it
                         if (c != null)
@@ -121,6 +123,8 @@ namespace KippixHelper
                             else if (!alone && ReferenceEquals(c.Effect, KeptShadow)) c.Effect = null;
                         }
                     }
+                bool corner = kept && !FilterShadeOn && !settings.ShortcutsVertical && LookNow.TopBarShade > 0 && !settings.MasterOffsets.ContainsKey("home.shortcuts");
+                Fade(MasterFind(win, "KX_CornerShade"), corner ? 1 : 0);
             }
             catch (Exception ex) { logger.Error(ex, "Kippix: top bar fade failed"); }
         }

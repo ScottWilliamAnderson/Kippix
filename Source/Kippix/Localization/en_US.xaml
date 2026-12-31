@@ -4148,7 +4148,9 @@
     <sys:String x:Key="LOC_KX_BatteryExtraTime">Time left</sys:String>
     <sys:String x:Key="LOC_KX_BatteryExtraWatts">Watts</sys:String>
     <sys:String x:Key="LOC_KX_BatteryExtraNone">Nothing</sys:String>
-    <sys:String x:Key="LOC_KX_NWatts">{0} W</sys:String>
+    <sys:String x:Key="LOC_KX_BarHoursMin">{0}h {1:00}m</sys:String>
+    <sys:String x:Key="LOC_KX_BarMin">{0}m</sys:String>
+    <sys:String x:Key="LOC_KX_BarWatts">{0}W</sys:String>
     <sys:String x:Key="LOC_KX_DeviceBattery">Battery</sys:String>
     <sys:String x:Key="LOC_KX_PcBattery">Battery</sys:String>
     <sys:String x:Key="LOC_KX_SortShow">Sort and show</sys:String>
