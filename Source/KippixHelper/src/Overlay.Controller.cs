@@ -572,6 +572,8 @@ namespace KippixOverlay
         /// <summary>(newly pressed, currently held). Raised on the polling thread whenever anything changes.</summary>
         public Action<ushort, ushort> Changed;
 
+        public PressCounter Presses;
+
         /// <summary>When true the left stick moves the mouse and the right stick scrolls.</summary>
         public volatile bool MouseMode;
 
@@ -795,6 +797,7 @@ namespace KippixOverlay
                 DateTime now = DateTime.UtcNow;
                 ushort held = 0;
                 int lx = 0, ly = 0, rx = 0, ry = 0;
+                byte lt = 0, rt = 0;
 
                 if (now >= nextHidScan)
                 {
@@ -815,6 +818,8 @@ namespace KippixOverlay
                             {
                                 connected[i] = true;
                                 held |= st.Gamepad.wButtons;
+                                lt = Math.Max(lt, st.Gamepad.bLeftTrigger);
+                                rt = Math.Max(rt, st.Gamepad.bRightTrigger);
                                 Biggest(ref lx, ref ly, st.Gamepad.sThumbLX, st.Gamepad.sThumbLY);
                                 Biggest(ref rx, ref ry, st.Gamepad.sThumbRX, st.Gamepad.sThumbRY);
                                 if (st.Gamepad.wButtons != 0)
@@ -849,6 +854,7 @@ namespace KippixOverlay
                     catch (DllNotFoundException) { xinputAvailable = false; }
                     catch (Exception) { }
                 }
+                if (Presses != null) Presses.Read(held, lt, rt, lx, ly, rx, ry, now.Ticks);
 
                 // --- Sony HID ---
                 bool anyHid = false;

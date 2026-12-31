@@ -42,6 +42,7 @@ namespace KippixOverlay
         internal DateTime GameStartedAt = DateTime.Now;
         internal IntPtr GameWindow = IntPtr.Zero;
         internal ControllerPoller Poller;
+        private readonly PressCounter presses = new PressCounter();
         internal SystemStats Stats = new SystemStats();
         internal List<AchievementInfo> CurrentAchievements;
         internal string CurrentAchievementInfo = "";
@@ -202,6 +203,7 @@ namespace KippixOverlay
             Poller = new ControllerPoller();
             Poller.OverlayHotkey = Config.OverlayHotkey ?? "";
             Poller.PlayniteGuideDown = PlayniteGuideDown;
+            Poller.Presses = presses;
             Poller.Changed = (pressed, held) =>
             {
                 // (0.99.72) when it happened: a press made while the overlay was still opening (the screen's thread busy) is told apart
@@ -231,6 +233,7 @@ namespace KippixOverlay
             try { EndBrowserMode(); } catch (Exception) { }   // (1.0.4)
             if (Poller != null) Poller.Stop();
             if (tracker != null) tracker.Dispose();
+            try { PressCounter.Save(PressesPath, presses.TakeAll()); } catch (Exception ex) { LogError(ex, "Button presses not saved"); }
             Stats.Stop();
             try { Discord.Rpc.Disconnect(); } catch (Exception) { }
         }
@@ -259,6 +262,7 @@ namespace KippixOverlay
         public void OnGameStopped(Game stopped)
         {
             if (!Started) return;
+            SavePresses(stopped);
             if (RunningGame != null && stopped != null && RunningGame.Id != stopped.Id) return;
             RunningGame = null;
             GameWindow = IntPtr.Zero;
@@ -291,6 +295,35 @@ namespace KippixOverlay
             }
         }
 
+        private string PressesPath { get { return Path.Combine(GetPluginUserDataPath(), "presses.jsonl"); } }
+
+        private void SavePresses(Game stopped)
+        {
+            if (stopped == null) return;
+            Guid id = stopped.Id;
+            KippixShared.SafeWork.Queue(_ => PressCounter.Save(PressesPath, new[] { presses.Take(id) }));
+        }
+
+        private void CountPresses()
+        {
+            Guid id = Guid.Empty;
+            string name = null;
+            var w = overlay;
+            IntPtr fg = Config.CountPresses && KippixHelper.Running.Any && !(w != null && w.IsOpen) ? Native.GetForegroundWindow() : IntPtr.Zero;
+            if (fg != IntPtr.Zero)
+            {
+                var known = KippixHelper.Running.Snapshot().FirstOrDefault(e => e.Window == fg);
+                if (known == null)
+                {
+                    // a game whose window Running never finds (Forza Motorsport 7)
+                    var newest = KippixHelper.Running.Newest();
+                    if (newest != null && fg != MediaWindow && (!Native.IsWindowVisible(newest.Window) || Native.GetProcessId(fg) == Native.GetProcessId(newest.Window)) && LooksLikeGameWindow(fg)) known = newest;
+                }
+                if (known != null) { id = known.Id; name = known.Name; }
+            }
+            presses.Front(id, name, DateTime.UtcNow.Ticks);
+        }
+
         private int trackerBusy;
 
         private void TrackerTick()
@@ -305,6 +338,7 @@ namespace KippixOverlay
         private void TrackerWork()
         {
             trackerTicks++;
+            CountPresses();
             if (trackerTicks % 2 == 0)
             {
                 var w = overlay;

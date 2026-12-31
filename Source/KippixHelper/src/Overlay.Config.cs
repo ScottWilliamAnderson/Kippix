@@ -47,6 +47,8 @@ namespace KippixOverlay
         // Only when the overlay takes the focus (never a game it lets keep running).
         public int FreezeGame { get; set; }
 
+        public bool CountPresses { get; set; }
+
         // 0 built-in, 1 Xbox Game Bar, 2 Steam, 3 NVIDIA, 4 custom
         public int ScreenshotMethod { get; set; }
         public string CustomScreenshotHotkey { get; set; }
@@ -146,6 +148,7 @@ namespace KippixOverlay
             OpenAiOutputPricePerM = 2.00;
             OpenAiSearchPricePerCall = 0.01;
             FreezeGame = 1;
+            CountPresses = true;
         }
 
         public static readonly string[] GuideProviderNames = { "Off", "OpenAI", "Gemini (free)" };
