@@ -123,8 +123,8 @@ namespace KippixHelper
                             else if (!alone && ReferenceEquals(c.Effect, KeptShadow)) c.Effect = null;
                         }
                     }
-                bool corner = kept && !FilterShadeOn && !settings.ShortcutsVertical && LookNow.TopBarShade > 0 && !settings.MasterOffsets.ContainsKey("home.shortcuts");
-                Fade(MasterFind(win, "KX_CornerShade"), corner ? 1 : 0);
+                bool corner = kept && !FilterShadeOn && !settings.ShortcutsVertical && !settings.MasterOffsets.ContainsKey("home.shortcuts");
+                Fade(MasterFind(win, "KX_CornerShade"), corner ? Math.Min(1, LookNow.TopBarShade / 60.0) : 0);
             }
             catch (Exception ex) { logger.Error(ex, "Kippix: top bar fade failed"); }
         }
